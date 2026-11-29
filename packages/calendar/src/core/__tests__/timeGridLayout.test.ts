@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { Temporal } from '../temporal';
-import { layoutDayEvents, layoutAllDayBand } from '../timeGridLayout';
+import { layoutDayEvents, layoutAllDayBand, timedEventsByDay } from '../timeGridLayout';
 import type { CalendarEvent } from '../types';
 import { pd, zdt } from '../../__test-utils__/event-fixtures';
 
@@ -556,6 +556,62 @@ describe('layoutAllDayBand — properties', () => {
         }
       }),
       { numRuns: 200 },
+    );
+  });
+});
+
+describe('timedEventsByDay', () => {
+  const DAYS = ['2026-03-28', '2026-03-29', '2026-03-30'].map((d) => Temporal.PlainDate.from(d));
+  const ZONE = 'Europe/Vienna'; // DST starts 2026-03-29
+
+  it('puts an event on every day its instants touch, half-open at midnight', () => {
+    const buckets = timedEventsByDay(
+      [
+        { id: 'night', start: zdt('2026-03-28T22:00:00', ZONE), end: zdt('2026-03-30T01:00:00', ZONE) },
+        { id: 'to-midnight', start: zdt('2026-03-28T23:00:00', ZONE), end: zdt('2026-03-29T00:00:00', ZONE) },
+        { id: 'no-end', start: zdt('2026-03-30T10:00:00', ZONE) },
+        evAllDay('all-day', '2026-03-29'),
+      ],
+      DAYS,
+      ZONE,
+    );
+    expect(buckets.map((b) => b.map((e) => e.id))).toEqual([
+      ['night', 'to-midnight'],
+      ['night'],
+      ['night', 'no-end'],
+    ]);
+  });
+
+  it('layoutDayEvents gives the same layout from a day\'s bucket as from all events', () => {
+    const zones = ['UTC', 'Europe/Vienna', 'America/New_York', 'Asia/Kolkata'];
+    // Unique ids: with a duplicate, the first copy in all events and in a bucket can differ.
+    let uid = 0;
+    const eventArb = fc
+      .tuple(
+        fc.integer({ min: -2 * 1440, max: 4 * 1440 }),
+        fc.integer({ min: 0, max: 3 * 1440 }),
+        fc.boolean(),
+        fc.constantFrom(...zones),
+      )
+      .map(([startMin, duration, hasEnd, zone]): CalendarEvent => {
+        const start = Temporal.ZonedDateTime.from('2026-03-28T00:00:00[Europe/Vienna]')
+          .add({ minutes: startMin })
+          .withTimeZone(zone);
+        return {
+          id: `e${uid++}`,
+          start,
+          end: hasEnd ? start.add({ minutes: duration }) : undefined,
+        };
+      });
+    fc.assert(
+      fc.property(fc.array(eventArb, { maxLength: 25 }), fc.constantFrom(...zones), (events, zone) => {
+        const buckets = timedEventsByDay(events, DAYS, zone);
+        DAYS.forEach((day, i) => {
+          const opts = { day, timeRange: RANGE_BUSINESS, timezone: zone };
+          expect(layoutDayEvents(buckets[i]!, opts)).toEqual(layoutDayEvents(events, opts));
+        });
+      }),
+      { numRuns: 150 },
     );
   });
 });

@@ -48,6 +48,7 @@ import {
   resolveTimedCardAnatomy,
   type TimedCardAnatomy,
 } from '../core';
+import { timedEventsByDay } from '../core/timeGridLayout';
 import { CalendarBuilder } from '../builders/calendar-builder';
 import { RenderEvent, RenderDayHeader } from '../builders/render-helpers';
 import CoarTimeGridEvent from './internal/time-grid/CoarTimeGridEvent.vue';
@@ -403,71 +404,146 @@ const slotHeightPx = computed(() => (pixelsPerHour.value * slotDuration.value) /
 
 // ─── Per-day event layout ─────────────────────────────────────────────
 
-const dayLayouts = computed<
-  {
-    date: Temporal.PlainDate;
-    positioned: PositionedEvent<TMeta>[];
-    horizontalFrames: Map<string, CascadeFrame>;
-  }[]
->(() => {
-  // While dragging, anchor the preview event to the rightmost lane
-  // within its overlap component. Without this, the greedy lane
-  // assignment can flip the ghost between left/right lanes as the
-  // user drags through slots with shifting overlap shapes — which
-  // feels jumpy.
+/**
+ * While dragging, anchor the preview event to the rightmost lane within
+ * its overlap component. Without this, the greedy lane assignment can
+ * flip the ghost between left/right lanes as the user drags through
+ * slots with shifting overlap shapes — which feels jumpy. Only once the
+ * pointer crossed the drag threshold: a press that stays a click (a
+ * tap) must not lay out the days again. Other modes (`'month'`,
+ * `'allDay*'`) don't go through `layoutDayEvents`.
+ */
+const previewId = computed(() => {
+  if (!dnd.isDragging.value) return undefined;
   const dragged = dnd.draggedEvent.value;
   const mode = dnd.dragMode.value;
-  // Anchor the preview rightmost-lane while the dragged event is
-  // being moved or resized in the time grid. Other modes
-  // (`'month'`, `'allDay*'`) don't go through `layoutDayEvents`.
   const isTimedMode =
     mode === 'timed' || mode === 'timed-resize-start' || mode === 'timed-resize-end';
-  const previewId = dragged !== null && isTimedMode ? `${dragged.id}__preview` : undefined;
-  return visibleDays.value.map((day) => {
-    const positioned = layoutDayEvents(workingEvents.value, {
-      day,
-      timeRange: timeRange.value,
-      timezone: timezone.value,
-      priorityId: previewId,
+  return dragged !== null && isTimedMode ? `${dragged.id}__preview` : undefined;
+});
+
+type DayLayout = {
+  date: Temporal.PlainDate;
+  positioned: PositionedEvent<TMeta>[];
+  horizontalFrames: Map<string, CascadeFrame>;
+};
+/**
+ * Last layout per day with what it was computed from. A day is laid out
+ * again only when its own events (by identity), the time range, the
+ * zone, the card content, the hour height or its drag preview change:
+ * a drag lays out the one or two days it touches, not every visible day.
+ * `layoutDay` gets all of these as arguments, read by `dayLayouts`
+ * itself, so a run that hits the cache still tracks them.
+ */
+const dayLayoutCache = new Map<
+  string,
+  {
+    events: readonly CalendarEvent<TMeta>[];
+    timeRange: readonly [number, number];
+    timezone: string;
+    priorityId: string | undefined;
+    hasCustomContent: boolean;
+    pixelsPerHour: number;
+    layout: DayLayout;
+  }
+>();
+const sameEvents = (a: readonly CalendarEvent<TMeta>[], b: readonly CalendarEvent<TMeta>[]) =>
+  a.length === b.length && a.every((e, i) => e === b[i]);
+
+const dayLayouts = computed<DayLayout[]>(() => {
+  const days = visibleDays.value;
+  const range = timeRange.value;
+  const zone = timezone.value;
+  const preview = previewId.value;
+  const hasCustomContent = !!slots.event || state.value.eventRenderer !== null;
+  const pph = pixelsPerHour.value;
+  const buckets = timedEventsByDay(workingEvents.value, days, zone);
+  const seen = new Set<string>();
+  const layouts = days.map((day, i) => {
+    const key = day.toString();
+    seen.add(key);
+    const events = buckets[i]!;
+    const priorityId =
+      preview !== undefined && events.some((e) => e.id === preview) ? preview : undefined;
+    const hit = dayLayoutCache.get(key);
+    if (
+      hit &&
+      hit.timeRange[0] === range[0] &&
+      hit.timeRange[1] === range[1] &&
+      hit.timezone === zone &&
+      hit.priorityId === priorityId &&
+      hit.hasCustomContent === hasCustomContent &&
+      hit.pixelsPerHour === pph &&
+      sameEvents(hit.events, events)
+    ) {
+      return hit.layout;
+    }
+    const layout = layoutDay(day, events, range, zone, priorityId, hasCustomContent, pph);
+    dayLayoutCache.set(key, {
+      events,
+      timeRange: range,
+      timezone: zone,
+      priorityId,
+      hasCustomContent,
+      pixelsPerHour: pph,
+      layout,
     });
-    const hasCustomContent = !!slots.event || state.value.eventRenderer !== null;
-    const cascadeItems: CascadeItem[] = positioned.map((item) => {
-      const meta = item.event.meta as
-        | { title?: unknown; location?: unknown; assignees?: unknown }
-        | undefined;
-      const title = typeof meta?.title === 'string' ? meta.title : '';
-      const assignees = Array.isArray(meta?.assignees) ? meta.assignees.length : 0;
-      const duration = item.endMinutes - item.startMinutes;
-      const textHeight =
-        18 +
-        (typeof meta?.location === 'string' && duration >= 34 ? 13 : 0) +
-        (duration >= 52 ? 13 : 0);
-      const textMinutes =
-        pixelsPerHour.value > 0 ? (textHeight / pixelsPerHour.value) * 60 : Infinity;
-      const preferred = Math.min(
-        58,
-        Math.max(24, 10 + Math.min(title.length, 32) * 1.15 + Math.min(assignees, 3) * 8),
-      );
-      return {
-        id: item.event.id,
-        lane: item.lane,
-        laneCount: item.laneCount,
-        startMinutes: item.startMinutes,
-        endMinutes: item.endMinutes,
-        textEndMinutes: hasCustomContent ? Infinity : item.startMinutes + textMinutes,
-        preferredVisibleWidth: hasCustomContent ? Infinity : preferred,
-        compactPreferredVisibleWidth: hasCustomContent
-          ? Infinity
-          : Math.min(preferred, 32 + Math.min(assignees, 1) * 8),
-      };
-    });
+    return layout;
+  });
+  for (const key of dayLayoutCache.keys()) if (!seen.has(key)) dayLayoutCache.delete(key);
+  return layouts;
+});
+
+function layoutDay(
+  day: Temporal.PlainDate,
+  events: readonly CalendarEvent<TMeta>[],
+  range: readonly [number, number],
+  zone: string,
+  priorityId: string | undefined,
+  hasCustomContent: boolean,
+  pph: number,
+): DayLayout {
+  const positioned = layoutDayEvents(events, {
+    day,
+    timeRange: range,
+    timezone: zone,
+    priorityId,
+  });
+  const cascadeItems: CascadeItem[] = positioned.map((item) => {
+    const meta = item.event.meta as
+      | { title?: unknown; location?: unknown; assignees?: unknown }
+      | undefined;
+    const title = typeof meta?.title === 'string' ? meta.title : '';
+    const assignees = Array.isArray(meta?.assignees) ? meta.assignees.length : 0;
+    const duration = item.endMinutes - item.startMinutes;
+    const textHeight =
+      18 +
+      (typeof meta?.location === 'string' && duration >= 34 ? 13 : 0) +
+      (duration >= 52 ? 13 : 0);
+    const textMinutes = pph > 0 ? (textHeight / pph) * 60 : Infinity;
+    const preferred = Math.min(
+      58,
+      Math.max(24, 10 + Math.min(title.length, 32) * 1.15 + Math.min(assignees, 3) * 8),
+    );
     return {
-      date: day,
-      positioned,
-      horizontalFrames: contentAwareCascadeFrames(cascadeItems),
+      id: item.event.id,
+      lane: item.lane,
+      laneCount: item.laneCount,
+      startMinutes: item.startMinutes,
+      endMinutes: item.endMinutes,
+      textEndMinutes: hasCustomContent ? Infinity : item.startMinutes + textMinutes,
+      preferredVisibleWidth: hasCustomContent ? Infinity : preferred,
+      compactPreferredVisibleWidth: hasCustomContent
+        ? Infinity
+        : Math.min(preferred, 32 + Math.min(assignees, 1) * 8),
     };
   });
-});
+  return {
+    date: day,
+    positioned,
+    horizontalFrames: contentAwareCascadeFrames(cascadeItems),
+  };
+}
 
 function eventHorizontalStyle(
   layout: { horizontalFrames: Map<string, CascadeFrame> },
