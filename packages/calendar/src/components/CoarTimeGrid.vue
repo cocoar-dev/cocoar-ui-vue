@@ -64,7 +64,7 @@ import { useTimeSelection } from '../composables/useTimeSelection';
 import { useTimeGridOverlays, timeAxisMark } from '../composables/useTimeGridOverlays';
 import type { CalendarDraftSegment } from '../builders/types';
 import { originatesFromEvent } from './internal/originatesFromEvent';
-import { afterFollowingClick, onSurfacePointerdown } from '../composables/surfaceTap';
+import { afterFollowingClick, onSurfacePointerdown, pressWithoutDrag } from '../composables/surfaceTap';
 import {
   contentAwareCascadeFrames,
   type CascadeFrame,
@@ -171,6 +171,7 @@ const pixelsPerHour = computed(() => state.value.pixelsPerHour);
 const timezone = computed(() => state.value.timezone);
 const density = computed(() => state.value.density);
 const canDrop = computed(() => state.value.canDrop);
+const eventDragEnabled = computed(() => toValue(props.builder.state.eventDrag));
 
 // Axis-free presentation shared with the horizontal grid: today / now,
 // labels, colours, aria labels and the drag announcements.
@@ -321,6 +322,8 @@ const {
   },
   onEventDrop: (payload) => props.builder.state.onEventDrop?.(payload),
   onAnnounce: (kind, payload) => onA11yAnnounce(kind, payload),
+  dragEnabled: () => eventDragEnabled.value,
+  onPressWithoutDrag: (e, _event, click) => pressWithoutDrag(e, click, swipe),
 });
 
 // ─── Time-range selection, bands, draft ──────────────────────────────
@@ -725,7 +728,14 @@ defineExpose({
         'coar-time-grid--scrollable-x': scrollableX,
       },
     ]"
-    :style="props.ghost ? undefined : swipe.swipeStyle.value"
+    :style="
+      props.ghost
+        ? undefined
+        : {
+            ...swipe.swipeStyle.value,
+            '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto',
+          }
+    "
     :aria-hidden="props.ghost ? 'true' : undefined"
     role="region"
     :aria-label="
@@ -1195,7 +1205,11 @@ defineExpose({
   display: grid;
   grid-template-columns: var(--coar-time-grid-axis-width) 1fr;
   position: relative;
-  overflow: hidden;
+  /* `clip`, not `hidden`: it cuts the same, but is no scroll container.
+     As one, it caught the hour axis's `position: sticky` (WebKit), so a
+     host that scrolls the grid sideways lost the axis, and `focus()` on
+     an event could scroll it out of line with the header. */
+  overflow: clip;
 }
 /* Neighbour page: visual only. The hidden axis keeps its width so the
    ghost's columns line up with the live grid's columns. */
@@ -1298,8 +1312,7 @@ defineExpose({
 }
 /* The translated header cells / band / columns must not widen the
    scroll surface while they are off to one side. */
-.coar-time-grid__sticky-top,
-.coar-time-grid__body {
+.coar-time-grid__sticky-top {
   overflow-x: clip;
 }
 

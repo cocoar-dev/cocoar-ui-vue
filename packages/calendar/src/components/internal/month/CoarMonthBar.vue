@@ -210,8 +210,9 @@ function onEndResize(e: PointerEvent) {
   overflow: hidden;
   white-space: nowrap;
   user-select: none;
-  /* Touch on a multi-day bar is always a drag. */
-  touch-action: none;
+  /* Touch on a multi-day bar is a drag, `auto` (surface decides)
+     with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
   display: flex;
   align-items: center;
   contain: layout paint;

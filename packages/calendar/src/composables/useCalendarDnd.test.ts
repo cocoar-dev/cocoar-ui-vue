@@ -343,6 +343,8 @@ function mountHarness(opts: {
   canDrop?: UseCalendarDndOptions['canDrop'];
   onEventDrop?: UseCalendarDndOptions['onEventDrop'];
   onEventClick?: UseCalendarDndOptions['onEventClick'];
+  dragEnabled?: UseCalendarDndOptions['dragEnabled'];
+  onPressWithoutDrag?: UseCalendarDndOptions['onPressWithoutDrag'];
   days?: Temporal.PlainDate[];
   pixelsPerHour?: number;
   bufferMinutes?: number;
@@ -388,6 +390,8 @@ function mountHarness(opts: {
           canDrop: opts.canDrop,
           onEventDrop: opts.onEventDrop,
           onEventClick: opts.onEventClick,
+          dragEnabled: opts.dragEnabled,
+          onPressWithoutDrag: opts.onPressWithoutDrag,
         });
         return () => h('div');
       },
@@ -666,6 +670,61 @@ describe('useCalendarDnd — hit-test buffer', () => {
     expect(target).not.toBeNull();
     expect(target?.minutes).toBe(0);
     window.dispatchEvent(pointerEvent('pointerup', { clientX: 350, clientY: 8 }));
+    harness.unmount();
+  });
+});
+
+describe('useCalendarDnd — eventDrag(false)', () => {
+  it('a press sets no drag state and a mouse press clicks at once', async () => {
+    const onEventClick = vi.fn();
+    const onEventDrop = vi.fn();
+    const harness = mountHarness({
+      dragEnabled: () => false,
+      onEventClick: onEventClick as unknown as UseCalendarDndOptions['onEventClick'],
+      onEventDrop: onEventDrop as unknown as UseCalendarDndOptions['onEventDrop'],
+    });
+    const down = pointerEvent('pointerdown', { clientX: 350, clientY: 540 });
+    harness.dnd.startDrag(baseEvent)(down);
+    expect(harness.dnd.draggedEvent.value).toBeNull();
+    expect(harness.dnd.dragMode.value).toBeNull();
+    expect(onEventClick).toHaveBeenCalledWith(baseEvent, down);
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 450, clientY: 700 }));
+    await flushRaf();
+    window.dispatchEvent(pointerEvent('pointerup', { clientX: 450, clientY: 700 }));
+    expect(harness.dnd.isDragging.value).toBe(false);
+    expect(harness.dnd.dropTarget.value).toBeNull();
+    expect(onEventDrop).not.toHaveBeenCalled();
+    harness.unmount();
+  });
+
+  it('hands every start closure, resize included, to onPressWithoutDrag', () => {
+    const onEventClick = vi.fn();
+    const pressed: string[] = [];
+    let enabled = false;
+    const harness = mountHarness({
+      dragEnabled: () => enabled,
+      onEventClick: onEventClick as unknown as UseCalendarDndOptions['onEventClick'],
+      onPressWithoutDrag: (_e, event, click) => {
+        pressed.push(event.id);
+        click();
+      },
+    });
+    const starts = [
+      harness.dnd.startDrag,
+      harness.dnd.startTimedResizeStart,
+      harness.dnd.startTimedResizeEnd,
+      harness.dnd.startAllDayDrag,
+      harness.dnd.startMonthDrag,
+      harness.dnd.startMonthResizeEnd,
+    ];
+    for (const start of starts) start(baseEvent)(pointerEvent('pointerdown', { clientX: 350, clientY: 540 }));
+    expect(pressed).toHaveLength(starts.length);
+    expect(onEventClick).toHaveBeenCalledTimes(starts.length);
+    expect(harness.dnd.dragMode.value).toBeNull();
+    // Read on every press (C7): switched on, the next press drags again.
+    enabled = true;
+    harness.dnd.startDrag(baseEvent)(pointerEvent('pointerdown', { clientX: 350, clientY: 540 }));
+    expect(harness.dnd.dragMode.value).toBe('timed');
     harness.unmount();
   });
 });

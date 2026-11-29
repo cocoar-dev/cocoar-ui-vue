@@ -134,8 +134,10 @@ function onCellDblclick(e: MouseEvent, day: Temporal.PlainDate) {
    * border-bottom stays correctly anchored.
    * `--coar-time-grid-axis-width: 80 px` is a comfortable default
    * for English / German; longer locales just take an extra line.
+   * Full height of the band (`stretch`), so the opaque corner covers
+   * the cells a host scrolls sideways under it, not only its label.
    */
-  align-self: start;
+  align-self: stretch;
   line-height: 1.2;
 }
 .coar-time-grid-all-day-band__collapse {

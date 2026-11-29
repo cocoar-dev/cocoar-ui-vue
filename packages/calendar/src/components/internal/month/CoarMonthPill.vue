@@ -170,9 +170,9 @@ function onDblclick(e: MouseEvent) {
   display: flex;
   align-items: center;
   min-width: 0;
-  /* Touch on a pill is always a drag — empty cell area still
-     allows native scroll for the page. */
-  touch-action: none;
+  /* Touch on a pill is a drag — empty cell area still allows native
+     scroll; `auto` (surface decides) with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
   /* Don't shrink in the cell's flex column — the parent caps the
      pill count, so a pill always keeps its full height. */
   flex: 0 0 auto;

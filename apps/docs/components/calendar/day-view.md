@@ -197,6 +197,8 @@ While you drag, the **previous and next page** are drawn to the left and right o
 
 The **day-name strip** at the top is a paging handle for every pointer type: a mouse drag across the day names pages the grid the same way (grab cursor), because there is nothing else to drag or click up there. On the columns themselves the mouse keeps its click-on-press semantics.
 
+A pan that starts on an event drags the event. With `builder.eventDrag(false)` it pages like one on a free slot, and a tap on the event reaches `onEventClick`.
+
 `builder.swipeNavigation(false)` switches the gesture off. `prefers-reduced-motion` skips the settle animation and pages immediately. The same gesture is available on the Week and Work week grids.
 
 ## Builder setters

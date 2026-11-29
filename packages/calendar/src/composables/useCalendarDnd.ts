@@ -36,7 +36,7 @@ import {
 export type { DstPolicy, DstDisambiguation } from '../core/dnd/move-math';
 export { buildDropPayload } from '../core/dnd/move-math';
 import { useCoarDrag } from './useCoarDrag';
-import { afterFollowingClick } from './surfaceTap';
+import { afterFollowingClick, onSurfacePointerdown } from './surfaceTap';
 
 /**
  * Pin the pointer cursor for the entire duration of a drag.
@@ -306,6 +306,19 @@ export interface UseCalendarDndOptions<
    * drag threshold. Lets the consumer keep its `event-click` UX.
    */
   onEventClick?: (event: CalendarEvent<TMeta>, native: PointerEvent | null) => void;
+  /**
+   * Read on every press (C7). `false` (builder `eventDrag(false)`): a
+   * press on an event starts no drag and sets no drag state; it is only
+   * a click, handed to `onPressWithoutDrag`. Default: always enabled.
+   */
+  dragEnabled?: () => boolean;
+  /**
+   * What a press on an event does while dragging is off. `click` runs
+   * `onEventClick`. Default: `onSurfacePointerdown` (a mouse clicks at
+   * once, a touch or pen only for a tap, after the click that follows
+   * it). A view that pages on touch hands the press to its swipe first.
+   */
+  onPressWithoutDrag?: (e: PointerEvent, event: CalendarEvent<TMeta>, click: () => void) => void;
 }
 
 /**
@@ -913,21 +926,36 @@ export function useCalendarDnd<TMeta extends Record<string, unknown> = Record<st
       ),
   );
 
+  /** Every start closure goes through here: dragging off, a press is a click. */
+  function gated(
+    start: (event: CalendarEvent<TMeta>) => (e: PointerEvent) => void,
+  ): (event: CalendarEvent<TMeta>) => (e: PointerEvent) => void {
+    return (event) => (e) => {
+      if (opts.dragEnabled?.() ?? true) {
+        start(event)(e);
+        return;
+      }
+      const click = () => opts.onEventClick?.(event, e);
+      if (opts.onPressWithoutDrag) opts.onPressWithoutDrag(e, event, click);
+      else onSurfacePointerdown(e, click);
+    };
+  }
+
   return {
     isDragging: drag.isDragging,
     draggedEvent: computed(() => drag.draggedData.value),
     dragMode: computed(() => dragMode.value),
     dropTarget,
     snappingBack,
-    startDrag: startTimedDrag,
-    startTimedResizeStart,
-    startTimedResizeEnd,
-    startAllDayDrag,
-    startAllDayResizeStart,
-    startAllDayResizeEnd,
-    startMonthDrag,
-    startMonthResizeStart,
-    startMonthResizeEnd,
+    startDrag: gated(startTimedDrag),
+    startTimedResizeStart: gated(startTimedResizeStart),
+    startTimedResizeEnd: gated(startTimedResizeEnd),
+    startAllDayDrag: gated(startAllDayDrag),
+    startAllDayResizeStart: gated(startAllDayResizeStart),
+    startAllDayResizeEnd: gated(startAllDayResizeEnd),
+    startMonthDrag: gated(startMonthDrag),
+    startMonthResizeStart: gated(startMonthResizeStart),
+    startMonthResizeEnd: gated(startMonthResizeEnd),
   };
 }
 

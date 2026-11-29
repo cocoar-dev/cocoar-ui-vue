@@ -169,7 +169,8 @@ function onEndResize(e: PointerEvent) {
   overflow: hidden;
   white-space: nowrap;
   user-select: none;
-  touch-action: none;
+  /* A drag; `auto` (surface decides) with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
   display: flex;
   align-items: center;
   contain: layout paint;
