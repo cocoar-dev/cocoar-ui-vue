@@ -275,7 +275,9 @@ const {
   },
   onEventDrop: (payload) => props.builder.state.onEventDrop?.(payload),
   onAnnounce: (kind, payload) => onA11yAnnounce(kind, payload),
+  dragEnabled: () => eventDragEnabled.value,
 });
+const eventDragEnabled = computed(() => toValue(props.builder.state.eventDrag));
 
 // ─── Time-range selection, bands, draft ──────────────────────────────
 
@@ -471,6 +473,7 @@ defineExpose({
     :style="{
       '--coar-time-rows-label-width': labelWidthPx + 'px',
       '--coar-time-rows-header-height': HEADER_HEIGHT_PX + 'px',
+      '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto',
     }"
     role="region"
     :aria-label="

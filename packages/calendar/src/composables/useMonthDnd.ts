@@ -109,6 +109,8 @@ export interface UseMonthDndOptions<TMeta extends Record<string, unknown> = Reco
   ) => boolean;
   /** User clicked an event without crossing the drag threshold. */
   onEventClick?: (event: CalendarEvent<TMeta>, native: PointerEvent | null) => void;
+  /** Builder `eventDrag`, read on every press and key (C7). Default on. */
+  dragEnabled?: () => boolean;
   /** A drag completed (or a keyboard move fired). */
   onEventDrop?: (payload: MonthEventDropPayload<TMeta>) => void;
   /**
@@ -180,6 +182,7 @@ export function useMonthDnd<TMeta extends Record<string, unknown> = Record<strin
       opts.onEventDrop?.(payload);
       opts.onAnnounce?.('committed', payload);
     },
+    dragEnabled: opts.dragEnabled,
   });
 
   /**
@@ -610,6 +613,8 @@ export function useMonthDnd<TMeta extends Record<string, unknown> = Record<strin
     ) {
       return;
     }
+    // Dragging off: arrows scroll the surface as on any other element.
+    if (!(opts.dragEnabled?.() ?? true)) return;
     const base: MoveResult = keyboardDrag.value
       ? keyboardDrag.value.next
       : ({

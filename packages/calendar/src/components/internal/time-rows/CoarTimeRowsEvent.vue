@@ -180,8 +180,9 @@ function onEndResize(e: PointerEvent) {
   cursor: pointer;
   overflow: hidden;
   user-select: none;
-  /* As in the vertical grid: touch on an event is a drag. */
-  touch-action: none;
+  /* As in the vertical grid: touch on an event is a drag, `auto`
+     (surface decides) with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
   contain: layout paint;
   background: var(--event-bg);
   border-left: 3px solid var(--event-border);

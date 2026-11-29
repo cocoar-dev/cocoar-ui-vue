@@ -234,6 +234,19 @@ export abstract class CalendarBuilderConfig<
   }
 
   /**
+   * Whether events can be dragged (moved and resized) with the pointer
+   * or the arrow keys, in every view. Default on. Off, a press on an
+   * event is only a click: no drag state, and on touch the event lets
+   * the surface scroll and the grid page through it (`swipeNavigation`),
+   * a tap still reaches `onEventClick`. Prefer it to
+   * `canDrop(() => false)`, which still starts a drag only to refuse it.
+   */
+  eventDrag(enabled: MaybeRefOrGetter<boolean>): this {
+    this.state.eventDrag = enabled;
+    return this;
+  }
+
+  /**
    * Warm the caches for the previous / next time-grid page so the
    * neighbour pages drawn during a swipe carry their events. Default
    * on; one extra fetch per neighbour in loader mode.

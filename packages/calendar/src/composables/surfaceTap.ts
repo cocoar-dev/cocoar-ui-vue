@@ -56,6 +56,21 @@ export function afterFollowingClick(action: () => void): void {
  * after a tap (see above) for touch and pen. The mouse path keeps its
  * existing semantics unchanged.
  */
+/**
+ * A press on an event while event dragging is off (`eventDrag(false)`):
+ * the view's page swipe takes it first, as on free space, and runs
+ * `click` only for a tap; without a swipe (mouse, paging off) it is a
+ * surface tap.
+ */
+export function pressWithoutDrag(
+  e: PointerEvent,
+  click: () => void,
+  swipe?: { onPointerdown: (e: PointerEvent, options: { onTap: () => void }) => boolean },
+): void {
+  if (swipe?.onPointerdown(e, { onTap: () => afterFollowingClick(click) })) return;
+  onSurfacePointerdown(e, click);
+}
+
 export function onSurfacePointerdown(e: PointerEvent, action: () => void): void {
   // Only real touch / pen pointers are gated. Mouse — and synthetic
   // events with an empty `pointerType` — act at once, as before.

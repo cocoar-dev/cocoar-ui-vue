@@ -239,7 +239,9 @@ const {
   },
   onEventDrop: (payload) => props.builder.state.onEventDrop?.(payload),
   onAnnounce: (kind, payload) => onA11yAnnounce(kind, payload),
+  dragEnabled: () => eventDragEnabled.value,
 });
+const eventDragEnabled = computed(() => toValue(props.builder.state.eventDrag));
 
 // ─── A11y live-region ────────────────────────────────────────────────
 
@@ -800,6 +802,7 @@ defineExpose({
         'coar-month-view--overlay-open': dayOverlay.day.value !== null,
       },
     ]"
+    :style="{ '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto' }"
     role="grid"
     :aria-label="t('coar.calendar.month.gridLabel', undefined, 'Month grid')"
     :aria-rowcount="layout.weekRows.length + 1"
