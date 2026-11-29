@@ -437,6 +437,8 @@ With a mouse, `onDateClick` and `onTimeClick` fire on press. On a touch screen e
 
 `onEventClick` follows the same rule. On a draggable event (month pill or bar, time-grid card) a press-and-release below the drag threshold is a click: with a mouse it fires on release, with touch / pen after the tap's click. Agenda and Month List rows — and the agenda's day headers for `onDateClick` — fire on press with a mouse and only for a tap with touch / pen, since those lists scroll under the finger.
 
+**Read-only calendars** <Badge type="warning" text="Preview" />: `builder.eventDrag(false)` turns event dragging off in every view (pointer and arrow keys). A press on an event then sets no drag state and is only a click, with the same timing as on a cell. On touch an event no longer blocks the finger: the surface scrolls through it and the time grids page through it with `swipeNavigation`. Use it instead of `canDrop(() => false)`, which still starts a drag on every press only to refuse the drop.
+
 `native.currentTarget` is the rendered calendar element and can be passed directly to `@cocoar/vue-ui`'s overlay service. Applications using a modal or routed editor can ignore it. For recurring events, call `getRecurrenceMeta(event)` before opening the editor so the host can offer This occurrence / This and following / Entire series; the calendar supplies stable occurrence identity but never guesses the backend mutation.
 
 ## Popovers and tooltips
@@ -586,6 +588,7 @@ The builder is **flat** — every setter lives directly on it. There are no sub-
 | `timeStyle(s)` | `MaybeRefOrGetter<'full' \| 'long' \| 'medium' \| 'short' \| undefined>` | Verbosity of time labels (Article 9). |
 | `hour12(h)` | `MaybeRefOrGetter<boolean \| undefined>` | Force 12-/24-hour clock independent of locale. `undefined` lets the locale decide. |
 | `canDrop(fn)` | `(event, target) => boolean` | Drop-target validator. Read refs inside the function for reactive policies. |
+| `eventDrag(b)` <Badge type="warning" text="Preview" /> | `MaybeRefOrGetter<boolean>` | Events can be moved and resized by pointer and arrow keys, in every view. Default `true`. `false`: a press on an event is only a click, and on touch the surface scrolls and pages through events. See [Touch](#touch-taps-not-scroll-starts). |
 | `eventRenderer(r)` | `EventRenderer<TMeta>` | Universal event renderer. Branch on `ctx.layout?.kind` (`'positioned'` / `'allDayBar'` / `'monthPill'` / `'monthBar'`) to render per layout variant. See "Custom event rendering" above. |
 | `dayHeaderRenderer(r)` | `DayHeaderRenderer` | Day column header. |
 | `allDayMaxVisibleLanes(n)` | `MaybeRefOrGetter<number \| null>` | Lanes the all-day band (week / work-week / day) shows before it folds the rest behind per-day "+N" markers. Default `3`; `null` = unlimited. A click on a marker expands the band; a collapse control folds it back. |

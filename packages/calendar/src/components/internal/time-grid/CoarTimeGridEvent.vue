@@ -234,9 +234,10 @@ function onEndResize(e: PointerEvent) {
   cursor: pointer;
   overflow: hidden;
   user-select: none;
-  /* Touch on a timed event is always a drag — empty grid slots
-     still allow native scroll for the page. */
-  touch-action: none;
+  /* Touch on a timed event is a drag — empty grid slots still allow
+     native scroll. With `eventDrag(false)` the grid sets `auto`, and
+     the surface's own `touch-action` applies. */
+  touch-action: var(--coar-i-event-touch-action, none);
   contain: layout paint;
   /* --event-bg / --event-border come in via the inline :style. */
   background: var(--coar-calendar-event-surface-bg, var(--event-bg));

@@ -19,7 +19,7 @@ import {
 } from '../core';
 import { DstResolutionError, buildDropPayload, type DstPolicy } from '../core/dnd/move-math';
 import type { CanDropFn, EventDropPayload } from '../builders/types';
-import { afterFollowingClick, TAP_SLOP_PX } from './surfaceTap';
+import { afterFollowingClick, onSurfacePointerdown, TAP_SLOP_PX } from './surfaceTap';
 import { useCoarDrag } from './useCoarDrag';
 import { LONG_PRESS_MS } from './useTimeSelection';
 
@@ -69,6 +69,10 @@ export interface UseBoardDndOptions<TMeta extends Record<string, unknown>> {
   canDrop: () => CanDropFn<TMeta> | null;
   onDrop: (payload: EventDropPayload<TMeta>) => void;
   onClick: (event: CalendarEvent<TMeta>, native: PointerEvent) => void;
+  /** Builder `eventDrag`, read on every press (C7). Default on. */
+  dragEnabled?: () => boolean;
+  /** A press on an event while dragging is off; `click` runs `onClick`. */
+  onPressWithoutDrag?: (e: PointerEvent, click: () => void) => void;
 }
 
 export function useBoardDnd<TMeta extends Record<string, unknown>>(
@@ -185,6 +189,12 @@ export function useBoardDnd<TMeta extends Record<string, unknown>>(
     row: BoardRow<TMeta>,
     grabDate: Temporal.PlainDate | null,
   ): void {
+    if (!(opts.dragEnabled?.() ?? true)) {
+      const click = () => opts.onClick(event, e);
+      if (opts.onPressWithoutDrag) opts.onPressWithoutDrag(e, click);
+      else onSurfacePointerdown(e, click);
+      return;
+    }
     const first =
       event.start instanceof Temporal.PlainDate
         ? event.start

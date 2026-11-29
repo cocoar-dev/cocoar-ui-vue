@@ -26,7 +26,7 @@ import {
   type CalendarEvent,
 } from '../core';
 import { CalendarBuilder } from '../builders/calendar-builder';
-import { onSurfacePointerdown } from '../composables/surfaceTap';
+import { onSurfacePointerdown, pressWithoutDrag } from '../composables/surfaceTap';
 import {
   useBoardDnd,
   useBoardSelection,
@@ -228,7 +228,10 @@ const dnd = useBoardDnd<TMeta>({
   canDrop: () => props.builder.state.canDrop,
   onDrop: (payload) => props.builder.state.onEventDrop?.(payload),
   onClick: (event, native) => props.builder.state.onEventClick?.({ event, native }),
+  dragEnabled: () => eventDragEnabled.value,
+  onPressWithoutDrag: (e, click) => pressWithoutDrag(e, click, swipe),
 });
+const eventDragEnabled = computed(() => toValue(props.builder.state.eventDrag));
 
 const swipe = usePageSwipe({
   pageEl: rootEl,
@@ -346,7 +349,11 @@ defineExpose({ getLayout: () => layout.value });
       'coar-calendar-board--year': range === 'year',
       'coar-calendar-board--fill': fill,
     }"
-    :style="{ '--coar-i-board-columns': columnCount, ...swipe.swipeStyle.value }"
+    :style="{
+      '--coar-i-board-columns': columnCount,
+      ...swipe.swipeStyle.value,
+      '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto',
+    }"
     @pointerdown="onRootPointerdown"
   >
     <div
@@ -700,8 +707,9 @@ defineExpose({ getLayout: () => layout.value });
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  /* A touch on an event is a drag, as everywhere in the calendar. */
-  touch-action: none;
+  /* A touch on an event is a drag, as everywhere in the calendar;
+     `auto` (surface decides) with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
 }
 .coar-calendar-board__bar {
   margin: var(--coar-calendar-board-bar-margin, 0);

@@ -117,6 +117,7 @@ function workRuleBands(date: Temporal.PlainDate): CalendarBand[] {
 }
 
 // TimeBooking's setup for the e2e spec: `?view=workWeek&pph=30&from=6&to=18&density=compact`.
+// `?drag=off`: `eventDrag(false)`, events are only clicked (calendar-event-drag-off spec).
 const query = new URLSearchParams(window.location.search);
 const num = (key: string, fallback: number) => Number(query.get(key) ?? fallback);
 
@@ -135,6 +136,7 @@ builder
   .slotDuration(15)
   .date(Temporal.PlainDate.from('2026-10-21'))
   .timeRangeSelect(true)
+  .eventDrag(query.get('drag') !== 'off')
   .hoverIndicator(true)
   .selectionPolicy((ctx) => policy.value(ctx))
   .backgrounds(workRuleBands)

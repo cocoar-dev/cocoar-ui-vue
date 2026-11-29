@@ -129,6 +129,10 @@ export interface UseTimeGridDndOptions<TMeta extends Record<string, unknown> = R
     target: CanDropTarget,
   ) => boolean;
   onEventClick?: (event: CalendarEvent<TMeta>, native: PointerEvent | null) => void;
+  /** Builder `eventDrag`, read on every press and key (C7). Default on. */
+  dragEnabled?: () => boolean;
+  /** A press on an event while dragging is off; see `useCalendarDnd`. */
+  onPressWithoutDrag?: (e: PointerEvent, event: CalendarEvent<TMeta>, click: () => void) => void;
   onEventDrop?: (payload: TimeGridEventDropPayload<TMeta>) => void;
   /**
    * Optional screen-reader announcer hook. Called after every
@@ -218,6 +222,8 @@ export function useTimeGridDnd<TMeta extends Record<string, unknown> = Record<st
       opts.onEventDrop?.(payload);
       opts.onAnnounce?.('committed', payload);
     },
+    dragEnabled: opts.dragEnabled,
+    onPressWithoutDrag: opts.onPressWithoutDrag,
   });
 
   /**
@@ -759,6 +765,8 @@ export function useTimeGridDnd<TMeta extends Record<string, unknown> = Record<st
     ) {
       return;
     }
+    // Dragging off: arrows scroll the surface as on any other element.
+    if (!(opts.dragEnabled?.() ?? true)) return;
     // After the first arrow the focused card is a synthetic preview.
     // Keep the real event (identity, metadata and source zones) for every
     // subsequent derivation, validation and drop payload.

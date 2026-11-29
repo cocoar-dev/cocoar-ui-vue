@@ -28,7 +28,12 @@ import {
 import { DstResolutionError, buildDropPayload } from '../../../core/dnd/move-math';
 import { CalendarBuilder } from '../../../builders/calendar-builder';
 import type { CalendarDayOverlay, EventDropPayload } from '../../../builders/types';
-import { afterFollowingClick, onSurfacePointerdown, TAP_SLOP_PX } from '../../../composables/surfaceTap';
+import {
+  afterFollowingClick,
+  onSurfacePointerdown,
+  pressWithoutDrag,
+  TAP_SLOP_PX,
+} from '../../../composables/surfaceTap';
 import { useCoarDrag } from '../../../composables/useCoarDrag';
 import { usePageSwipe } from '../../../composables/usePageSwipe';
 import { useTimeGridPresentation } from '../../../composables/useTimeGridPresentation';
@@ -278,7 +283,16 @@ function onEventActivate(e: KeyboardEvent | MouseEvent, event: CalendarEvent<TMe
   props.builder.state.onEventClick?.({ event, native: e as unknown as PointerEvent });
 }
 
+const eventDragEnabled = computed(() => toValue(props.builder.state.eventDrag));
+/** `eventDrag(false)`: a press on an event is a click; the swipe takes it first. */
+function pressedWithoutDrag(e: PointerEvent, event: CalendarEvent<TMeta>): boolean {
+  if (eventDragEnabled.value) return false;
+  pressWithoutDrag(e, () => props.builder.state.onEventClick?.({ event, native: e }), swipe);
+  return true;
+}
+
 function onBlockPointerdown(e: PointerEvent, block: ResourceBlock<TMeta>): void {
+  if (pressedWithoutDrag(e, block.event)) return;
   const rect = columnsEl.value?.getBoundingClientRect();
   const atPointer = ((e.clientY - (rect?.top ?? 0)) / pph.value) * 60;
   const sourceCol = columnAt(e.clientX) ?? block.startCol;
@@ -290,6 +304,7 @@ function onBlockPointerdown(e: PointerEvent, block: ResourceBlock<TMeta>): void 
   })(e);
 }
 function onAllDayPointerdown(e: PointerEvent, block: ResourceAllDayBlock<TMeta>): void {
+  if (pressedWithoutDrag(e, block.event)) return;
   const sourceCol = columnAt(e.clientX) ?? block.startCol;
   eventDrag.startDrag({
     event: block.event,
@@ -412,7 +427,11 @@ defineExpose({ getLayout: () => layout.value });
     ref="rootEl"
     class="coar-resource-day"
     :class="{ 'coar-resource-day--settling': swipe.settling.value }"
-    :style="{ '--coar-i-resource-columns': columnCount, ...swipe.swipeStyle.value }"
+    :style="{
+      '--coar-i-resource-columns': columnCount,
+      ...swipe.swipeStyle.value,
+      '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto',
+    }"
     role="region"
     :aria-label="t('coar.calendar.timegrid.dayLabel', undefined, 'Day view')"
     :data-resource-count="columnCount"
@@ -677,8 +696,9 @@ defineExpose({ getLayout: () => layout.value });
   color: var(--event-ink, var(--coar-text-base, #1a1c1f));
   cursor: pointer;
   user-select: none;
-  /* A touch on an event is a drag, as everywhere in the calendar. */
-  touch-action: none;
+  /* A touch on an event is a drag, as everywhere in the calendar;
+     `auto` (surface decides) with `eventDrag(false)`. */
+  touch-action: var(--coar-i-event-touch-action, none);
 }
 .coar-resource-day__block--all-day {
   flex-direction: row;

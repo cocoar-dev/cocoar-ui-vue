@@ -153,6 +153,11 @@ export interface CalendarBuilderState<
    */
   swipeNavigation: MaybeRefOrGetter<boolean>;
   /**
+   * Events can be dragged (pointer and arrow keys) in every view.
+   * Off, a press on an event is a click and touch passes through it.
+   */
+  eventDrag: MaybeRefOrGetter<boolean>;
+  /**
    * Warm the loader / series caches for the previous and next page
    * of the time grids as soon as a page is visible, so the neighbour
    * pages drawn during a swipe carry their events. Costs one extra
@@ -328,6 +333,7 @@ export function createCalendarBuilderState<TMeta extends Record<string, unknown>
     allDayBandMode: 'fitsContent',
     timedEventDetailMinWidth: DEFAULT_TIMED_EVENT_DETAIL_MIN_WIDTH,
     swipeNavigation: true,
+    eventDrag: true,
     prefetchNeighbours: true,
     density: 'comfortable',
     monthDensity: 'details',
