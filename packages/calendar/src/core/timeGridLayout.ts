@@ -124,19 +124,28 @@ export function layoutDayEvents<TMeta extends Record<string, unknown> = Record<s
   // `Map<id, lane>` we build below is last-write-wins, which would
   // pin both copies to one lane).
   const seenIds = new Set<string>();
+  // The day's bounds once per call, not once per event: resolving a
+  // wall time in a zone is the expensive part of Temporal.
+  const bounds = dayBounds(day, timezone);
   for (const event of events) {
     if (seenIds.has(event.id)) continue;
     seenIds.add(event.id);
 
     if (!isTimedEvent(event)) continue; // all-day handled elsewhere
 
+    // Events that miss the day entirely, by instant alone. The checks
+    // below would drop them too, after projecting both ends.
+    const startNs = event.start.epochNanoseconds;
+    if (startNs >= bounds.endNs) continue;
+    if (event.end ? event.end.epochNanoseconds <= bounds.startNs : startNs < bounds.startNs) continue;
+
     // Resolve start and end as minute-of-day-on-`day`.
     // `projectToDayMinute` returns -1 (before this day) or 24*60+1
     // (after this day) for multi-day events that pass through `day`.
-    const startMin = projectToDayMinute(event.start, day, timezone);
+    const startMin = projectToDayMinute(event.start, bounds, timezone);
     let endMin: number;
     if (event.end) {
-      endMin = projectToDayMinute(event.end, day, timezone);
+      endMin = projectToDayMinute(event.end, bounds, timezone);
     } else {
       // Default 30-min slot — but only on the event's START day. On a
       // later day the start projects to the before-this-day sentinel
@@ -430,13 +439,40 @@ export function layoutAllDayBand<TMeta extends Record<string, unknown> = Record<
  * zone (caller clips to top), or `24*60+1` when after the day ends
  * (caller clips to bottom).
  */
-function projectToDayMinute(
-  start: Temporal.ZonedDateTime,
-  day: Temporal.PlainDate,
+/**
+ * The timed events that touch each of `days` in `timezone`, by
+ * instant only: a superset of what `layoutDayEvents` places on that
+ * day, in input order. Lets a view lay out a day again only when its
+ * own events change. All-day events are left out.
+ */
+export function timedEventsByDay<TMeta extends Record<string, unknown> = Record<string, unknown>>(
+  events: ReadonlyArray<CalendarEvent<TMeta>>,
+  days: ReadonlyArray<Temporal.PlainDate>,
   timezone: string,
-): number {
-  const zdt = start.withTimeZone(timezone);
+): CalendarEvent<TMeta>[][] {
+  const bounds = days.map((day) => dayBounds(day, timezone));
+  const buckets: CalendarEvent<TMeta>[][] = days.map(() => []);
+  for (const event of events) {
+    if (!isTimedEvent(event)) continue;
+    const startNs = event.start.epochNanoseconds;
+    const endNs = event.end?.epochNanoseconds;
+    for (let i = 0; i < bounds.length; i++) {
+      const b = bounds[i]!;
+      if (startNs >= b.endNs) continue;
+      if (endNs !== undefined ? endNs <= b.startNs : startNs < b.startNs) continue;
+      buckets[i]!.push(event);
+    }
+  }
+  return buckets;
+}
 
+/** A day's first and next day's first instant in `timezone`. */
+interface DayBounds {
+  startNs: bigint;
+  endNs: bigint;
+}
+
+function dayBounds(day: Temporal.PlainDate, timezone: string): DayBounds {
   // Audit Session 3 #8 fix — explicit disambiguation. Polyfill default
   // for `PlainDate.toZonedDateTime({ plainTime: undefined })` is
   // 'compatible'; making it explicit guards against future zones with
@@ -445,10 +481,21 @@ function projectToDayMinute(
   const dayStart = Temporal.PlainDateTime.from({
     year: day.year, month: day.month, day: day.day, hour: 0, minute: 0,
   }).toZonedDateTime(timezone, { disambiguation: 'compatible' });
-  const dayEnd = dayStart.add({ days: 1 });
+  return {
+    startNs: dayStart.epochNanoseconds,
+    endNs: dayStart.add({ days: 1 }).epochNanoseconds,
+  };
+}
 
-  if (Temporal.ZonedDateTime.compare(zdt, dayStart) < 0) return -1;
-  if (Temporal.ZonedDateTime.compare(zdt, dayEnd) >= 0) return 24 * 60 + 1;
+function projectToDayMinute(
+  at: Temporal.ZonedDateTime,
+  bounds: DayBounds,
+  timezone: string,
+): number {
+  const ns = at.epochNanoseconds;
+  if (ns < bounds.startNs) return -1;
+  if (ns >= bounds.endNs) return 24 * 60 + 1;
 
+  const zdt = at.withTimeZone(timezone);
   return zdt.hour * 60 + zdt.minute + zdt.second / 60;
 }
