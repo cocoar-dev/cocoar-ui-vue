@@ -247,6 +247,21 @@ export abstract class CalendarBuilderConfig<
   }
 
   /**
+   * Vertical time grids (week, work week, day): instead of paging, the
+   * days scroll sideways with the finger — a pan that starts sideways
+   * moves the days, one that starts up or down scrolls the hours — with
+   * momentum, and settle on the start of a day. As many days are in
+   * view as the range spans (`dayColumnCount` for `multiDay`). The
+   * cursor date is not written back; `onVisibleDaysChange` reports the
+   * days in view and `api.scrollToDate` scrolls to a day. Replaces
+   * `swipeNavigation` while on. Default off.
+   */
+  dayScroll(enabled: MaybeRefOrGetter<boolean>): this {
+    this.state.dayScroll = enabled;
+    return this;
+  }
+
+  /**
    * Warm the caches for the previous / next time-grid page so the
    * neighbour pages drawn during a swipe carry their events. Default
    * on; one extra fetch per neighbour in loader mode.

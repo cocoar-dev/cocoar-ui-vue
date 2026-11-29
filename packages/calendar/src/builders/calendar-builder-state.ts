@@ -62,6 +62,7 @@ import type {
   EventResourcesFn,
   EventsLoader,
   RangeChangeHandler,
+  VisibleDaysChangeHandler,
   SeriesLoader,
   TimeClickHandler,
   TimeDoubleClickHandler,
@@ -157,6 +158,11 @@ export interface CalendarBuilderState<
    * Off, a press on an event is a click and touch passes through it.
    */
   eventDrag: MaybeRefOrGetter<boolean>;
+  /**
+   * Vertical time grids: the days scroll sideways with the finger,
+   * with momentum, and settle on the start of a day.
+   */
+  dayScroll: MaybeRefOrGetter<boolean>;
   /**
    * Warm the loader / series caches for the previous and next page
    * of the time grids as soon as a page is visible, so the neighbour
@@ -293,6 +299,7 @@ export interface CalendarBuilderState<
   onDateDoubleClick: DateDoubleClickHandler | null;
   onTimeDoubleClick: TimeDoubleClickHandler | null;
   onRangeChange: RangeChangeHandler | null;
+  onVisibleDaysChange: VisibleDaysChangeHandler | null;
   onTimeRangeSelect: TimeRangeSelectHandler | null;
 }
 
@@ -334,6 +341,7 @@ export function createCalendarBuilderState<TMeta extends Record<string, unknown>
     timedEventDetailMinWidth: DEFAULT_TIMED_EVENT_DETAIL_MIN_WIDTH,
     swipeNavigation: true,
     eventDrag: true,
+    dayScroll: false,
     prefetchNeighbours: true,
     density: 'comfortable',
     monthDensity: 'details',
@@ -399,6 +407,7 @@ export function createCalendarBuilderState<TMeta extends Record<string, unknown>
     onDateDoubleClick: null,
     onTimeDoubleClick: null,
     onRangeChange: null,
+    onVisibleDaysChange: null,
     onTimeRangeSelect: null,
   });
 }

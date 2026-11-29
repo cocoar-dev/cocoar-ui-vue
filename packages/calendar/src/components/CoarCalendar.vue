@@ -452,6 +452,9 @@ onMounted(() => {
       // watch only reacts to a MONTH change, so an explicit scroll
       // request (api.goToToday inside the current month) goes here.
       continuousMonthRef.value?.scrollToDate?.(d);
+    } else {
+      // Time grids scroll to a day only with `dayScroll` (a no-op otherwise).
+      props.builder._dayScrollToDate(d);
     }
   });
   props.builder._setGridReady(true);

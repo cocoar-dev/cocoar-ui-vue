@@ -18,10 +18,26 @@
  * events through `api.getEventsForWindow`; the builder pre-warms
  * those windows (`prefetchNeighbours`) so they carry their events.
  *
+ * **Day scroll** (`builder.dayScroll`). Instead of paging, the days
+ * scroll sideways (`useDayScroll`). One number, the position in days
+ * from the range's first day, drives both the window of rendered days
+ * (the days in view plus a buffer on each side) and the translate the
+ * grid's header, band and columns share; the window moves on under
+ * the finger without a jump. No neighbour pages.
+ *
  * Lives in `internal/` — NOT exported from the package barrel.
  */
 
-import { computed, onBeforeUnmount, onMounted, ref, toValue, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toValue,
+  useTemplateRef,
+  watch,
+  watchPostEffect,
+} from 'vue';
 import { useLocalization } from '@cocoar/vue-localization';
 import CoarTimeGrid from '../../CoarTimeGrid.vue';
 import CoarTimeRows from '../time-rows/CoarTimeRows.vue';
@@ -45,6 +61,7 @@ import type { CalendarDayOverlay, CalendarDraftSegment } from '../../../builders
 import { PREFETCH_WINDOWS } from '../../../builders/calendar-builder-internals';
 import { useViewWindow } from '../../../composables/useViewWindow';
 import type { TimeGridSwipeState } from '../../../composables/useTimeGridSwipe';
+import { useDayScroll } from '../../../composables/useDayScroll';
 
 const props = defineProps<{ builder: CalendarBuilder<TMeta>; view: TimeGridView }>();
 
@@ -140,6 +157,11 @@ watch(
   { immediate: true },
 );
 
+/** `builder.dayScroll`: the days scroll sideways (vertical grid, no resources). */
+const dayScrollOn = computed(
+  () => toValue(props.builder.state.dayScroll) && !horizontal.value && !resourceDay.value,
+);
+
 // ─── Neighbour pages ─────────────────────────────────────────────
 
 const swipeState = ref<TimeGridSwipeState>({
@@ -203,7 +225,8 @@ watch(
   () => ({
     on:
       toValue(props.builder.state.prefetchNeighbours) &&
-      toValue(props.builder.state.swipeNavigation),
+      toValue(props.builder.state.swipeNavigation) &&
+      !dayScrollOn.value,
     windows: [prevWindow.value, nextWindow.value],
   }),
   ({ on, windows }) => {
@@ -217,6 +240,131 @@ watch(
   { immediate: true, flush: 'post' },
 );
 
+// ─── Day scroll ──────────────────────────────────────────────────
+
+/** Days in view: the range's span (`dayColumnCount` for `multiDay`). */
+const scrollVisible = computed(() => Math.max(1, range.value.days.length));
+/** Rendered days on each side of the ones in view. */
+const scrollBuffer = computed(() => 2 * scrollVisible.value);
+const scrollRendered = computed(() => scrollVisible.value + 2 * scrollBuffer.value + 1);
+/** Position 0: the range's first day. A new range (host navigation) starts there again. */
+const scrollAnchor = computed(() => range.value.start);
+
+const dayScroll = useDayScroll({
+  enabled: () => dayScrollOn.value,
+  columnWidth: () => {
+    const columns = root.value?.querySelector<HTMLElement>(
+      ':scope > .coar-time-grid:not(.coar-time-grid--ghost) .coar-time-grid__columns',
+    );
+    return columns ? columns.getBoundingClientRect().width / scrollRendered.value : 0;
+  },
+  onSettle: (position) => reportVisibleDays(position),
+});
+// By value: `range` recomputes (a resize) without the first day changing.
+watch(
+  () => scrollAnchor.value.toString(),
+  () => dayScroll.jumpTo(0),
+);
+
+/** Whole days between the anchor and the first rendered day. */
+const scrollFirstOffset = computed(
+  () => Math.floor(dayScroll.position.value) - scrollBuffer.value,
+);
+const scrollDays = computed<Temporal.PlainDate[]>(() => {
+  const first = scrollAnchor.value.add({ days: scrollFirstOffset.value });
+  return Array.from({ length: scrollRendered.value }, (_, i) => first.add({ days: i }));
+});
+/**
+ * The translate of header, band and columns, in percent of their own
+ * width (`scrollRendered` columns): no measuring, the same for all three.
+ */
+const scrollOffset = computed(() => {
+  const shift = dayScroll.position.value - scrollFirstOffset.value;
+  return `${(-shift / scrollRendered.value) * 100}%`;
+});
+/**
+ * Written straight onto the live grid's root, not passed as a prop: it
+ * changes every frame, and a render of the grid (all its events) per
+ * frame is what a phone cannot afford. The grid leaves the property
+ * alone in this mode.
+ */
+watchPostEffect(() => {
+  const offset = scrollOffset.value;
+  const on = dayScrollOn.value;
+  const grid = root.value?.querySelector<HTMLElement>(
+    ':scope > .coar-time-grid:not(.coar-time-grid--ghost)',
+  );
+  if (!grid) return;
+  if (on) grid.style.setProperty('--coar-time-grid-swipe-x', offset);
+});
+/**
+ * The events window: aligned chunks of `scrollRendered` days, two of
+ * them, so it covers the rendered days and changes (a loader fetch, an
+ * expansion of series) only once per chunk, not with every day.
+ */
+const scrollChunk = computed(() =>
+  Math.floor(scrollFirstOffset.value / scrollRendered.value),
+);
+function scrollWindowAt(chunk: number): ViewWindow {
+  const start = scrollAnchor.value.add({ days: chunk * scrollRendered.value });
+  return {
+    view: props.view,
+    start: start.toString(),
+    end: start.add({ days: 2 * scrollRendered.value }).toString(),
+    timezone: toValue(props.builder.state.timezone),
+  };
+}
+const scrollWindow = computed(() => scrollWindowAt(scrollChunk.value));
+watch(
+  () => (dayScrollOn.value ? scrollChunk.value : null),
+  (chunk) => {
+    if (chunk === null) return;
+    props.builder[PREFETCH_WINDOWS]([
+      scrollWindowAt(chunk),
+      scrollWindowAt(chunk - 1),
+      scrollWindowAt(chunk + 1),
+    ]);
+  },
+  { immediate: true },
+);
+
+let reportedFirst: string | null = null;
+function reportVisibleDays(position: number): void {
+  const first = scrollAnchor.value.add({ days: position });
+  if (first.toString() === reportedFirst) return;
+  reportedFirst = first.toString();
+  props.builder.state.onVisibleDaysChange?.({
+    first,
+    last: first.add({ days: scrollVisible.value - 1 }),
+  });
+}
+watch(
+  () => scrollAnchor.value.toString(),
+  (anchor) => {
+    reportedFirst = anchor;
+  },
+  { immediate: true },
+);
+
+watch(
+  dayScrollOn,
+  (on) => {
+    props.builder._setDayScrollToDate(
+      on
+        ? (date) =>
+            dayScroll.scrollTo(scrollAnchor.value.until(date, { largestUnit: 'days' }).days, true)
+        : undefined,
+    );
+  },
+  { immediate: true },
+);
+
+const gridDayScroll = computed(() =>
+  dayScrollOn.value
+    ? { runtime: dayScroll, span: scrollRendered.value / scrollVisible.value }
+    : undefined,
+);
+
 onMounted(() => {
   if (!root.value || typeof ResizeObserver === 'undefined') return;
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -228,11 +376,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   if (prefetchTimer) clearTimeout(prefetchTimer);
+  if (dayScrollOn.value) props.builder._setDayScrollToDate(undefined);
 });
 
 defineExpose({
   /** First and last rendered date (inclusive); `null` when nothing renders. */
   getVisibleRange(): { start: Temporal.PlainDate; end: Temporal.PlainDate } | null {
+    if (dayScrollOn.value) {
+      const start = scrollAnchor.value.add({ days: Math.round(dayScroll.position.value) });
+      return { start, end: start.add({ days: scrollVisible.value - 1 }) };
+    }
     const ds = days.value;
     if (ds.length === 0) return null;
     return { start: ds[0], end: ds[ds.length - 1] };
@@ -251,9 +404,10 @@ defineExpose({
     }"
     :style="{
       '--coar-time-grid-swipe-x': swipeState.offsetX,
-      '--coar-time-grid-day-count': days.length,
+      '--coar-time-grid-day-count': dayScrollOn ? scrollVisible : days.length,
     }"
     :data-day-count="days.length"
+    @wheel="dayScrollOn ? dayScroll.onWheel($event) : undefined"
   >
     <CoarTimeGrid
       v-if="showNeighbours"
@@ -309,7 +463,14 @@ defineExpose({
       </template>
     </CoarTimeRows>
 
-    <CoarTimeGrid v-else :builder="builder" :dates="days" @swipe-state="swipeState = $event">
+    <CoarTimeGrid
+      v-else
+      :builder="builder"
+      :dates="dayScrollOn ? scrollDays : days"
+      :window="dayScrollOn ? scrollWindow : undefined"
+      :day-scroll="gridDayScroll"
+      @swipe-state="swipeState = $event"
+    >
       <template v-if="$slots.event" #event="slotProps">
         <slot name="event" v-bind="slotProps" />
       </template>

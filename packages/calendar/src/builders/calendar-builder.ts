@@ -95,6 +95,8 @@ export class CalendarBuilder<
   /** Active view's scroll delegates. Registered on mount, cleared on unmount. */
   private _scrollToTimeImpl: ((time: Temporal.PlainTime) => void) | undefined;
   private _scrollToDateImpl: ((date: Temporal.PlainDate) => void) | undefined;
+  /** A time grid with `dayScroll`; `CoarCalendar`'s dispatcher and a standalone grid use it. */
+  private _dayScrollToDateImpl: ((date: Temporal.PlainDate) => void) | undefined;
   private readonly _warnedScrollMethods = new Set<string>();
 
   // ── Pipelines ─────────────────────────────────────────────────
@@ -156,7 +158,8 @@ export class CalendarBuilder<
         else this._warnScrollNotWired('scrollToTime');
       },
       scrollToDate: (date) => {
-        if (this._scrollToDateImpl) this._scrollToDateImpl(date);
+        const impl = this._scrollToDateImpl ?? this._dayScrollToDateImpl;
+        if (impl) impl(date);
         else this._warnScrollNotWired('scrollToDate');
       },
       refresh: () => this._refresh(),
@@ -264,7 +267,7 @@ export class CalendarBuilder<
     // (continuous month, agenda) only follows a cursor CHANGE, and the
     // cursor may already be today while today's row sits off-screen.
     // "Today" is an explicit request to see today, so scroll to it too.
-    this._scrollToDateImpl?.(this.state.date.value);
+    (this._scrollToDateImpl ?? this._dayScrollToDateImpl)?.(this.state.date.value);
   }
 
   private _navigate(direction: 1 | -1): void {
@@ -399,6 +402,14 @@ export class CalendarBuilder<
   /** @internal */
   _setScrollToDate(fn: ((date: Temporal.PlainDate) => void) | undefined): void {
     this._scrollToDateImpl = fn;
+  }
+  /** @internal */
+  _setDayScrollToDate(fn: ((date: Temporal.PlainDate) => void) | undefined): void {
+    this._dayScrollToDateImpl = fn;
+  }
+  /** @internal `CoarCalendar`'s dispatcher: scroll a `dayScroll` time grid. */
+  _dayScrollToDate(date: Temporal.PlainDate): void {
+    this._dayScrollToDateImpl?.(date);
   }
   /** @internal */
   _setGridReady(ready: boolean): void {

@@ -56,6 +56,7 @@ export type {
   EventsLoader,
   MonthDaySlotScope,
   RangeChangeHandler,
+  VisibleDaysChangeHandler,
   SeriesLoader,
   TimeClickHandler,
   TimeDoubleClickHandler,
