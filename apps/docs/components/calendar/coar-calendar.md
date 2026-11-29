@@ -522,7 +522,7 @@ api.setMonthDensity('compact');
 api.setDayMode('multiDay');
 api.setTimeGridOrientation('horizontal'); // days as rows
 api.scrollToTime(8);            // day / week only
-api.scrollToDate('2026-04-15'); // agenda only
+api.scrollToDate(Temporal.PlainDate.from('2026-04-15')); // agenda, continuous month, dayScroll time grids
 api.getVisibleRange();          // ViewWindow | null
 api.getVisibleEvents();         // events touching the current window
 api.refresh();                  // re-run the loader for the current window
@@ -596,8 +596,10 @@ The builder is **flat** — every setter lives directly on it. There are no sub-
 | `allDayBandMode(m)` | `MaybeRefOrGetter<'fitsContent' \| 'alwaysOneLane' \| 'reservesCap'>` | How much height the all-day band claims. `fitsContent` (default) follows the content and disappears without all-day events; `alwaysOneLane` keeps at least one lane so the grid never jumps 0↔1; `reservesCap` is always `allDayMaxVisibleLanes` tall so the hour axis sits at the same place on every day. |
 | `timeGridRange(spec)` | `MaybeRefOrGetter<TimeGridRangeSpec \| null>` | Anchor / span / filter / step of the Day view's columns and paging. Week and Work week are fixed presets of the same model. See the [Day view](/components/calendar/day-view#one-model-for-every-time-grid). |
 | `swipeNavigation(b)` | `MaybeRefOrGetter<boolean>` | Touch paging on week / work-week / day (default `true`): a horizontal pan moves the grid with the finger and pages on release past a quarter of the width or on a fast flick. A touch that never moves is a tap and reaches `onTimeClick` after the click that follows the lift. On the columns mouse / pen are unaffected; a mouse drag across the day-name strip pages too. Honours `prefers-reduced-motion`. |
+| `dayScroll(b)` <Badge type="warning" text="Preview" /> | `MaybeRefOrGetter<boolean>` | Week / work-week / day (vertical): the days scroll sideways with the finger, with momentum, and rest on the start of a day, instead of paging. Default `false`. The cursor date is not written back; `onVisibleDaysChange` reports the days in view and `api.scrollToDate` glides to a day. See [Scrolling days sideways](/components/calendar/day-view#day-scroll). |
 | `prefetchNeighbours(b)` | `MaybeRefOrGetter<boolean>` | Warm the loader / series caches for the previous and next page of the time grids so the neighbour pages drawn during a swipe carry their events. Default `true`; one extra fetch per neighbour in loader mode, a no-op in `events()` mode. |
 | `eventTextContrast(p)` | `MaybeRefOrGetter<'wcag' \| 'apca'>` | How the automatic black/white text on event surfaces is chosen. `'wcag'` (default) is the WCAG 2 ratio; `'apca'` (WCAG 3 draft) picks white on saturated mid-tones such as `#e03131`, where WCAG 2 narrowly picks black. A per-event `meta.textColor` wins over either. |
+| `onVisibleDaysChange(fn)` <Badge type="warning" text="Preview" /> | `(days: { first, last }) => void` | `dayScroll` only: the days in view after they came to rest (both inclusive, `Temporal.PlainDate`). |
 | `onEventClick(fn)` | `(payload: { event, native: PointerEvent }) => void` | Common: open details, a side panel or a click-anchored popover. Touch / pen: after the tap's click — see [Touch](#touch-taps-not-scroll-starts). |
 | `onEventDoubleClick(fn)` | `(payload: { event, native: MouseEvent }) => void` | Common: open the host application's edit UI. |
 | `onEventHover(fn)` | `(payload: { event, native: PointerEvent }) => void` | Pair with `useOverlay()` for popovers / tooltips. `native.currentTarget` is the anchor element. No hover delay applied — wrap with `setTimeout(..., 200)` if needed. |

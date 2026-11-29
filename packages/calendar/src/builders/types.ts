@@ -268,6 +268,11 @@ export type TimeDoubleClickHandler = (payload: {
 }) => void;
 
 export type RangeChangeHandler = (window: ViewWindow) => void;
+/** The first and last day fully or partly in view of a `dayScroll` grid, both inclusive. */
+export type VisibleDaysChangeHandler = (days: {
+  first: Temporal.PlainDate;
+  last: Temporal.PlainDate;
+}) => void;
 
 // ─── Time-range selection, draft, background bands ────────────────
 

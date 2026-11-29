@@ -369,6 +369,15 @@
     "width": 1232
   },
   {
+    "name": "day-scroll-phone",
+    "modes": ["mobile"],
+    "clock": "2026-04-15T08:30:00Z",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  {
     "name": "calendar-multi-day",
     "capture": "page",
     "clock": "2026-04-15T08:30:00Z",

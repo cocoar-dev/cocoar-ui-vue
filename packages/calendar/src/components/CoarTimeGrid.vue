@@ -35,6 +35,8 @@ import { useTimeGridDnd } from '../composables/useTimeGridDnd';
 import { createVerticalTimedAxis } from '../composables/useCalendarDnd';
 import { useTimeGridPresentation } from '../composables/useTimeGridPresentation';
 import { useTimeGridSwipe, type TimeGridSwipeState } from '../composables/useTimeGridSwipe';
+import type { UseDayScrollReturn } from '../composables/useDayScroll';
+import type { SwipePointerdownOptions } from '../composables/usePageSwipe';
 import {
   Temporal,
   layoutDayEvents,
@@ -104,6 +106,15 @@ const props = defineProps<{
    * ghost's own scrolled hour rows.
    */
   ghostBandPx?: number;
+  /**
+   * `builder.dayScroll`: the surface's day scroll. `dates` are then more
+   * days than fit (the ones in view plus a buffer); header, band and
+   * columns are `span` times as wide as the area. Their translate,
+   * `--coar-time-grid-swipe-x`, the surface writes onto this root
+   * itself (it changes every frame). Presses go to `runtime` instead
+   * of the page swipe.
+   */
+  dayScroll?: { runtime: UseDayScrollReturn; span: number };
 }>();
 const emit = defineEmits<{
   /** The swipe runtime's state, for the surface that hosts the neighbour pages. */
@@ -245,17 +256,36 @@ function setAllDayColumnsEl(el: HTMLElement | null) {
 // Touch paging (iOS parity). Owns the `--coar-time-grid-swipe-x`
 // translate the header cells, all-day columns and body columns share.
 const scrollableX = ref(false);
-const swipe = useTimeGridSwipe({
+const pageSwipe = useTimeGridSwipe({
   columnsEl: columnsRef,
-  enabled: () => state.value.swipeNavigation && !props.ghost && !scrollableX.value,
+  enabled: () =>
+    !props.dayScroll && state.value.swipeNavigation && !props.ghost && !scrollableX.value,
   onCommit: (direction) => (direction === 1 ? props.builder.api.next() : props.builder.api.prev()),
 });
+/**
+ * Where a press that may move the days goes: the surface's day scroll
+ * (`dayScroll`) or the page swipe. The day scroll glides by itself, so
+ * the swipe's settle transition, painting and neighbour-page state stay
+ * the page swipe's (idle while the day scroll is on).
+ */
+const swipe = {
+  settling: pageSwipe.settling,
+  isSwiping: pageSwipe.isSwiping,
+  engaged: pageSwipe.engaged,
+  // Day scroll: the surface writes the translate onto the root itself.
+  swipeStyle: computed<Record<string, string>>(() =>
+    props.dayScroll ? {} : pageSwipe.swipeStyle.value,
+  ),
+  onPointerdown: (e: PointerEvent, options?: SwipePointerdownOptions): boolean =>
+    (props.dayScroll?.runtime ?? pageSwipe).onPointerdown(e, options),
+  release: (pointerId: number): void => (props.dayScroll?.runtime ?? pageSwipe).release(pointerId),
+};
 watch(
   () => ({
     engaged: swipe.engaged.value,
     swiping: swipe.isSwiping.value,
     settling: swipe.settling.value,
-    offsetX: swipe.swipeStyle.value['--coar-time-grid-swipe-x'],
+    offsetX: pageSwipe.swipeStyle.value['--coar-time-grid-swipe-x'],
   }),
   (s) => emit('swipeState', s),
   { flush: 'sync' },
@@ -802,6 +832,7 @@ defineExpose({
         'coar-time-grid--selectable': selectable,
         'coar-time-grid--selecting': selection.selecting.value,
         'coar-time-grid--scrollable-x': scrollableX,
+        'coar-time-grid--day-scroll': !!props.dayScroll,
       },
     ]"
     :style="
@@ -810,6 +841,7 @@ defineExpose({
         : {
             ...swipe.swipeStyle.value,
             '--coar-i-event-touch-action': eventDragEnabled ? undefined : 'auto',
+            '--coar-i-day-scroll-span': props.dayScroll?.span,
           }
     "
     :aria-hidden="props.ghost ? 'true' : undefined"
@@ -853,7 +885,7 @@ defineExpose({
         :is-weekend="isWeekend"
         :format-label="formatDayHeader"
         :density="density"
-        :swipeable="state.swipeNavigation && !scrollableX"
+        :swipeable="(state.swipeNavigation || !!props.dayScroll) && !scrollableX"
         @cells-pointerdown="onHeaderPointerdown"
       >
         <template v-if="$slots.dayHeader || state.dayHeaderRenderer" #dayHeader="slotProps">
@@ -1365,6 +1397,19 @@ defineExpose({
 .coar-time-grid--selecting {
   user-select: none;
   -webkit-user-select: none;
+}
+/* Day scroll: header, band and columns are `span` times as wide as the
+   area beside the axis and move under it (the body and sticky top clip).
+   `minmax(0, 1fr)` keeps the wider strip from growing its grid track. */
+.coar-time-grid--day-scroll .coar-time-grid__body,
+.coar-time-grid--day-scroll :deep(.coar-time-grid-header),
+.coar-time-grid--day-scroll :deep(.coar-time-grid-all-day-band) {
+  grid-template-columns: var(--coar-time-grid-axis-width) minmax(0, 1fr);
+}
+.coar-time-grid--day-scroll .coar-time-grid__columns,
+.coar-time-grid--day-scroll :deep(.coar-time-grid-header__cells),
+.coar-time-grid--day-scroll :deep(.coar-time-grid-all-day-band__columns) {
+  width: calc(100% * var(--coar-i-day-scroll-span, 1));
 }
 /* Overflowing fixed spans use native horizontal scrolling, not a range
    change. Both the header and empty slots must allow that same gesture. */

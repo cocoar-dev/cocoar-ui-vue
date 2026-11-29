@@ -22,6 +22,7 @@ import type {
   EventHoverLeaveHandler,
   EventRenderer,
   RangeChangeHandler,
+  VisibleDaysChangeHandler,
   TimeClickHandler,
   TimeDoubleClickHandler,
   TimeRangeSelectHandler,
@@ -154,6 +155,16 @@ export abstract class CalendarBuilderHandlers<
 
   onRangeChange(h: RangeChangeHandler): this {
     this.state.onRangeChange = h;
+    return this;
+  }
+
+  /**
+   * `dayScroll` only: the days in view changed, after a scroll settled
+   * on a day (or `api.scrollToDate` arrived). The cursor date stays as
+   * the host set it; this is the place to follow the visible days.
+   */
+  onVisibleDaysChange(h: VisibleDaysChangeHandler): this {
+    this.state.onVisibleDaysChange = h;
     return this;
   }
 

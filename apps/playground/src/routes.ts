@@ -144,6 +144,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./views/CalendarTimeSelectionDemo.vue'),
   },
   {
+    path: '/calendar-day-scroll',
+    component: () => import('./views/CalendarDayScrollDemo.vue'),
+  },
+  {
     path: '/calendar-month-perf',
     component: () => import('./views/CalendarMonthPerfView.vue'),
   },

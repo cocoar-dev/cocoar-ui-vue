@@ -489,6 +489,28 @@ A pan that starts on an event drags the event. With `builder.eventDrag(false)` i
 
 `builder.swipeNavigation(false)` switches the gesture off. `prefers-reduced-motion` skips the settle animation and pages immediately. The same gesture is available on the Week and Work week grids.
 
+## Scrolling days sideways {#day-scroll} (Preview)
+
+With `builder.dayScroll(true)` the days of a vertical grid scroll sideways instead of paging, like a list of days: the finger moves them freely, a flick carries them on by up to four days, and they always come to rest on the start of a day. The hour axis, the header corner and the all-day corner stay put. One gesture moves along one axis: a pan that starts clearly sideways moves the days and keeps the page from scrolling, one that starts up or down scrolls the hours. A trackpad or a horizontal wheel scrolls the days too; the day-name strip takes a mouse drag. A tap still reaches `onTimeClick` or `onEventClick`.
+
+```ts
+builder
+  .view('day')
+  .dayMode('multiDay')
+  .timeGridRange({ anchor: 'cursor', span: 2, filter: 'all', step: 2 }) // two days in view
+  .eventDrag(false)          // pans that start on an event move the days too
+  .dayScroll(true)
+  .onVisibleDaysChange(({ first, last }) => (shownFrom.value = first));
+
+builder.api.scrollToDate(Temporal.PlainDate.from('2026-10-26')); // glides there
+```
+
+- **As many days are in view as the range spans** (two above; seven for the week). The grid renders those plus a buffer on each side and moves that window on under the finger, so any number of days can be scrolled through without laying them all out.
+- **The cursor date is not written back.** `onVisibleDaysChange` reports the first and last day in view each time the days come to rest; write `first` to your date ref if the toolbar should follow. A new cursor date (`api.goTo`, `api.next`, `api.goToToday`) starts the days there again.
+- **Events**: in `events()` mode nothing changes. In loader mode the grid reads its events through windows of a few screens of days, aligned so a fetch happens once per window, and warms the neighbouring windows.
+- With an event you can drag (`eventDrag` on, the default), a pan that starts on the event drags it; on touch screens that usually means `eventDrag(false)` for this mode.
+- Replaces `swipeNavigation` while on. Not for days as rows (`timeGridOrientation('horizontal')`) or a day with resources. `prefers-reduced-motion` lets the days jump to rest.
+
 ## Builder setters
 
 Full reference: see [the composer's API reference](./coar-calendar.md#api-reference). Highlights for the day view:
@@ -500,6 +522,7 @@ Full reference: see [the composer's API reference](./coar-calendar.md#api-refere
 | `timeGridRange(spec)` | `MaybeRefOrGetter<TimeGridRangeSpec \| null>` | `null` | Explicit anchor / span / filter / step for the Day view — see "One model for every time grid". |
 | `dayColumnCount(n)` | `MaybeRefOrGetter<number>` | `1` | Minimum number of complete columns in Multi-day mode. |
 | `dayColumnMinWidth(px)` | `MaybeRefOrGetter<number>` | `220` | Target width used to derive additional columns, capped at seven. |
+| `dayScroll(b)` / `onVisibleDaysChange(fn)` (Preview) | `MaybeRefOrGetter<boolean>` / `({ first, last }) => void` | `false` | The days scroll sideways and rest on the start of a day — see [Scrolling days sideways](#day-scroll). |
 | `slotDuration(d)` | `MaybeRefOrGetter<number>` | `30` | Slot subdivision (minutes). Also the snap step when dragging. |
 | `pixelsPerHour(p)` | `MaybeRefOrGetter<number>` | `60` | Density along the time axis. `60` = 30 px per 30-min slot. |
 | `timeGridOrientation(o)` | `MaybeRefOrGetter<'vertical' \| 'horizontal'>` | `'vertical'` | Days as columns, or as rows on a horizontal time axis — see "Days as rows". |
@@ -520,7 +543,7 @@ interface CalendarApi<TMeta> {
   getVisibleRange(): ViewWindow | null;
   getVisibleEvents(): CalendarEvent<TMeta>[];
   scrollToTime(time: Temporal.PlainTime): void;   // Day / Week only
-  scrollToDate(date: Temporal.PlainDate): void;   // Agenda only
+  scrollToDate(date: Temporal.PlainDate): void;   // Agenda, continuous month, and time grids with dayScroll
   refresh(): void;
   refreshRange(window: ViewWindow): void;
   readonly loading: Readonly<Ref<boolean>>;
