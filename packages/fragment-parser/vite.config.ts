@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [
     dts({
       tsconfigPath: './tsconfig.json',
+      rollupTypes: true,
       exclude: ['**/*.stories.ts', '**/*.test.ts'],
     }),
   ],

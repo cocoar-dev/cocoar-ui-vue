@@ -9,3 +9,6 @@ import '@fontsource/onest/400.css';
 import '@fontsource/onest/500.css';
 import '@fontsource/onest/600.css';
 import '@fontsource/onest/700.css';
+
+// Only CSS side effects: `export {}` makes the declaration a module, which the rolled-up types need.
+export {};

@@ -35,14 +35,14 @@
     "./runtime-worker": {
       "source": "./src/runtimeWorkerEntry.ts",
       "import": "./dist/runtime-worker.js",
-      "types": "./dist/runtimeWorkerEntry.d.ts"
+      "types": "./dist/runtime-worker.d.ts"
     },
     "./styles": "./dist/index.css"
   },
   "imports": {
     "#page-runtime-worker": {
       "source": "./src/runtimeWorkerEntry.ts",
-      "types": "./dist/runtimeWorkerEntry.d.ts",
+      "types": "./dist/runtime-worker.d.ts",
       "default": "./dist/runtime-worker.js"
     }
   },
