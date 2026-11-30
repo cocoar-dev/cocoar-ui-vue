@@ -24,3 +24,6 @@ import '@fontsource/inter/700.css';
 import '@fontsource/cascadia-code/400.css';
 import '@fontsource/cascadia-code/600.css';
 import '@fontsource/cascadia-code/700.css';
+
+// Only CSS side effects: `export {}` makes the declaration a module, which the rolled-up types need.
+export {};

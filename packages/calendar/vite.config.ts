@@ -8,6 +8,7 @@ export default defineConfig({
     vue(),
     dts({
       tsconfigPath: './tsconfig.json',
+      rollupTypes: true,
       exclude: ['**/*.test.ts', '**/__tests__/**'],
     }),
   ],

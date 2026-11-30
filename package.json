@@ -18,6 +18,7 @@
     "test:mobile-host": "node --test \"apps/mobile-host/scripts/*.test.mjs\"",
     "skill:sync": "node apps/docs/scripts/sync-skill.mjs",
     "skill:check": "node apps/docs/scripts/sync-skill.mjs --check",
+    "check:dts": "node scripts/check-dts.mjs",
     "build:icons": "node scripts/icons/build-frontend-icons.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

@@ -1,5 +1,5 @@
 import vue from '@vitejs/plugin-vue';
-import { resolve } from 'path';
+import { dirname, relative, resolve } from 'path';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 
@@ -30,7 +30,25 @@ export default defineConfig({
     vue(),
     dts({
       tsconfigPath: './tsconfig.json',
+      rollupTypes: true,
       exclude: ['**/*.test.ts'],
+      // The rolled-up types (API Extractor) would follow the package-internal
+      // \`#page-runtime-worker\` into the sources (the build's \`source\` condition)
+      // and fail; a self-reference by the package name it treats as local too.
+      // Point it at the worker entry's declarations instead: \`index.d.ts\` then
+      // carries its own copy of the runtime types. Apps load the
+      // \`runtime-worker\` subpath as the Worker, not in their own code, so the
+      // two copies of \`PageScriptRuntime\` never meet.
+      beforeWriteFile: (filePath, content) => {
+        const entry = relative(dirname(filePath), resolve(__dirname, 'dist/runtimeWorkerEntry'));
+        return {
+          filePath,
+          content: content.replaceAll(
+            "'#page-runtime-worker'",
+            `'${entry.startsWith('.') ? entry : `./${entry}`}'`,
+          ),
+        };
+      },
     }),
     {
       name: 'page-runtime-worker-relative-url',

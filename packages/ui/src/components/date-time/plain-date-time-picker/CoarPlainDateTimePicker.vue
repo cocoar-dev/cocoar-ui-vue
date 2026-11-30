@@ -118,6 +118,11 @@ const panelId = `${uid}-panel`;
 
 // Refs — the trigger IS the CoarInputFrame root; reach its DOM node via $el.
 const triggerRef = ref<{ $el?: HTMLElement } | null>(null);
+// A function ref, not `ref="triggerRef"`: vue-tsc writes the instance type of a string
+// ref into the component's public type, and with it types an app cannot resolve (#65).
+const setTriggerRef = (instance: unknown) => {
+  triggerRef.value = instance as { $el?: HTMLElement } | null;
+};
 const triggerEl = (): HTMLElement | undefined => triggerRef.value?.$el ?? undefined;
 const dateInputRef = ref<HTMLInputElement | null>(null);
 
@@ -403,7 +408,7 @@ function onInputBlur() {
     <!-- Trigger = the shared input shell. combobox role/aria fall through to its
          root; focus lives on the inner input (frame styles via :focus-within). -->
     <CoarInputFrame
-      ref="triggerRef"
+      :ref="setTriggerRef"
       class="coar-pdtp-trigger"
       mobile-sizing
       :size="size"
