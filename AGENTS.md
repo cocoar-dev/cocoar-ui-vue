@@ -22,6 +22,7 @@ branch feat/… ──PR (Conventional Commit title, CI green)──> develop �
 | --- | --- |
 | Change code or docs, merge a pull request (also from a fork) | skill `cocoar-pr` (`.alta/skills/cocoar-pr`) |
 | Start a beta, release a version | skill `cocoar-release` (`.alta/skills/cocoar-release`), maintainer only |
+| Design an app as a mockup with the user, with the real components and a theme of its own | skill `cocoar-mockup` (`.alta/skills/cocoar-mockup`) |
 | Check a title | `node scripts/check-conventional.mjs --title "…"` |
 | Compare or update the visual baselines | `node apps/playground/scripts/visual.mjs [--update] [story…]` (Docker) |
 

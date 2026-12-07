@@ -89,7 +89,7 @@ Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/de
 - [x] Review (Sub-Agent): sechs Befunde behoben – ungültige `theme.json` galt als „nichts gespeichert“, abgelehnte Hand-Änderung wurde später überschrieben, mehrere Seiten überschrieben einander, CSS-Datei konnte veralten, Socket nahm ungeprüfte Inhalte von überall an (jetzt nur Seiten dieses Rechners, Form- und Größenprüfung, Antworten nur von der gefragten Seite), Verbindung der Shell konnte hängen bleiben. Bleibt: Ein anderes lokales Programm, das sich mit dem Socket des Dev-Servers verbindet, kann die beiden Theme-Dateien ändern (README „Who can reach it“). Dafür ist das Kit im Playground eingebunden (`/mockup-kit`), weil `ci.yml` zum Visual-Harness gehört und keinen eigenen Job bekommt.
 - [x] README des Pakets. Die Doku-Seite `guide/mockups.md` folgt mit der Veröffentlichung: Eine öffentliche Seite über ein Paket, das man nicht installieren kann, würde in die Irre führen.
 
-### 4. MCP-Server – `chore(mockup-kit): MCP server to drive the theme editor of a running mockup`
+### 4. MCP-Server (gemergt, #126) – `chore(mockup-kit): MCP server to drive the theme editor of a running mockup`
 
 Abweichung vom Plan: kein eigenes Paket `theme-mcp`, sondern das Kommando `cocoar-mockup mcp` im Kit. Der Server ist
 ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstveröffentlichung von Hand.
@@ -118,15 +118,9 @@ ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstve
 
 ### 5. Skill `cocoar-mockup` – `ci: skill for designing an app mockup together with the user`
 
-- [ ] `.alta/skills/cocoar-mockup/SKILL.md` (interner Skill; **nicht** unter `skills/`, das mit `@cocoar/vue-ui` ausgeliefert wird). Ablauf:
-  1. Skill `cocoar-vue-ui` lesen (Komponenten, Geräte-Status).
-  2. Zweck, Zielgruppe, Geräte und Stilwunsch klären; zwei bis drei Theme-Richtungen vorschlagen.
-  3. Mockup anlegen, Dev-Server als Hintergrundjob, `alta browser open`.
-  4. Screens mit echten Komponenten bauen; Theme über den MCP-Server setzen, `mark_proposal`.
-  5. Dem User sagen, dass er im Editor nachziehen und mit der Annotate-Toolbar Stellen markieren kann.
-  6. Beim nächsten Prompt `get_user_changes` lesen, die Absicht verallgemeinern (z. B. runder → auch Cards, Dialoge), erneut vorschlagen.
-  7. Abschluss: `theme.json`, `theme.css`, Screens; Hinweis, wie die CSS in die App kommt.
-- [ ] Benutzerweite Installation beschreiben (CodeAlta-Skill, MCP-Eintrag, `npx @cocoar/vue-ui skill -g`).
+- [x] `.alta/skills/cocoar-mockup/SKILL.md` (interner Skill; **nicht** unter `skills/`, das mit `@cocoar/vue-ui` ausgeliefert wird): fragen (Zweck, Nutzer, Geräte, Marke, wichtigste Screens) und eine Richtung nennen → Mockup mit `init` anlegen, Dev-Server als Hintergrundjob, Seite öffnen → Screens mit echten Komponenten → Look über die MCP-Tools setzen (`mockup_status`, `describe_theme_controls`, `set_theme` in einem Patch, `show`, `mark_proposal`), mit Rückfall auf die HTTP-Brücke → übergeben und den Zug beenden → `get_user_changes` lesen, Absicht übertragen → Dateien, die bleiben. Dazu eine Tabelle „was ein Theme entscheidet“ und eine Liste, was zu unterlassen ist.
+- [x] `AGENTS.md`: Zeile in der Aufgabentabelle; README des Kits verweist auf den Skill.
+- [x] Benutzerweite Nutzung im Skill beschrieben (Ordner nach `~/.agents/skills/` verlinken, `npx @cocoar/vue-ui skill -g`). Eingerichtet wird das auf dem Rechner des Maintainers, nicht im Repository.
 
 ### 6. Abnahme
 
