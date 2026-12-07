@@ -1,0 +1,214 @@
+<!-- Generated from apps/docs/guide/app-look.md by apps/docs/scripts/sync-skill.mjs. Do not edit; edit the docs page. -->
+
+# Shaping the look of an app
+
+The default look of Cocoar is one of many. The same components become a sober back-office tool, a friendly consumer app or a dense dashboard by changing **values, not code**: a theme. This page says what a theme can change, how to arrive at one, and how it gets into your app.
+
+A brand colour is the smallest part of it. A theme also sets how round, how spacious, how dense, how deep, in which typeface and how lively an app is.
+
+## Try it
+
+The buttons load a preset into the [Theme Editor](../foundations/theming.md) of this site. The whole page follows, not only the card. **Open the editor** shows the controls behind it; **Reset** returns to the look of the site.
+
+**Demo — `app-look/demos/AppLookPresets.vue`**
+
+```vue
+<template>
+  <div style="display: flex; flex-direction: column; gap: 16px;">
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+      <CoarSegmentedControl
+        :model-value="preset"
+        :options="presets"
+        aria-label="Preset"
+        @update:model-value="apply"
+      />
+      <CoarButton variant="ghost" size="s" @click="editor.open('brand')">Open the editor</CoarButton>
+      <CoarButton variant="ghost" size="s" :disabled="preset === null" @click="reset">Reset</CoarButton>
+    </div>
+
+    <CoarCard variant="outlined" elevated>
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <strong style="font-size: 18px;">New project</strong>
+          <CoarTag variant="accent">Draft</CoarTag>
+          <CoarTag variant="success">On track</CoarTag>
+          <CoarBadge content="3" />
+        </div>
+        <CoarNotice variant="info" label="Tip">Every control below follows the preset you chose.</CoarNotice>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+          <CoarFormField label="Name">
+            <CoarTextInput v-model="name" placeholder="Cocoar Portal" clearable />
+          </CoarFormField>
+          <CoarFormField label="Team">
+            <CoarSelect v-model="team" :options="teams" />
+          </CoarFormField>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+          <CoarCheckbox v-model="isPublic" label="Make public" />
+          <CoarSwitch v-model="notify" label="Notifications" />
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <CoarButton variant="primary">Create</CoarButton>
+          <CoarButton variant="secondary">Cancel</CoarButton>
+          <CoarButton variant="tertiary">Save as template</CoarButton>
+          <CoarButton variant="danger">Delete</CoarButton>
+        </div>
+      </div>
+    </CoarCard>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue';
+import {
+  CoarBadge, CoarButton, CoarCard, CoarCheckbox, CoarFormField, CoarNotice, CoarSegmentedControl,
+  CoarSelect, CoarSwitch, CoarTag, CoarTextInput,
+} from '@cocoar/vue-ui';
+import { useThemeEditorController } from '@cocoar/vue-ui/theme-editor';
+
+// The controller drives the Theme Editor mounted in the layout of the app.
+const editor = useThemeEditorController();
+const presets = editor.presets.map(({ id, label }) => ({ value: id, label }));
+const preset = ref<string | null>(null);
+
+const name = ref('');
+const team = ref('frontend');
+const teams = [
+  { value: 'frontend', label: 'Frontend' },
+  { value: 'backend', label: 'Backend' },
+  { value: 'design', label: 'Design' },
+];
+const isPublic = ref(true);
+const notify = ref(false);
+
+function apply(id: string) {
+  editor.applyPreset(id);
+}
+
+function reset() {
+  editor.reset();
+}
+
+let stop: (() => void) | undefined;
+onMounted(() => {
+  preset.value = editor.getState().preset;
+  // Also follows a preset somebody picks in the panel itself.
+  stop = editor.onChange(({ state }) => { preset.value = state.preset; });
+});
+onUnmounted(() => stop?.());
+</script>
+```
+
+## 1. Start from a preset
+
+A preset is a complete theme and a starting point. Pick the one closest to the product, then change what does not fit.
+
+| Preset | Look | Fits |
+|--------|------|------|
+| `enterprise` | The default: precise, almost square corners (2 px controls, 3 px cards), Poppins with Inter titles, soft shadows, blue accent. | Business applications, admin tools, anything that should feel exact. |
+| `saas` | Enterprise with rounder corners: 4 px controls, 5 px cards and menus, 6 px dialogs. | Modern web products that want a softer first impression without changing density. |
+| `playful` | Pill buttons, very round cards and dialogs, more generous spacing and field padding, violet accent. | Consumer apps, onboarding, products for a broad audience. |
+| `minimal` | Every corner square, no shadows on cards, menus, popovers, dropdowns and toasts. | Tools where content matters and chrome should disappear; print-like, technical or editorial products. |
+| `compact` (Preview) | Smaller text in Inter, Slate accent and surfaces, 36 px controls and rows, 6 px control and 8 px panel radius. | Data-heavy screens: grids, calendars, dashboards. See [Compact presentation](../foundations/compact-presentation.md). |
+
+## 2. Tune the controls
+
+Every control of the editor is one decision about the look. The table groups them as the panel does and names the section to open.
+
+| Group | Controls | What it changes | Reach for it when |
+|-------|----------|-----------------|-------------------|
+| **Brand** | `accent`, `success`, `error`, `warning`, `info` | Five base colours. Each one generates a ten-step palette for light and for dark; fills, borders, text and hover states are taken from it, and the text on a fill is chosen black or white for contrast. | Always: the accent is the first thing to set. Change the status colours when they clash with the brand (a red brand needs a darker error). |
+| **Radius scale** | `radiusXxs` … `radiusXl` (0–32 px) | The six steps every corner in the library names. | The whole product should be rounder or squarer in proportion. |
+| **Component corners** | `buttonRadius`, `inputRadius`, `tagRadius`, `badgeRadius`, `cardRadius`, `menuRadius`, `popoverRadius`, `dropdownRadius`, `dialogRadius`, `toastRadius` | Which step of the scale each component uses, from `0px` to `var(--coar-radius-full)` (a pill). | One kind of component should stand out: pill buttons on square cards, or the reverse. |
+| **Spacing scale** | `spacingXs` … `spacingXl` (0–96 px) | Padding and gaps of every component. | The app should breathe more, or fit more on a screen. |
+| **Density** | `density` (0.75, 1, 1.33), `fieldPaddingX` | Horizontal padding of buttons and fields; `fieldPaddingX` sets the padding of fields alone. | Toolbars and forms feel cramped or loose while the vertical rhythm is right. |
+| **Depth** | `cardShadow`, `menuShadow`, `popoverShadow`, `dropdownShadow`, `dialogShadow`, `toastShadow` | The shadow of each floating or raised surface, from `none` to `var(--coar-shadow-xl)`. | A flat look (none), or more separation of overlays on busy screens. |
+| **Type** | `fontBody`, `fontTitle` | The family of text and controls, and of display and title text. The theme names a font; the app loads it. | The brand has a typeface, or the default pairing is too characterful or too neutral. |
+| **Motion** | `motionScale` (0–3) | Multiplies every transition duration; 0 turns motion off. | A calmer or a livelier product. |
+| **Values of this theme** | Text sizes and weights, control heights, row height, panel padding, content gap, control and panel radius, surface, text, divider, field-outline and focus colours for light and dark | Sizes and neutral colours of the loaded preset, one value each. | The preset is close but its controls are a few pixels too tall, its text a size too small, or its surfaces too cool. |
+| **Semantic colours** (Advanced) | Which palette step a role uses (primary background, hover, subtle fills, bold text …) | The mapping from palette to role, per scheme. | A single role is too strong or too weak; rarely needed. |
+| **Palette steps** (Advanced) | Lightness and chroma of single steps | The curve a palette is drawn on. | A generated shade is off for one brand colour; rarely needed. |
+
+`useThemeEditorController().controls` has the same list as data, with the type, the range or options, the default and the tokens of every control ([Driving the editor from code](../foundations/theming.md#driving-the-editor-from-code)).
+
+## 3. Three looks, worked through
+
+Each example is a preset plus a handful of values: what you would click in the editor, written as the patch the controller takes.
+
+### A public-service back office
+
+Sober, dense, nothing decorative. Square corners and no shadows come from `minimal`; a restrained blue, one neutral typeface, tighter controls and slightly smaller interface text do the rest.
+
+```ts
+editor.setState({
+  preset: 'minimal',
+  controls: { accent: '#1d4ed8', fontBody: 'Inter', fontTitle: 'Inter', density: 0.75 },
+  roleValues: { '--coar-ui-font-size': '13px' },
+});
+```
+
+### A consumer app
+
+Friendly and soft. `playful` brings pill buttons, round cards and generous spacing; a warm accent, one rounded typeface for text and titles, deeper cards and slightly slower motion make it a product of its own.
+
+```ts
+editor.setState({
+  preset: 'playful',
+  controls: {
+    accent: '#e11d48', fontBody: 'Nunito', fontTitle: 'Nunito',
+    cardShadow: 'var(--coar-shadow-l)', motionScale: 1.25,
+  },
+});
+```
+
+On phones, combine it with [`.coar-mobile`](./mobile.md): the theme decides the look, the mobile presentation the size of touch targets.
+
+### A data-heavy dashboard
+
+As much information per screen as stays readable. `compact` sets small type and 36 px rows; a teal accent, flat cards and still tighter rows suit a screen of grids and charts.
+
+```ts
+editor.setState({
+  preset: 'compact',
+  controls: { accent: '#0f766e', cardShadow: 'none' },
+  roleValues: { '--coar-interactive-row-height': '32px' },
+});
+```
+
+## 4. Take it into the app
+
+The editor is a design tool, not a runtime dependency: its result is one CSS file.
+
+1. **Export.** Name the theme in the editor and choose **Download CSS**, or call `editor.toCss('myapp')`. The file holds every value of the theme, for the class `coar-theme--myapp`.
+2. **Load it** after the Cocoar stylesheet and put the class on the root element:
+
+   ```ts
+   import '@cocoar/vue-ui/styles';
+   import './coar-theme--myapp.css';
+   ```
+
+   ```html
+   <html class="coar-theme--myapp">
+   ```
+
+3. **Load the fonts** the theme names. The file starts with a comment that lists them. `@cocoar/vue-ui/fonts` ships Poppins and Inter, `@cocoar/vue-ui/fonts/compact` the Inter weights of Compact, `@cocoar/vue-ui/fonts/onest` Onest; any other family is yours to load.
+4. **Keep the state** (`editor.getState()`, plain JSON) next to the CSS if you want to continue in the editor later: `editor.setState(state)` loads it again.
+
+Details of the file, nested themes and `.coar-theme-none`: [Theme Editor, Exporting](../foundations/theming.md#exporting). For a brand colour alone, without a theme file, see [Theming](./theming.md).
+
+## What a theme does not change
+
+- **Behaviour and structure.** Components keep their API, their markup and their layout rules. A theme changes values.
+- **Light and dark.** Every theme has both; the `dark-mode` class of the app chooses.
+- **Touch sizes.** [`.coar-mobile`](./mobile.md) raises targets for phones in any theme.
+
+## When a tool or an AI agent designs the app
+
+A theme is the place where a generated app stops looking like every other one. Before building screens:
+
+1. Ask what the product is and for whom, then **choose a preset on purpose**; `enterprise` is a decision, not the absence of one.
+2. Set the **accent** and check the status colours against it.
+3. Decide **corners, spacing, density and depth** together: they carry the character more than the colour does.
+4. Name the **typeface**, and load it.
+5. Mount `<CoarThemeEditor />` while designing and drive it through its [controller](../foundations/theming.md#driving-the-editor-from-code): the user sees each change, adjusts it in the panel, and `onChange` reports what they changed (`source: 'user'`).
+6. Ship the exported CSS, not the editor.

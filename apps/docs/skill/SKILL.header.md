@@ -62,8 +62,14 @@ Every companion package has `@cocoar/vue-ui` as a peer dependency and pins the s
   `Temporal.PlainDateTime` and `Temporal.ZonedDateTime` (via `@js-temporal/polyfill`, already a
   dependency); `CoarCalendar` events carry `Temporal.PlainDate` (all-day) or
   `Temporal.ZonedDateTime` (timed) and reject anything else. Convert the wire format at the boundary.
-- **Theming is a handful of base colors, not a palette.** Set `--coar-accent`, `--coar-success`,
-  `--coar-error`, `--coar-warning`, `--coar-info` on `:root`; every shade scale for light and
+- **The default look is a choice, not a given.** A theme sets brand colours, corners, spacing,
+  density, depth, typeface and motion; five presets (`enterprise`, `saas`, `playful`, `minimal`,
+  `compact`) are starting points. When you design an app, choose a preset on purpose and tune it
+  (`references/guide/app-look.md`); mount `<CoarThemeEditor />` and drive it with
+  `useThemeEditorController()` so the user sees and adjusts the look
+  (`references/foundations/theming.md`), then ship the exported CSS file.
+- **Colours come from five base colours, not a palette.** A theme (or `:root`) sets `--coar-accent`,
+  `--coar-success`, `--coar-error`, `--coar-warning`, `--coar-info`; every shade scale for light and
   dark mode is derived with oklch. Style with `--coar-*` tokens; do not hard-code hex values or
   override generated shades.
 - **Tablet-first, phones by opt-in.** Components are designed for touch and focus, with hover

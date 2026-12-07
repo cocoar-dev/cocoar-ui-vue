@@ -48,7 +48,7 @@ Mit der Freigabe des Plans am 2026-12-07 gelten die Empfehlungen.
 
 Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/develop`, Titel als Conventional Commit, `pnpm lint && pnpm typecheck && pnpm build`, `pnpm test` als Hintergrundjob).
 
-### 1. Steuer-API des Theme Editors – `feat(ui): theme editor can be driven and read from code (Preview)`
+### 1. Steuer-API des Theme Editors (gemergt, #123) – `feat(ui): theme editor can be driven and read from code (Preview)`
 
 - [x] Subpath-Export `./theme-editor` in `packages/ui/package.json` und im Build (`src/theme-editor.ts`: `CoarThemeEditor` als Default, Controller, Typen, `serializeRoleTheme`); die Aliasse in Docs und Playground zeigen jetzt auf diesen Einstieg. Die Doku nannte den Import schon, das Paket lieferte ihn nicht. Die Styles des Editors stecken im Einstieg selbst (Vite-Plugin `themeEditorStyles` in `packages/ui/vite.config.ts`) und nicht in `dist/index.css`: Wer den Editor nicht importiert, trägt nichts davon.
 - [x] `THEME_CONTROLS` (`theme-controls.ts`): die Regler als Daten – `id`, `label`, `group` (Brand, Radius, Spacing, Density, Component radius, Component shadow, Typography, Motion), `type` (`color` | `number` | `select` | `font`), `options` bzw. `min`/`max`/`step`, `default`, die betroffenen `--coar-*`-Tokens. Das Panel liest seine Optionslisten (`RADIUS_OPTIONS`, `SHADOW_OPTIONS`, `FONT_OPTIONS_*`, `DENSITY_OPTIONS`) aus derselben Quelle, damit Beschreibung und Oberfläche nicht auseinanderlaufen.
@@ -68,9 +68,9 @@ Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/de
 
 ### 2. Doku „Den Look einer App gestalten“ – `docs: guide to shaping an app's look with presets and theme controls`
 
-- [ ] Neue Seite `apps/docs/guide/app-look.md`: was ein Theme alles verändert, die fünf Presets mit Bild und Einsatzzweck, die Regler nach Gruppe mit Wirkung, drei durchgespielte Beispiele (z. B. Behörden-Fachanwendung, Consumer-App, dichtes Dashboard), Weg vom Editor zur `theme.css` in der App.
-- [ ] `guide/theming.md` verweist darauf; der Satz „a handful of base colors“ in der Skill-Einleitung (`apps/docs/skill/SKILL.header.md`) wird ersetzt durch: erst Preset und Regler, Grundfarben sind ein Teil davon.
-- [ ] `pnpm skill:sync`, `pnpm skill:check`.
+- [x] Neue Seite `apps/docs/guide/app-look.md`: was ein Theme alles verändert, die fünf Presets als Live-Demo (`AppLookPresets.vue` steuert den Editor der Seite über den Controller) mit Einsatzzweck, die Regler nach Gruppe mit Wirkung, drei durchgespielte Beispiele (z. B. Behörden-Fachanwendung, Consumer-App, dichtes Dashboard), Weg vom Editor zur `theme.css` in der App.
+- [x] `guide/theming.md` verweist darauf; der Satz „a handful of base colors“ in der Skill-Einleitung (`apps/docs/skill/SKILL.header.md`) wird ersetzt durch: erst Preset und Regler, Grundfarben sind ein Teil davon.
+- [x] `pnpm skill:sync`, `pnpm skill:check`; Seite in Sidebar und `sections.mjs`.
 
 ### 3. Mockup-Kit – `feat(mockup-kit): mockup template with live theme editor bridge (Preview)`
 
