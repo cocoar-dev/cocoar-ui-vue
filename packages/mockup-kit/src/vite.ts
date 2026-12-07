@@ -1,0 +1,193 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import path from 'node:path';
+import type { Plugin } from 'vite';
+import { MockupBridge, MockupBridgeError, STATE_DIR, type MockupPage } from './bridge';
+import { HTTP_PREFIX, MOCKUP_EVENTS, TOKEN_HEADER, VIRTUAL_ID, type MockupChanged, type MockupMethod, type MockupResult } from './protocol';
+
+export interface CocoarMockupOptions {
+  /**
+   * The name of the theme. The exported file is `coar-theme--<name>.css`, for the class of
+   * the same name. Lower-case letters, digits and single hyphens. Default: `mockup`.
+   */
+  name?: string;
+  /** Where `theme.json` and the CSS file are kept, relative to the Vite root. Default: the root. */
+  dir?: string;
+}
+
+const RESOLVED_ID = `\0${VIRTUAL_ID}`;
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+
+/** Whether a client of Vite's socket connected from this computer. Unknown counts as not. */
+function isLocal(client: unknown): boolean {
+  const socket = (client as { socket?: { _socket?: { remoteAddress?: string } } }).socket?._socket;
+  return LOOPBACK.has(socket?.remoteAddress ?? '');
+}
+const MAX_BODY = 1024 * 1024;
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new MockupBridgeError(413, 'The request is larger than 1 MB.'));
+        request.destroy();
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
+function reply(response: ServerResponse, status: number, body: unknown) {
+  response.statusCode = status;
+  response.setHeader('content-type', 'application/json; charset=utf-8');
+  response.setHeader('cache-control', 'no-store');
+  response.end(JSON.stringify(body));
+}
+
+/**
+ * The server side of a Cocoar mockup. It gives the page its saved theme, writes the theme
+ * back (`theme.json` and `coar-theme--<name>.css`) whenever somebody changes it in the Theme
+ * Editor, and lets a tool on this computer drive the page: `POST /__cocoar-mockup/call` with
+ * the token of `.cocoar-mockup/bridge.json`.
+ */
+export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
+  const name = options.name ?? 'mockup';
+  let bridge: MockupBridge | undefined;
+  let dir = '';
+
+  return {
+    name: 'cocoar:mockup',
+    config() {
+      // The shell imports the virtual module below: it must reach the plugin, not the optimizer.
+      return { optimizeDeps: { exclude: ['@cocoar/vue-mockup-kit'] } };
+    },
+    configResolved(config) {
+      dir = path.resolve(config.root, options.dir ?? '.');
+      const host = config.server.host;
+      if (host === true || (typeof host === 'string' && !LOOPBACK_HOSTS.has(host))) {
+        config.logger.warn(
+          '[cocoar-mockup] The dev server is open to the network (server.host). Anybody who reaches it can change the theme files of this mockup; tools still have to call from this computer.',
+        );
+      }
+    },
+    resolveId(id) {
+      return id === VIRTUAL_ID ? RESOLVED_ID : null;
+    },
+    load(id) {
+      if (id !== RESOLVED_ID) return null;
+      // A static build has no server: it shows the theme it was built with.
+      const saved = (bridge ?? new MockupBridge({ dir, name }, { pages: () => [] })).readTheme();
+      return [
+        `export const name = ${JSON.stringify(name)};`,
+        `export const theme = ${JSON.stringify(saved.theme)};`,
+        `export const problem = ${JSON.stringify(saved.problem)};`,
+        // The socket of this module: the shell is a dependency and has none of its own.
+        'export const hot = import.meta.hot;',
+        'if (import.meta.hot) import.meta.hot.accept(() => {});',
+      ].join('\n');
+    },
+    configureServer(server) {
+      // The clients that said they are a page of the mockup, in the order they opened.
+      const pages = new Set<MockupPage>();
+      bridge = new MockupBridge({ dir, name }, {
+        pages: () => {
+          const open = server.ws.clients as ReadonlySet<unknown>;
+          for (const page of pages) if (!open.has(page)) pages.delete(page);
+          return [...pages];
+        },
+      });
+      const current = bridge;
+      // What a page reports is written to disk: only pages of this computer are heard.
+      const heard = <T>(listener: (data: T, page: MockupPage) => void) => (data: T, client: MockupPage) => {
+        if (isLocal(client)) listener(data, client);
+      };
+
+      // A page that is loaded again must get the theme of now, not the one of the first load.
+      const forget = () => {
+        const served = server.moduleGraph.getModuleById(RESOLVED_ID);
+        if (served) server.moduleGraph.invalidateModule(served);
+      };
+      server.ws.on(MOCKUP_EVENTS.hello, heard<unknown>((_data, page) => {
+        pages.delete(page);
+        pages.add(page);
+      }));
+      server.ws.on(MOCKUP_EVENTS.changed, heard<MockupChanged>((data, page) => {
+        if (current.changed(data, page)) forget();
+      }));
+      server.ws.on(MOCKUP_EVENTS.result, heard<MockupResult>((data, page) => current.result(data, page)));
+
+      server.watcher.add(current.themePath);
+      const onFile = (file: string) => {
+        if (path.resolve(file) !== current.themePath) return;
+        current.themeFileChanged();
+        forget();
+      };
+      server.watcher.on('change', onFile);
+      server.watcher.on('add', onFile);
+      server.watcher.on('unlink', (file) => {
+        if (path.resolve(file) === current.themePath) forget();
+      });
+
+      server.httpServer?.once('listening', () => {
+        const address = server.httpServer?.address();
+        if (!address || typeof address !== 'object') return;
+        // A tool calls from this computer; a server bound to one other address is reached there.
+        const host = LOOPBACK.has(address.address) || ['::', '0.0.0.0'].includes(address.address)
+          ? 'localhost'
+          : address.family === 'IPv6' ? `[${address.address}]` : address.address;
+        current.announce(`${server.config.server.https ? 'https' : 'http'}://${host}:${address.port}`);
+      });
+      server.httpServer?.once('close', () => current.close());
+
+      server.middlewares.use(HTTP_PREFIX, (request, response) => {
+        void handle(current, request, response);
+      });
+    },
+  };
+
+  async function handle(current: MockupBridge, request: IncomingMessage, response: ServerResponse) {
+    try {
+      // Only a tool on this computer that read the token from the folder of the mockup.
+      if (!LOOPBACK.has(request.socket.remoteAddress ?? '')) throw new MockupBridgeError(403, 'Only from this computer.');
+      const token = request.headers[TOKEN_HEADER];
+      if (!current.authorized(Array.isArray(token) ? token[0] : token)) {
+        throw new MockupBridgeError(401, `Send the token of ${STATE_DIR}/bridge.json in the ${TOKEN_HEADER} header.`);
+      }
+      const route = (request.url ?? '').split('?')[0];
+      if (request.method === 'GET' && route === '/info') {
+        return reply(response, 200, { name, ...current.readTheme() });
+      }
+      if (request.method === 'POST' && route === '/call') {
+        let body: { method?: MockupMethod; args?: unknown[] };
+        try {
+          body = JSON.parse(await readBody(request));
+        } catch (error) {
+          if (error instanceof MockupBridgeError) throw error;
+          throw new MockupBridgeError(400, 'The body must be JSON: { "method": "...", "args": [...] }.');
+        }
+        const value = await current.call(body?.method as MockupMethod, body?.args ?? []);
+        return reply(response, 200, { ok: true, value: value ?? null });
+      }
+      throw new MockupBridgeError(404, 'GET /info or POST /call.');
+    } catch (error) {
+      const known = error instanceof MockupBridgeError;
+      reply(response, known ? error.status : 500, {
+        ok: false,
+        error: { message: known ? error.message : 'The mockup bridge failed.', issues: known ? error.issues : undefined },
+      });
+    }
+  }
+}
+
+export type { MockupBridgeOptions } from './bridge';
+export type {
+  MockupCall, MockupChanged, MockupDevice, MockupError, MockupMethod, MockupPresentation, MockupResult, MockupSaved,
+  MockupTheme, MockupThemeFile,
+} from './protocol';
+export { HTTP_PREFIX, MOCKUP_METHODS, TOKEN_HEADER } from './protocol';

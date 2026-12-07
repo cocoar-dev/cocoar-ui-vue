@@ -1,0 +1,4 @@
+node_modules
+dist
+# Where the running dev server says how to reach it (a token: never commit it).
+.cocoar-mockup

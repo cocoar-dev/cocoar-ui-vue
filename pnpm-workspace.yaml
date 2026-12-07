@@ -1,6 +1,8 @@
 packages:
   - packages/*
   - apps/*
+  # Runnable in the repository; `cocoar-mockup init` copies it for a project of its own.
+  - packages/mockup-kit/template
 
 onlyBuiltDependencies:
   - esbuild

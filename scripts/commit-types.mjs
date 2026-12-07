@@ -33,6 +33,7 @@ export const SCOPES = [
   'markdown-form',
   'markdown-mermaid',
   'mermaid',
+  'mockup-kit',
   'object-editor',
   'page-builder',
   'script-editor',

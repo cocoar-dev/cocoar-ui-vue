@@ -1,0 +1,70 @@
+{
+  "name": "@cocoar/vue-mockup-kit",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Design an app with the real Cocoar components: a mockup shell with the live Theme Editor, and a Vite plugin that saves the theme and lets a tool drive the editor",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cocoar-dev/cocoar-ui-vue.git",
+    "directory": "packages/mockup-kit"
+  },
+  "homepage": "https://docs.cocoar.dev/cocoar-ui-vue/",
+  "bugs": "https://github.com/cocoar-dev/cocoar-ui-vue/issues",
+  "keywords": [
+    "vue",
+    "mockup",
+    "prototype",
+    "theme",
+    "design-system"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./styles": "./dist/index.css",
+    "./vite": {
+      "source": "./src/vite.ts",
+      "import": "./dist/vite.js",
+      "types": "./dist/vite.d.ts"
+    }
+  },
+  "bin": {
+    "cocoar-mockup": "./bin/cli.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "template",
+    "!template/theme.json",
+    "!template/coar-theme--*.css",
+    "!template/.cocoar-mockup",
+    "!template/dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "eslint src/",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@cocoar/vue-ui": "workspace:*",
+    "vite": "^7.0.0 || ^8.0.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@cocoar/vue-ui": "workspace:*",
+    "@types/node": "^25.6.0",
+    "vite": "^8.0.10",
+    "vue": "^3.5.32"
+  }
+}
