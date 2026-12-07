@@ -2,9 +2,11 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { resolve } from 'path';
 import { authLabApi } from './auth-lab-api';
+import { cocoarMockup } from '../../packages/mockup-kit/src/vite';
 
 export default defineConfig({
-  plugins: [vue(), authLabApi()],
+  // The mockup kit of /mockup-kit keeps its files apart from the sources (e2e/mockup-kit.spec.ts).
+  plugins: [vue(), authLabApi(), cocoarMockup({ name: 'playground', dir: '.mockup-kit-e2e' })],
   server: { port: 5188 },
   // SES deliberately refuses classic/sloppy worker bundles. Keep Vite
   // workers as ES modules so production uses strict mode like development.
@@ -13,6 +15,7 @@ export default defineConfig({
     alias: [
       { find: /^@cocoar\/vue-ui$/, replacement: resolve(__dirname, '../../packages/ui/src/index.ts') },
       { find: /^@cocoar\/vue-ui\/theme-editor$/, replacement: resolve(__dirname, '../../packages/ui/src/theme-editor.ts') },
+      { find: /^@cocoar\/vue-mockup-kit$/, replacement: resolve(__dirname, '../../packages/mockup-kit/src/index.ts') },
       { find: /^@cocoar\/vue-ui\/styles$/, replacement: resolve(__dirname, '../../packages/ui/styles/all.css') },
       { find: /^@cocoar\/vue-ui\/fonts$/, replacement: resolve(__dirname, '../../packages/ui/src/fonts.ts') },
       { find: /^@cocoar\/vue-localization$/, replacement: resolve(__dirname, '../../packages/localization/src/index.ts') },

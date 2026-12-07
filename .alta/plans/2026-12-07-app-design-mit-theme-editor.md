@@ -72,15 +72,22 @@ Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/de
 - [x] `guide/theming.md` verweist darauf; der Satz „a handful of base colors“ in der Skill-Einleitung (`apps/docs/skill/SKILL.header.md`) wird ersetzt durch: erst Preset und Regler, Grundfarben sind ein Teil davon.
 - [x] `pnpm skill:sync`, `pnpm skill:check`; Seite in Sidebar und `sections.mjs`.
 
-### 3. Mockup-Kit – `feat(mockup-kit): mockup template with live theme editor bridge (Preview)`
+### 3. Mockup-Kit – `chore(mockup-kit): mockup shell with a live theme editor bridge (private package)`
 
-- [ ] `packages/mockup-kit`:
-  - **Vite-Plugin** `cocoarMockup()`: WebSocket `/__cocoar-theme`, lädt und speichert `theme.json` im Projekt, hält `theme.agent.json` (letzter Vorschlag des Agents) für den Diff, schreibt Port und Token nach `.cocoar-mockup/bridge.json`. Nur `localhost`, Token im Handshake.
-  - **`<CoarMockupShell>`**: bindet Styles, Fonts, `CoarOverlayHost` und `CoarThemeEditor` ein, wendet `theme.json` beim Start an, verbindet den Controller mit der Brücke, bietet Umschalter hell/dunkel, Desktop/Tablet/Phone (`.coar-mobile` im Geräterahmen) und eine Screen-Liste aus `src/screens/*.vue`.
-  - **Vorlage** `template/` (`pnpm create`-fähig oder per `npx @cocoar/vue-mockup-kit init <ordner>`): alle Cocoar-Pakete als Abhängigkeit, ein Beispiel-Screen nach der Kitchen Sink, `theme.json` mit Preset `enterprise`.
-  - **`build`**: statischer Build zum Weitergeben; `theme.css` als Datei für die echte App.
-- [ ] Tests: Plugin (laden, speichern, Diff, Token-Prüfung) als Unit-Tests; ein Playwright-Test im Playground-Stil: Regler per WebSocket setzen → Token am Element geändert; Regler im Panel bedienen → `theme.json` geschrieben.
-- [ ] Doku-Seite `apps/docs/guide/mockups.md` (Preview), `pnpm skill:sync`.
+> [!IMPORTANT]
+> Das Paket ist `private`: Laut `RELEASING.md` muss die erste Version eines neuen Pakets von Hand auf npm
+> veröffentlicht werden, bevor die Pipeline es übernimmt; ein öffentliches Paket ohne diesen Schritt ließe den
+> nächsten Release-Lauf scheitern. Bis dahin wird es aus einem Checkout benutzt (`init` verlinkt die Pakete).
+> Veröffentlichen ist ein eigener Schritt des Maintainers: `private` entfernen, erste Version von Hand,
+> `node scripts/release/trust-npm.mjs`; der Titel jenes Pull Requests ist dann `feat(mockup-kit)`.
+
+- [x] `packages/mockup-kit` (`@cocoar/vue-mockup-kit`):
+  - **Vite-Plugin** `cocoarMockup({ name, dir })` (`./vite`): liefert der Seite das gespeicherte Theme (`virtual:cocoar-mockup`), schreibt `theme.json` und `coar-theme--<name>.css` bei jeder Änderung, reicht eine von Hand geänderte `theme.json` an die offene Seite weiter, schreibt Adresse und Token nach `.cocoar-mockup/bridge.json`. Statt eines eigenen WebSockets läuft alles über den Socket von Vite; für Tools gibt es `POST /__cocoar-mockup/call` (nur von diesem Rechner, mit Token, feste Methodenliste).
+  - **`<CoarMockupShell>`** und `createMockup()`: Leiste für Screen, Gerät (Phone = 390 px mit `.coar-mobile`, Tablet 820 px) und hell/dunkel, Screens aus `src/screens/*.vue`, Theme Editor und Overlay-Host; Adresse `#/<screen>?device=…`.
+  - **Vorlage** `template/` (im Workspace lauffähig) und `cocoar-mockup init <ordner>`; `pnpm export` für den statischen Stand.
+- [x] Tests: 21 Unit-Tests (Brücke, `init`); `apps/playground/e2e/mockup-kit.spec.ts` (7 Tests gegen den echten Dev-Server: Aufruf von außen → Seite und Dateien; abgelehnte Werte; Screen/Gerät/Schema; Änderung im Panel → `theme.json`, Neuladen; von Hand geänderte, fehlerhafte und ungültige Datei; Änderung ohne offene Seite; zwei offene Seiten).
+- [x] Review (Sub-Agent): sechs Befunde behoben – ungültige `theme.json` galt als „nichts gespeichert“, abgelehnte Hand-Änderung wurde später überschrieben, mehrere Seiten überschrieben einander, CSS-Datei konnte veralten, Socket nahm ungeprüfte Inhalte von überall an (jetzt nur Seiten dieses Rechners, Form- und Größenprüfung, Antworten nur von der gefragten Seite), Verbindung der Shell konnte hängen bleiben. Bleibt: Ein anderes lokales Programm, das sich mit dem Socket des Dev-Servers verbindet, kann die beiden Theme-Dateien ändern (README „Who can reach it“). Dafür ist das Kit im Playground eingebunden (`/mockup-kit`), weil `ci.yml` zum Visual-Harness gehört und keinen eigenen Job bekommt.
+- [x] README des Pakets. Die Doku-Seite `guide/mockups.md` folgt mit der Veröffentlichung: Eine öffentliche Seite über ein Paket, das man nicht installieren kann, würde in die Irre führen.
 
 ### 4. MCP-Server – `feat(theme-mcp): MCP server to drive the theme editor of a running mockup (Preview)`
 
@@ -139,7 +146,7 @@ Schritt 2 ist unabhängig und bringt schon allein Nutzen: Agents sehen die Mögl
 
 ## Risiken
 
-- **Neue Pakete im Release-Ablauf** (`mockup-kit`, `theme-mcp`): Pack- und Publish-Skripte müssen sie kennen; vor Schritt 3 in `RELEASING.md` und den Release-Skripten prüfen.
+- **Neue Pakete im Release-Ablauf** (`mockup-kit`, `theme-mcp`): geprüft. `scripts/release/lib.mjs` nimmt jedes nicht private Paket unter `packages/*`; ein neues braucht eine erste Veröffentlichung von Hand (`RELEASING.md`). Deshalb bleiben beide zunächst `private`.
 - **API-Fläche des Editors**: Was einmal exportiert ist, bindet. Deshalb Preview und ein schmaler Controller statt der internen Refs.
 - **Visual-Harness**: Schritt 1 und 3 dürfen keine Datei aus `VISUAL_HARNESS` und keine bestehende Story ändern; neue Stories nur als neue Einträge.
 - **Sicherheit der Brücke**: nur `localhost`, Token, keine Ausführung von Code aus Nachrichten – nur Reglerwerte, gegen `THEME_CONTROLS` geprüft.

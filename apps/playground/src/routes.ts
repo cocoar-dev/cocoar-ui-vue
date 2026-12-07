@@ -19,6 +19,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./views/HomeView.vue'),
   },
   {
+    path: '/mockup-kit',
+    component: () => import('./views/MockupKitView.vue'),
+  },
+  {
     path: '/flex-debug',
     component: () => import('./views/FlexDebugView.vue'),
   },

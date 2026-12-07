@@ -580,6 +580,40 @@ importers:
         specifier: ^3.5.32
         version: 3.5.33(typescript@5.9.3)
 
+  packages/mockup-kit:
+    devDependencies:
+      '@cocoar/vue-ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@types/node':
+        specifier: ^25.6.0
+        version: 25.6.0
+      vite:
+        specifier: ^8.0.10
+        version: 8.0.10(@types/node@25.6.0)(esbuild@0.27.3)(yaml@2.8.3)
+      vue:
+        specifier: ^3.5.32
+        version: 3.5.33(typescript@5.9.3)
+
+  packages/mockup-kit/template:
+    dependencies:
+      '@cocoar/vue-mockup-kit':
+        specifier: workspace:*
+        version: link:..
+      '@cocoar/vue-ui':
+        specifier: workspace:*
+        version: link:../../ui
+      vue:
+        specifier: ^3.5.32
+        version: 3.5.33(typescript@5.9.3)
+    devDependencies:
+      '@vitejs/plugin-vue':
+        specifier: ^6.0.6
+        version: 6.0.6(vite@8.0.10(@types/node@25.6.0)(esbuild@0.27.3)(yaml@2.8.3))(vue@3.5.33(typescript@5.9.3))
+      vite:
+        specifier: ^8.0.10
+        version: 8.0.10(@types/node@25.6.0)(esbuild@0.27.3)(yaml@2.8.3)
+
   packages/object-editor:
     dependencies:
       '@cfworker/json-schema':

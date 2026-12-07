@@ -1,0 +1,20 @@
+{
+  "name": "@cocoar/mockup-template",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "export": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@cocoar/vue-mockup-kit": "workspace:*",
+    "@cocoar/vue-ui": "workspace:*",
+    "vue": "^3.5.32"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.6",
+    "vite": "^8.0.10"
+  }
+}
