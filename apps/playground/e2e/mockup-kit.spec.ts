@@ -206,7 +206,10 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   const run = (name: string, args: Record<string, unknown> = {}) =>
     tools.find((tool) => tool.name === name)!.run(args) as Promise<Record<string, any>>;
 
-  expect(await run('mockup_status')).toMatchObject({ ready: true, name: 'playground', presentation: { screen: 'Orders' } });
+  const status = await run('mockup_status');
+  // The reason first: a mockup that is not ready says why.
+  expect(status.why).toBeUndefined();
+  expect(status).toMatchObject({ ready: true, name: 'playground', presentation: { screen: 'Orders' } });
   const described = await run('describe_theme_controls');
   expect(described.controls.find((control: { id: string }) => control.id === 'motionScale')).toMatchObject({ type: 'number', min: 0, max: 3 });
 

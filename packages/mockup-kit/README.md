@@ -100,10 +100,11 @@ used, the page shows the change but keeps the file, and the answer carries a war
 
 ## Driving it from a tool
 
-While the dev server runs, `.cocoar-mockup/bridge.json` (never commit it) says how to reach it:
+While the dev server runs, `.cocoar-mockup/bridge.json` (never commit it) says how to reach it,
+with the address the server listens on:
 
 ```json
-{ "url": "http://localhost:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css" }
+{ "url": "http://[::1]:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css" }
 ```
 
 ```sh
