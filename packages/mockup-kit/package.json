@@ -32,6 +32,11 @@
       "types": "./dist/index.d.ts"
     },
     "./styles": "./dist/index.css",
+    "./mcp": {
+      "source": "./src/mcp.ts",
+      "import": "./dist/mcp.js",
+      "types": "./dist/mcp.d.ts"
+    },
     "./vite": {
       "source": "./src/vite.ts",
       "import": "./dist/vite.js",

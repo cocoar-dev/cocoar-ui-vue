@@ -64,12 +64,47 @@ createMockup({ title: 'Acme', screens: import.meta.glob('./screens/*.vue', { eag
 Use `<CoarMockupShell :screens :title />` directly, with `:standalone="false"`, inside an app
 that already mounts `<CoarThemeEditor />` and `<CoarOverlayHost />`.
 
+## Designing with an AI agent
+
+`cocoar-mockup mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for
+the mockup: an agent turns the controls of the Theme Editor while you watch, you adjust what
+it proposed in the panel, and it reads back what you changed.
+
+A mockup made with `init` brings `.mcp.json`, which agents that read it (Claude Code, for
+one) offer to start. Anywhere else, register the command with the folder of the mockup:
+
+```sh
+pnpm exec cocoar-mockup mcp                       # in the folder of the mockup
+node <checkout>/packages/mockup-kit/bin/cli.mjs mcp --project <folder of the mockup>
+```
+
+The server needs the dev server running (`pnpm dev`) and the page open in a browser; its
+tools say so when something is missing.
+
+| Tool | Does |
+|------|------|
+| `mockup_status` | Is the dev server running, is the page open, where are the files |
+| `describe_theme_controls` | Presets, every control with type, range or options and default, sections, screens, devices |
+| `get_theme` | The theme and what the page shows; from `theme.json` when no page is open |
+| `set_theme` | Applies a patch to the theme (validated, whole or not at all) and says whether it was saved; `show` opens the section of the editor it concerns |
+| `apply_preset`, `reset_theme` | Loads a preset; removes every change |
+| `show` | Chooses the screen, the device and light or dark |
+| `open_editor` | Opens the panel at a section, or closes it |
+| `mark_proposal` | Remembers the theme as the agent's proposal (`.cocoar-mockup/proposal.json`); what the agent changes afterwards is added to it |
+| `get_user_changes` | What the user changed since the proposal: `{ path, proposed, now }` per value |
+| `export_css` | Where the CSS file of the theme is and how an app uses it |
+
+Changing the theme always goes through the open page, where the editor validates it; the
+server writes no theme itself. A change answers with `saved`: while `theme.json` cannot be
+used, the page shows the change but keeps the file, and the answer carries a warning.
+
 ## Driving it from a tool
 
-While the dev server runs, `.cocoar-mockup/bridge.json` (never commit it) says how to reach it:
+While the dev server runs, `.cocoar-mockup/bridge.json` (never commit it) says how to reach it,
+with the address the server listens on:
 
 ```json
-{ "url": "http://localhost:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css" }
+{ "url": "http://[::1]:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css" }
 ```
 
 ```sh
@@ -84,8 +119,8 @@ The call is passed to the open page and answered with `{ "ok": true, "value": �
 | Method | Arguments | Does |
 |--------|-----------|------|
 | `describe` | – | Controls (type, range or options, default, tokens, section), presets, sections, screens, devices, what is shown |
-| `getState` | – | `{ theme, presentation }` |
-| `setState` | a patch | Changes the theme as [`setState` of the controller](https://docs.cocoar.dev/cocoar-ui-vue/foundations/theming#driving-the-editor-from-code): validated, applied as a whole or not at all |
+| `getState` | – | `{ theme, presentation, saved, problem }` |
+| `setState` | a patch | Answers `{ theme, saved, problem }`. Changes the theme as [`setState` of the controller](https://docs.cocoar.dev/cocoar-ui-vue/foundations/theming#driving-the-editor-from-code): validated, applied as a whole or not at all |
 | `applyPreset` | preset id | Loads `enterprise`, `saas`, `playful`, `minimal` or `compact` |
 | `reset` | – | Removes everything the editor changed |
 | `open`, `close` | section id | Opens the panel of the editor at a section, or closes it |
@@ -96,6 +131,8 @@ every value again.
 
 ## Who can reach it
 
+- **The MCP server** runs as your user, reads `.cocoar-mockup/bridge.json` of the folder it
+  is given and writes `.cocoar-mockup/proposal.json` there. It opens no port.
 - **Calls** (`/__cocoar-mockup/call`) are answered for requests from this computer that carry
   the token. The server runs no code a request brings.
 - **Theme files** are written from what an open page reports over the socket of the dev

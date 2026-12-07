@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cocoar-mockup": {
+      "command": "pnpm",
+      "args": ["exec", "cocoar-mockup", "mcp"]
+    }
+  }
+}

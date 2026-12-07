@@ -137,10 +137,11 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
       server.httpServer?.once('listening', () => {
         const address = server.httpServer?.address();
         if (!address || typeof address !== 'object') return;
-        // A tool calls from this computer; a server bound to one other address is reached there.
-        const host = LOOPBACK.has(address.address) || ['::', '0.0.0.0'].includes(address.address)
-          ? 'localhost'
-          : address.family === 'IPv6' ? `[${address.address}]` : address.address;
+        // The address the server listens on, not a name: `localhost` can mean another address
+        // family to the tool than to the server. A server open to every address is reached on
+        // the loopback of its family.
+        const local = address.address === '::' ? '::1' : address.address === '0.0.0.0' ? '127.0.0.1' : address.address;
+        const host = local.includes(':') ? `[${local}]` : local;
         current.announce(`${server.config.server.https ? 'https' : 'http'}://${host}:${address.port}`);
       });
       server.httpServer?.once('close', () => current.close());

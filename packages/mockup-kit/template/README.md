@@ -14,5 +14,6 @@ pnpm dev
   - `coar-theme--mockup.css`: the same theme as the file an app loads (`<html class="coar-theme--mockup">`).
 - `pnpm export` builds the mockup as static files (`dist/`) with the saved theme.
 
-A tool on this computer can drive the page while it is open: `.cocoar-mockup/bridge.json` holds
-the address of the dev server and a token for `POST /__cocoar-mockup/call`.
+An AI agent can shape the look with you: `.mcp.json` registers `cocoar-mockup mcp`, whose tools
+turn the controls of the Theme Editor in the open page and read back what you adjusted. It
+needs `pnpm dev` running and the page open in a browser.

@@ -51,13 +51,18 @@ function describe(host: MockupHost) {
   };
 }
 
-function run(host: MockupHost, { method, args }: MockupCall): unknown {
+/** Whether changes of the theme reach the files, and why not when they do not. */
+interface Saving { saved: boolean; problem: string | null }
+
+function run(host: MockupHost, { method, args }: MockupCall, saving: () => Saving): unknown {
+  // A change is applied to the page in any case; whether it is saved is part of the answer.
+  const changed = () => ({ theme: themeOf(), ...saving() });
   switch (method) {
     case 'describe': return describe(host);
-    case 'getState': return { theme: themeOf(), presentation: host.presentation() };
-    case 'setState': editor.setState(args[0] as CoarThemeEditorPatch); return themeOf();
-    case 'applyPreset': editor.applyPreset(args[0] as string); return themeOf();
-    case 'reset': editor.reset(); return themeOf();
+    case 'getState': return { ...changed(), presentation: host.presentation() };
+    case 'setState': editor.setState(args[0] as CoarThemeEditorPatch); return changed();
+    case 'applyPreset': editor.applyPreset(args[0] as string); return changed();
+    case 'reset': editor.reset(); return changed();
     case 'open': editor.open(args[0] as never); return null;
     case 'close': editor.close(); return null;
     case 'getPresentation': return host.presentation();
@@ -87,9 +92,11 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
 
   // A saved theme that cannot be used stays as it is on disk: nothing is written over it.
   let saving = true;
+  let unsaved: string | null = null;
   const refuse = (why: string) => {
     saving = false;
-    host.notice(`The saved theme was not loaded, and changes are not saved until theme.json is fixed or removed: ${why}`);
+    unsaved = `The saved theme was not loaded, and changes are not saved until theme.json is fixed or removed: ${why}`;
+    host.notice(unsaved);
   };
   /** Brings the CSS file in step with a theme that was loaded, without touching theme.json. */
   const sendCss = () => hot?.send(MOCKUP_EVENTS.changed, { source: 'api', css: editor.toCss(name) } satisfies MockupChanged);
@@ -105,6 +112,7 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
     problem = null;
     shown = JSON.stringify(themeOf());
     saving = true;
+    unsaved = null;
     host.notice(null);
     return true;
   };
@@ -130,7 +138,7 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
     let result: MockupResult;
     try {
       if (!MOCKUP_METHODS.includes(call?.method)) throw new Error(`Unknown method "${String(call?.method)}".`);
-      result = { id: call.id, ok: true, value: run(host, call) };
+      result = { id: call.id, ok: true, value: run(host, call, () => ({ saved: saving, problem: unsaved })) };
     } catch (cause) {
       result = {
         id: call?.id, ok: false,
