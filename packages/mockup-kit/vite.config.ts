@@ -22,6 +22,8 @@ export default defineConfig({
         index: resolve(__dirname, 'src/index.ts'),
         // The plugin, for the Vite config (Node).
         vite: resolve(__dirname, 'src/vite.ts'),
+        // The Model Context Protocol server of `cocoar-mockup mcp` (Node).
+        mcp: resolve(__dirname, 'src/mcp.ts'),
       },
       formats: ['es'],
       cssFileName: 'index',

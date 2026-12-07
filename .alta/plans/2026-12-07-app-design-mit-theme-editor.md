@@ -66,13 +66,13 @@ Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/de
 > [!WARNING]
 > Der Zustand ist heute ein Modul-Singleton mit einem Editor pro Seite. Der Controller übernimmt das so (eine Instanz); mehrere Editoren pro Seite sind nicht Teil dieses Plans.
 
-### 2. Doku „Den Look einer App gestalten“ – `docs: guide to shaping an app's look with presets and theme controls`
+### 2. Doku „Den Look einer App gestalten“ (gemergt, #124) – `docs: guide to shaping an app's look with presets and theme controls`
 
 - [x] Neue Seite `apps/docs/guide/app-look.md`: was ein Theme alles verändert, die fünf Presets als Live-Demo (`AppLookPresets.vue` steuert den Editor der Seite über den Controller) mit Einsatzzweck, die Regler nach Gruppe mit Wirkung, drei durchgespielte Beispiele (z. B. Behörden-Fachanwendung, Consumer-App, dichtes Dashboard), Weg vom Editor zur `theme.css` in der App.
 - [x] `guide/theming.md` verweist darauf; der Satz „a handful of base colors“ in der Skill-Einleitung (`apps/docs/skill/SKILL.header.md`) wird ersetzt durch: erst Preset und Regler, Grundfarben sind ein Teil davon.
 - [x] `pnpm skill:sync`, `pnpm skill:check`; Seite in Sidebar und `sections.mjs`.
 
-### 3. Mockup-Kit – `chore(mockup-kit): mockup shell with a live theme editor bridge (private package)`
+### 3. Mockup-Kit (gemergt, #125) – `chore(mockup-kit): mockup shell with a live theme editor bridge (private package)`
 
 > [!IMPORTANT]
 > Das Paket ist `private`: Laut `RELEASING.md` muss die erste Version eines neuen Pakets von Hand auf npm
@@ -89,24 +89,32 @@ Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/de
 - [x] Review (Sub-Agent): sechs Befunde behoben – ungültige `theme.json` galt als „nichts gespeichert“, abgelehnte Hand-Änderung wurde später überschrieben, mehrere Seiten überschrieben einander, CSS-Datei konnte veralten, Socket nahm ungeprüfte Inhalte von überall an (jetzt nur Seiten dieses Rechners, Form- und Größenprüfung, Antworten nur von der gefragten Seite), Verbindung der Shell konnte hängen bleiben. Bleibt: Ein anderes lokales Programm, das sich mit dem Socket des Dev-Servers verbindet, kann die beiden Theme-Dateien ändern (README „Who can reach it“). Dafür ist das Kit im Playground eingebunden (`/mockup-kit`), weil `ci.yml` zum Visual-Harness gehört und keinen eigenen Job bekommt.
 - [x] README des Pakets. Die Doku-Seite `guide/mockups.md` folgt mit der Veröffentlichung: Eine öffentliche Seite über ein Paket, das man nicht installieren kann, würde in die Irre führen.
 
-### 4. MCP-Server – `feat(theme-mcp): MCP server to drive the theme editor of a running mockup (Preview)`
+### 4. MCP-Server – `chore(mockup-kit): MCP server to drive the theme editor of a running mockup`
 
-- [ ] `packages/theme-mcp`, stdio, verbindet sich über `.cocoar-mockup/bridge.json` (Argument `--project <ordner>`). Die Tool-Schemas entstehen aus `THEME_CONTROLS`.
+Abweichung vom Plan: kein eigenes Paket `theme-mcp`, sondern das Kommando `cocoar-mockup mcp` im Kit. Der Server ist
+ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstveröffentlichung von Hand.
+
+- [x] `packages/mockup-kit/src/mcp/`: MCP über stdio, von Hand geschrieben (JSON-RPC 2.0, eine Nachricht pro Zeile; `initialize`, `ping`, `tools/list`, `tools/call`), ohne SDK-Abhängigkeit. Gegen den offiziellen Client (`@modelcontextprotocol/sdk` 1.32.2) geprüft.
+- [x] Elf Tools über `.cocoar-mockup/bridge.json`:
 
 | Tool | Zweck |
 | --- | --- |
-| `list_presets`, `list_controls` | Was es gibt: Presets mit Beschreibung, Regler mit Typ, Bereich, Optionen, betroffenen Tokens |
-| `get_theme` | Aktueller Stand (Preset, Regler, Overrides), hell und dunkel |
-| `apply_preset`, `set_controls`, `set_palette_step`, `set_semantic` | Ändern; Antwort enthält, was sich tatsächlich geändert hat, und Kontrastwarnungen (`color-contrast.ts`) |
-| `set_presentation` | hell/dunkel, Gerät, Screen |
-| `show_control` | Panel öffnen und den Abschnitt zeigen, an dem gedreht wird |
-| `mark_proposal` | Aktuellen Stand als Vorschlag des Agents festhalten |
-| `get_user_changes` | Diff seit `mark_proposal`: welche Regler der User verändert hat, alt → neu |
-| `export_css` | CSS für die App (`serializeRoleTheme`), wahlweise in eine Datei |
+| `mockup_status` | Läuft der Dev-Server, ist die Seite offen, wo liegen die Dateien |
+| `describe_theme_controls` | Presets, Regler mit Typ, Bereich oder Optionen und Standard, Abschnitte, Screens, Geräte |
+| `get_theme` | Theme und Ansicht; aus `theme.json`, wenn keine Seite offen ist |
+| `set_theme` | Patch anwenden (geprüft, ganz oder gar nicht); `show` öffnet den Abschnitt im Editor |
+| `apply_preset`, `reset_theme` | Preset laden; alle Änderungen entfernen |
+| `show` | Screen, Gerät, hell/dunkel |
+| `open_editor` | Panel an einem Abschnitt öffnen oder schließen |
+| `mark_proposal` | Aktuellen Stand als Vorschlag des Agents festhalten (`.cocoar-mockup/proposal.json`) |
+| `get_user_changes` | Unterschied zum Vorschlag: `{ path, proposed, now }` je Wert |
+| `export_css` | Wo die CSS-Datei liegt und wie eine App sie benutzt |
 
-- [ ] Ohne laufendes Mockup arbeiten die lesenden Tools und `export_css` direkt auf `theme.json`; ändernde Tools schreiben die Datei, die Seite übernimmt sie beim nächsten Start.
-- [ ] Tests gegen eine Schein-Brücke; ein End-to-End-Test mit dem Mockup-Kit aus Schritt 3.
-- [ ] README: Eintrag als MCP-Server in CodeAlta und Claude Code.
+- [x] Ändern geht immer über die offene Seite, wo der Editor prüft. Anders als zuerst geplant schreibt der Server ohne offene Seite kein Theme in die Datei: Er hätte keine Prüfung dafür. Lesen (`get_theme`, `get_user_changes`) geht ohne Seite aus `theme.json`.
+- [x] Tests: Protokoll, Tools mit nachgestelltem Dev-Server, Diff (Unit); ein Browser-Test im Playground führt die Tools gegen die echte Seite aus (Vorschlag, Änderung im Panel, `get_user_changes`).
+- [x] README: Abschnitt „Designing with an AI agent“; die Vorlage bringt `.mcp.json` mit.
+- [x] Review (Sub-Agent): keine Sicherheitslücke; behoben, wo ein Tool Falsches melden konnte – „gespeichert“ trotz unbrauchbarer `theme.json` (Antworten tragen jetzt `saved` und eine Warnung), Fehler nach angewendetem Patch, eigene Änderungen des Agents als die des Users, stiller Rückfall auf die Datei, liegen gebliebene `bridge.json` eines beendeten Servers (Prozessprüfung, Zeitlimit); dazu Stapel-Nachrichten, Nachrichten ohne Id und ein abgebrochener Client im Protokoll.
+- [x] Behoben: `cocoar-mockup` lief nicht über den Link in `node_modules/.bin` (seit #125), also auch nicht `pnpm exec cocoar-mockup init`.
 
 ### 5. Skill `cocoar-mockup` – `ci: skill for designing an app mockup together with the user`
 

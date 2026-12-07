@@ -1,19 +1,27 @@
 #!/usr/bin/env node
 // `cocoar-mockup init <folder>`: a new mockup from the template of this package.
+// `cocoar-mockup mcp [--project <folder>]`: the Model Context Protocol server of a mockup.
 
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const USAGE = `Usage: cocoar-mockup init <folder> [--name <theme>]
+       cocoar-mockup mcp [--project <folder>]
 
-Creates a mockup in <folder> (it must be empty or not exist): a small Vite app with
-@cocoar/vue-ui, the mockup shell and the live Theme Editor.
+init   Creates a mockup in <folder> (it must be empty or not exist): a small Vite app with
+       @cocoar/vue-ui, the mockup shell and the live Theme Editor.
 
-  --name <theme>   the name of the theme (lower-case letters, digits, hyphens).
-                   Default: the name of the folder.`;
+         --name <theme>     the name of the theme (lower-case letters, digits, hyphens).
+                            Default: the name of the folder.
+
+mcp    Runs a Model Context Protocol server on standard input and output, for an AI agent
+       to drive the Theme Editor of the mockup while its dev server runs.
+
+         --project <folder> the folder of the mockup (where theme.json is kept).
+                            Default: the current folder.`;
 
 /** The name of a folder as a theme name: `My App` becomes `my-app`. */
 export function themeName(text) {
@@ -57,8 +65,46 @@ export function createMockup(target, { name, kit }) {
   return manifest;
 }
 
-function main(argv) {
+/** The folder `mcp` was given, or undefined; throws for anything it does not understand. */
+export function mcpProject(rest) {
+  let project;
+  for (let at = 0; at < rest.length; at++) {
+    const [flag, inline] = rest[at].split(/=(.*)/s);
+    if (flag !== '--project') throw new Error(`Unknown option "${rest[at]}".`);
+    const value = inline ?? rest[++at];
+    if (!value || value.startsWith('-')) throw new Error('--project needs a folder.');
+    project = value;
+  }
+  return project;
+}
+
+async function mcp(rest) {
+  if (rest.includes('--help') || rest.includes('-h')) {
+    console.log(USAGE);
+    return 0;
+  }
+  let project;
+  try {
+    project = mcpProject(rest);
+  } catch (error) {
+    console.error(`${error.message}\n\n${USAGE}`);
+    return 1;
+  }
+  const { version } = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
+  if (!existsSync(path.join(packageDir, 'dist', 'mcp.js'))) {
+    console.error(`${packageDir} is not built: run its build first (pnpm build in the repository).`);
+    return 1;
+  }
+  // Standard output belongs to the protocol from here on: nothing else is printed there.
+  const { runMockupMcp } = await import('../dist/mcp.js');
+  await runMockupMcp({ project, version });
+  // The client is gone; open connections to the dev server must not keep the process.
+  process.exit(0);
+}
+
+async function main(argv) {
   const [command, ...rest] = argv;
+  if (command === 'mcp') return mcp(rest);
   const nameAt = rest.indexOf('--name');
   const named = nameAt >= 0 ? rest.splice(nameAt, 2)[1] : undefined;
   const [folder] = rest;
@@ -85,6 +131,7 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+// Run as a command, also through the link a package manager puts into node_modules/.bin.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  process.exitCode = await main(process.argv.slice(2));
 }

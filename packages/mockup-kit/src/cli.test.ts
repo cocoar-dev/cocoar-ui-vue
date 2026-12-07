@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error The command is plain JavaScript without declarations.
-import { createMockup, themeName } from '../bin/cli.mjs';
+import { createMockup, mcpProject, themeName } from '../bin/cli.mjs';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'cocoar-mockup-init-')); });
@@ -24,6 +25,7 @@ describe('cocoar-mockup init', () => {
     expect(readFileSync(path.join(target, '.gitignore'), 'utf8')).toContain('.cocoar-mockup');
     expect(existsSync(path.join(target, 'gitignore'))).toBe(false);
     expect(existsSync(path.join(target, 'src/screens/Overview.vue'))).toBe(true);
+    expect(JSON.parse(readFileSync(path.join(target, '.mcp.json'), 'utf8')).mcpServers['cocoar-mockup'].args).toEqual(['exec', 'cocoar-mockup', 'mcp']);
     expect(existsSync(path.join(target, 'node_modules'))).toBe(false);
   });
 
@@ -45,6 +47,23 @@ describe('cocoar-mockup init', () => {
 
   it('does not name a folder that says mockup already twice', () => {
     expect(createMockup(path.join(dir, 'a'), { name: 'acme-mockup', kit: { version: '4.1.0' } }).name).toBe('acme-mockup');
+  });
+
+  it('runs through the link a package manager makes of it', () => {
+    const link = path.join(dir, 'cocoar-mockup');
+    symlinkSync(path.resolve(import.meta.dirname, '../bin/cli.mjs'), link);
+    expect(execFileSync(process.execPath, [link, '--help'], { encoding: 'utf8' })).toContain('Usage: cocoar-mockup init');
+  });
+
+  it('reads the folder of the mcp command and refuses what it does not understand', () => {
+    expect(mcpProject([])).toBeUndefined();
+    expect(mcpProject(['--project', 'acme'])).toBe('acme');
+    expect(mcpProject(['--project=../acme'])).toBe('../acme');
+    expect(() => mcpProject(['--project'])).toThrow(/needs a folder/);
+    expect(() => mcpProject(['--project', '--verbose'])).toThrow(/needs a folder/);
+    expect(() => mcpProject(['--port', '1'])).toThrow(/Unknown option "--port"/);
+    const cli = path.resolve(import.meta.dirname, '../bin/cli.mjs');
+    expect(execFileSync(process.execPath, [cli, 'mcp', '--help'], { encoding: 'utf8' })).toContain('cocoar-mockup mcp [--project <folder>]');
   });
 
   it('makes a theme name of a folder name', () => {

@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { mockupTools } from '../../../packages/mockup-kit/src/mcp/tools';
 
 // @cocoar/vue-mockup-kit against the real dev server: the page, its Theme Editor, the files
 // the plugin keeps, and the calls a tool makes from outside.
@@ -56,7 +57,7 @@ test('a tool reads what there is and changes the theme; the page and the files f
   expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'playful', 'minimal', 'compact']);
 
   const changed = await call(page.request, 'setState', [{ preset: 'playful', controls: { accent: '#0f766e' } }]);
-  expect(changed.body).toMatchObject({ ok: true, value: { preset: 'playful', controls: { accent: '#0f766e' } } });
+  expect(changed.body).toMatchObject({ ok: true, value: { saved: true, theme: { preset: 'playful', controls: { accent: '#0f766e' } } } });
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '999px');
   expect(await accentOf(page)).toBe('#0f766e');
 
@@ -133,7 +134,9 @@ test('a theme file written by hand reaches the open page; a broken one is shown 
   await page.reload();
   await expect(page.locator('.cmk-notice')).toContainText('changes are not saved until theme.json is fixed or removed');
   await expect(page.locator('.cmk-notice')).toContainText('controls.accent');
-  await expect.poll(async () => (await call(page.request, 'applyPreset', ['playful'])).status).toBe(200);
+  // The change is shown, and the answer says that it is not saved.
+  await expect.poll(async () => (await call(page.request, 'applyPreset', ['playful'])).body.value)
+    .toMatchObject({ saved: false, problem: expect.stringContaining('controls.accent'), theme: { preset: 'playful' } });
   await page.waitForTimeout(500);
   expect(await readFile(themeFile, 'utf8')).toBe(broken);
 
@@ -195,4 +198,49 @@ test('a second page follows the first, and neither saves over the other', async 
   await expect.poll(async () => (await savedTheme())?.controls).toMatchObject({ motionScale: 2, accent: '#0f766e' });
   expect((await savedTheme()).preset).toBe('playful');
   await expect.poll(async () => (await call(page.request, 'getState')).body.value.theme.controls.motionScale).toBe(2);
+});
+
+test('the tools of the MCP server drive the open page and tell what the user changed', async ({ page }) => {
+  await open(page);
+  const tools = mockupTools(dir);
+  const run = (name: string, args: Record<string, unknown> = {}) =>
+    tools.find((tool) => tool.name === name)!.run(args) as Promise<Record<string, any>>;
+
+  expect(await run('mockup_status')).toMatchObject({ ready: true, name: 'playground', presentation: { screen: 'Orders' } });
+  const described = await run('describe_theme_controls');
+  expect(described.controls.find((control: { id: string }) => control.id === 'motionScale')).toMatchObject({ type: 'number', min: 0, max: 3 });
+
+  // The agent proposes a theme and shows where it changed something.
+  await run('set_theme', { patch: { preset: 'saas', controls: { accent: '#0f766e' } }, show: 'motion' });
+  expect(await accentOf(page)).toBe('#0f766e');
+  await expect(page.locator('[data-te-section="motion"]')).toHaveAttribute('open', '');
+  await expect(run('set_theme', { patch: { controls: { radiusM: 99 } } })).rejects.toThrow('controls.radiusM: expected a number from 0 to 32');
+  expect(await run('mark_proposal')).toEqual({ marked: true, from: 'page' });
+  expect(await run('get_user_changes')).toMatchObject({ changed: false, changes: [] });
+
+  // The user adjusts it in the panel.
+  await page.locator('[data-te-section="motion"] input[type=range]').fill('2');
+  await expect.poll(async () => (await run('get_user_changes')).changes).toEqual([
+    { path: 'controls.motionScale', proposed: 1, now: 2 },
+  ]);
+
+  await run('show', { screen: 'Settings', device: 'phone' });
+  await expect(page.locator('[data-mockup-frame]')).toHaveClass(/coar-mobile/);
+  await expect(page.locator('[data-mockup-frame] [data-screen="Settings"]')).toBeVisible();
+
+  const css = await run('export_css');
+  expect(css).toMatchObject({ file: cssFile, className: 'coar-theme--playground' });
+  expect(await readFile(css.file, 'utf8')).toContain('#0f766e');
+
+  // What the agent changes itself after marking is its proposal, not the user's wish.
+  expect(await run('set_theme', { patch: { controls: { buttonRadius: 'var(--coar-radius-full)' } }, show: 'nowhere' }))
+    .toMatchObject({ saved: true, warning: expect.stringMatching(/^The patch WAS applied; the editor was not opened/) });
+  await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '999px');
+  expect((await run('get_user_changes')).changes).toEqual([{ path: 'controls.motionScale', proposed: 1, now: 2 }]);
+
+  // With the page gone the saved theme is still read, and changing says what is missing.
+  await page.goto('about:blank');
+  await expect.poll(() => run('get_theme').catch((error: Error) => error.message))
+    .toMatchObject({ from: 'file', theme: { preset: 'saas', controls: { motionScale: 2 } } });
+  await expect(run('apply_preset', { preset: 'minimal' })).rejects.toThrow(/not open in a browser/);
 });
