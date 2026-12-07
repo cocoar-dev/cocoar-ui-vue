@@ -62,8 +62,14 @@ Every companion package has `@cocoar/vue-ui` as a peer dependency and pins the s
   `Temporal.PlainDateTime` and `Temporal.ZonedDateTime` (via `@js-temporal/polyfill`, already a
   dependency); `CoarCalendar` events carry `Temporal.PlainDate` (all-day) or
   `Temporal.ZonedDateTime` (timed) and reject anything else. Convert the wire format at the boundary.
-- **Theming is a handful of base colors, not a palette.** Set `--coar-accent`, `--coar-success`,
-  `--coar-error`, `--coar-warning`, `--coar-info` on `:root`; every shade scale for light and
+- **The default look is a choice, not a given.** A theme sets brand colours, corners, spacing,
+  density, depth, typeface and motion; five presets (`enterprise`, `saas`, `playful`, `minimal`,
+  `compact`) are starting points. When you design an app, choose a preset on purpose and tune it
+  (`references/guide/app-look.md`); mount `<CoarThemeEditor />` and drive it with
+  `useThemeEditorController()` so the user sees and adjusts the look
+  (`references/foundations/theming.md`), then ship the exported CSS file.
+- **Colours come from five base colours, not a palette.** A theme (or `:root`) sets `--coar-accent`,
+  `--coar-success`, `--coar-error`, `--coar-warning`, `--coar-info`; every shade scale for light and
   dark mode is derived with oklch. Style with `--coar-*` tokens; do not hard-code hex values or
   override generated shades.
 - **Tablet-first, phones by opt-in.** Components are designed for touch and focus, with hover
@@ -95,6 +101,7 @@ of each other.
 - [Getting Started](references/guide/getting-started.md) — Set up @cocoar/vue-ui in a Vue 3 project: install, import fonts and styles, use components, toggle dark mode, and register the overlay plugin.
 - [Error Handling](references/guide/error-handling.md) — Error handling patterns in Cocoar UI: graceful fallbacks, overlay Promise rejections, error toasts, and handling failures in application code.
 - [Theming](references/guide/theming.md) — Theme Cocoar with CSS custom properties: set five oklch base colors and all shade scales for light and dark mode recalculate automatically.
+- [Shaping the look of an app](references/guide/app-look.md) — Shape the look of a whole app with a theme: start from one of five presets, then tune brand colours, corners, spacing, density, depth, type and motion with the controls of the Theme Editor, and ship the result as one CSS file.
 - [Mobile presentation (Preview)](references/guide/mobile.md) — Opt into the mobile presentation with a coar-mobile parent: touch-sized controls, what decides sizes, layout and input behaviour, how it combines with brand themes, and which device classes each component supports.
 - [Migrating to 4.0](references/guide/migration-4.md) — Migrating to Cocoar UI 4.0: only the Object Editor (Preview) changes incompatibly; types now resolve under moduleResolution node16 / nodenext.
 - [Migrating to 2.11](references/guide/migration.md) — Migration guide for Cocoar UI 2.11: date/time pickers move onto CoarFormField, the clear button becomes opt-in, and two CSS tokens are renamed.
