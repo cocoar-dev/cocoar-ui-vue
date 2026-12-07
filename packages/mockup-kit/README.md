@@ -81,6 +81,9 @@ node <checkout>/packages/mockup-kit/bin/cli.mjs mcp --project <folder of the moc
 The server needs the dev server running (`pnpm dev`) and the page open in a browser; its
 tools say so when something is missing.
 
+How an agent goes about it, from the first question to the files it hands over, is the skill
+`cocoar-mockup` of the repository (`.alta/skills/cocoar-mockup`).
+
 | Tool | Does |
 |------|------|
 | `mockup_status` | Is the dev server running, is the page open, where are the files |
