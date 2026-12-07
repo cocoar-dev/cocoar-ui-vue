@@ -22,6 +22,7 @@
   "type": "module",
   "sideEffects": [
     "*.css",
+    "./dist/theme-editor.js",
     "./dist/fonts.js",
     "./dist/compact-fonts.js",
     "./dist/onest-fonts.js"
@@ -36,6 +37,11 @@
       "types": "./dist/index.d.ts"
     },
     "./styles": "./styles/bundle.css",
+    "./theme-editor": {
+      "source": "./src/theme-editor.ts",
+      "import": "./dist/theme-editor.js",
+      "types": "./dist/theme-editor.d.ts"
+    },
     "./fonts": {
       "source": "./src/fonts.ts",
       "import": "./dist/fonts.js",

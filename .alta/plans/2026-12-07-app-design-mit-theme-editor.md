@@ -1,0 +1,145 @@
+---
+title: Apps gemeinsam gestalten – Theme Editor steuerbar, Mockup-Kit und MCP-Server
+status: in-progress
+created: 2026-12-07
+summary: Ein Agent entwirft Mockups mit den echten Cocoar-Komponenten und steuert den Theme Editor über einen MCP-Server; der User dreht im selben Editor nach. Dafür bekommt der Theme Editor eine öffentliche Steuer-API, es entsteht eine Mockup-Vorlage mit Live-Brücke, ein Skill und eine Doku-Seite über die Gestaltungsmöglichkeiten.
+---
+
+# Apps gemeinsam gestalten: Theme Editor steuerbar, Mockup-Kit und MCP-Server
+
+## Ziel
+
+Ein Satz wie „Mach ein Mockup für eine Zeiterfassungs-App“ soll genügen. Der Agent
+
+1. weiß, welche Komponenten, Parameter und Tokens es gibt (Skill `cocoar-vue-ui`, existiert),
+2. kennt die **Gestaltungsmöglichkeiten** des Themes und nutzt sie, statt Cocoar im Standard-Look zu nehmen,
+3. baut das Mockup mit den **echten Komponenten** und schlägt ein Theme vor,
+4. **dreht am Theme Editor, während der User zusieht**, und liest zurück, was der User selbst nachgezogen hat.
+
+Ergebnis einer Sitzung: die Screens als `.vue`-Dateien und eine `theme.json`, aus der die CSS für die echte App entsteht.
+
+```mermaid
+flowchart LR
+  A["Agent"] -- "MCP-Tools" --> S["MCP-Server cocoar-theme"]
+  S <-- "WebSocket" --> M["Mockup (Vite-App)<br/>echte Komponenten + Theme Editor"]
+  U["User"] -- "Regler, Notizen" --> M
+  M -- "theme.json, Änderungen" --> S
+  M -- "theme.css" --> APP["echte App"]
+```
+
+## Ausgangslage (geprüft auf `origin/develop @ da5ab6fc`)
+
+- **Der Theme-Vertrag existiert.** `packages/ui/src/theme/role-theme.ts`: `CoarRoleTheme` (`tokens`, `mobileTokens`, `roles`) und `serializeRoleTheme(selector, theme)`. Alles Abgeleitete rechnet `styles/tokens/derived.css`. Presets: `ENTERPRISE_THEME`, `COMPACT_THEME`.
+- **Der Theme Editor ist nicht Teil des veröffentlichten Pakets.** `packages/ui/package.json` hat keinen Export `./theme-editor`; `@cocoar/vue-ui/theme-editor` ist nur ein Vite-Alias in `apps/docs/.vitepress/config.ts:53` und `apps/playground/vite.config.ts:15`. `packages/ui/src/index.ts` exportiert nur `CoarThemeScope`.
+- **Der Zustand des Editors ist ein Modul-Singleton** (`theme-editor/theme-editor-state.ts`): Refs für rund 45 Regler (`DEFAULTS`: 5 Grundfarben, Radius- und Spacing-Skala, Dichte, Radius und Schatten pro Komponente, Feld-Padding, Schriften, Motion), dazu Paletten- und Semantik-Overrides getrennt für hell und dunkel, fünf Presets (`enterprise`, `saas`, `playful`, `minimal`, `compact`), `applyPreset`, `setRoleValue`, `themeFileCss`, `downloadCSS`. Eine Schnittstelle zum Laden oder Melden von Werten gibt es nicht; nach außen geht nur „Download CSS“.
+- **Die Doku erklärt die Möglichkeiten nicht.** `apps/docs/guide/theming.md` behandelt die fünf Grundfarben; der Skill gibt das als „Theming is a handful of base colors“ weiter. Presets und Regler kommen dort nicht vor.
+- **Page-Artifacts scheiden für das Mockup aus:** kein `eval`/`new Function`, also kein Vue-Template-Compiler zur Laufzeit. Eine Vite-App im CodeAlta-Browser kann `.vue`-Dateien und hat die Annotate-Toolbar.
+
+## Entscheidungen
+
+Mit der Freigabe des Plans am 2026-12-07 gelten die Empfehlungen.
+
+- [x] **E1 – Wo leben Mockup-Vorlage und MCP-Server?** Empfehlung: zwei neue Pakete in diesem Repo, `packages/mockup-kit` (`@cocoar/vue-mockup-kit`: Vite-Plugin, Shell-Komponente, Vorlage) und `packages/theme-mcp` (`@cocoar/theme-mcp`, Bin `cocoar-theme-mcp`). Sie versionieren mit der Bibliothek und brauchen deren Theme-Code. Alternative: eigenes Repository.
+- [x] **E2 – Theme Editor veröffentlichen?** Empfehlung: ja, als Subpath `@cocoar/vue-ui/theme-editor` mit Preview-Badge. Ohne das kann keine App außerhalb dieses Repos den Editor einbinden.
+- [x] **E3 – Format von `theme.json`.** Empfehlung: die Regler des Editors (`controls`) plus Overrides, nicht das fertige `CoarRoleTheme`. Das bleibt lesbar und der Diff „was hat der User geändert“ wird verständlich. `toRoleTheme()` leitet daraus ab.
+- [x] **E4 – Design-System-Artifact `cocoar-ds`** (liegt lokal unter `artifacts/`, von git ignoriert): behalten für Folien und Berichte im Cocoar-Look, oder löschen? Empfehlung: behalten, nicht weiter ausbauen, nicht ins Repo.
+
+## Schritte
+
+Jeder Schritt ist ein eigener Pull Request nach AGENTS.md (Branch von `origin/develop`, Titel als Conventional Commit, `pnpm lint && pnpm typecheck && pnpm build`, `pnpm test` als Hintergrundjob).
+
+### 1. Steuer-API des Theme Editors – `feat(ui): theme editor can be driven and read from code (Preview)`
+
+- [x] Subpath-Export `./theme-editor` in `packages/ui/package.json` und im Build (`src/theme-editor.ts`: `CoarThemeEditor` als Default, Controller, Typen, `serializeRoleTheme`); die Aliasse in Docs und Playground zeigen jetzt auf diesen Einstieg. Die Doku nannte den Import schon, das Paket lieferte ihn nicht. Die Styles des Editors stecken im Einstieg selbst (Vite-Plugin `themeEditorStyles` in `packages/ui/vite.config.ts`) und nicht in `dist/index.css`: Wer den Editor nicht importiert, trägt nichts davon.
+- [x] `THEME_CONTROLS` (`theme-controls.ts`): die Regler als Daten – `id`, `label`, `group` (Brand, Radius, Spacing, Density, Component radius, Component shadow, Typography, Motion), `type` (`color` | `number` | `select` | `font`), `options` bzw. `min`/`max`/`step`, `default`, die betroffenen `--coar-*`-Tokens. Das Panel liest seine Optionslisten (`RADIUS_OPTIONS`, `SHADOW_OPTIONS`, `FONT_OPTIONS_*`, `DENSITY_OPTIONS`) aus derselben Quelle, damit Beschreibung und Oberfläche nicht auseinanderlaufen.
+- [x] `useThemeEditorController()` (`theme-editor-controller.ts`) über dem bestehenden Zustand:
+  - `getState()` / `setState(patch)` – `{ preset, scheme, controls, palette, semantic, schemeColors, roleValues }`; ein Patch gilt ganz oder gar nicht, `CoarThemeEditorError.issues` nennt jede Stelle. `fieldPaddingX: null` schaltet den Regler ab, `preset: null` entspricht `reset()`.
+  - `applyPreset(id)`, `reset()`, `setScheme('light' | 'dark')`.
+  - `toRoleTheme()`, `toCss(name)` (die Datei von „Download CSS“ für `.coar-theme--<name>`).
+  - `onChange(listener)` mit `source: 'user' | 'api'`, damit die Brücke Änderungen des Users von denen des Agents unterscheidet.
+  - `open(section?)` / `close()`: Panel öffnen und einen Abschnitt zeigen (`data-te-section` an den 13 Akkordeons).
+  - Ändern setzt einen gemounteten Editor voraus; mit `hideDarkToggle` gehört hell/dunkel der App, `setScheme` lehnt dann ab.
+- [x] Tests (`theme-editor-controller.test.ts`): Round-trip `getState` → `setState` → gleiche CSS für alle fünf Presets; Validierung; `source` richtig gesetzt; Abschnitt im Panel; bestehende Editor-Tests unverändert grün. Im Playground und gegen das gebaute Paket im Browser geprüft. Ein Review (Sub-Agent) fand sieben Mängel im Controller; alle behoben und getestet, dabei `source: 'app'` ergänzt.
+- [x] Doku: Abschnitt „Driving the editor from code“ auf `apps/docs/foundations/theming.md`, Preview-Badge; `pnpm skill:sync`.
+- [x] Visual: `node apps/playground/scripts/visual.mjs` – kein Bild geändert (506 Vergleiche; sechs Kalender-Stories liefen im ersten Lauf unter Parallel-Last in die Wartezeit und bestehen einzeln).
+
+> [!WARNING]
+> Der Zustand ist heute ein Modul-Singleton mit einem Editor pro Seite. Der Controller übernimmt das so (eine Instanz); mehrere Editoren pro Seite sind nicht Teil dieses Plans.
+
+### 2. Doku „Den Look einer App gestalten“ – `docs: guide to shaping an app's look with presets and theme controls`
+
+- [ ] Neue Seite `apps/docs/guide/app-look.md`: was ein Theme alles verändert, die fünf Presets mit Bild und Einsatzzweck, die Regler nach Gruppe mit Wirkung, drei durchgespielte Beispiele (z. B. Behörden-Fachanwendung, Consumer-App, dichtes Dashboard), Weg vom Editor zur `theme.css` in der App.
+- [ ] `guide/theming.md` verweist darauf; der Satz „a handful of base colors“ in der Skill-Einleitung (`apps/docs/skill/SKILL.header.md`) wird ersetzt durch: erst Preset und Regler, Grundfarben sind ein Teil davon.
+- [ ] `pnpm skill:sync`, `pnpm skill:check`.
+
+### 3. Mockup-Kit – `feat(mockup-kit): mockup template with live theme editor bridge (Preview)`
+
+- [ ] `packages/mockup-kit`:
+  - **Vite-Plugin** `cocoarMockup()`: WebSocket `/__cocoar-theme`, lädt und speichert `theme.json` im Projekt, hält `theme.agent.json` (letzter Vorschlag des Agents) für den Diff, schreibt Port und Token nach `.cocoar-mockup/bridge.json`. Nur `localhost`, Token im Handshake.
+  - **`<CoarMockupShell>`**: bindet Styles, Fonts, `CoarOverlayHost` und `CoarThemeEditor` ein, wendet `theme.json` beim Start an, verbindet den Controller mit der Brücke, bietet Umschalter hell/dunkel, Desktop/Tablet/Phone (`.coar-mobile` im Geräterahmen) und eine Screen-Liste aus `src/screens/*.vue`.
+  - **Vorlage** `template/` (`pnpm create`-fähig oder per `npx @cocoar/vue-mockup-kit init <ordner>`): alle Cocoar-Pakete als Abhängigkeit, ein Beispiel-Screen nach der Kitchen Sink, `theme.json` mit Preset `enterprise`.
+  - **`build`**: statischer Build zum Weitergeben; `theme.css` als Datei für die echte App.
+- [ ] Tests: Plugin (laden, speichern, Diff, Token-Prüfung) als Unit-Tests; ein Playwright-Test im Playground-Stil: Regler per WebSocket setzen → Token am Element geändert; Regler im Panel bedienen → `theme.json` geschrieben.
+- [ ] Doku-Seite `apps/docs/guide/mockups.md` (Preview), `pnpm skill:sync`.
+
+### 4. MCP-Server – `feat(theme-mcp): MCP server to drive the theme editor of a running mockup (Preview)`
+
+- [ ] `packages/theme-mcp`, stdio, verbindet sich über `.cocoar-mockup/bridge.json` (Argument `--project <ordner>`). Die Tool-Schemas entstehen aus `THEME_CONTROLS`.
+
+| Tool | Zweck |
+| --- | --- |
+| `list_presets`, `list_controls` | Was es gibt: Presets mit Beschreibung, Regler mit Typ, Bereich, Optionen, betroffenen Tokens |
+| `get_theme` | Aktueller Stand (Preset, Regler, Overrides), hell und dunkel |
+| `apply_preset`, `set_controls`, `set_palette_step`, `set_semantic` | Ändern; Antwort enthält, was sich tatsächlich geändert hat, und Kontrastwarnungen (`color-contrast.ts`) |
+| `set_presentation` | hell/dunkel, Gerät, Screen |
+| `show_control` | Panel öffnen und den Abschnitt zeigen, an dem gedreht wird |
+| `mark_proposal` | Aktuellen Stand als Vorschlag des Agents festhalten |
+| `get_user_changes` | Diff seit `mark_proposal`: welche Regler der User verändert hat, alt → neu |
+| `export_css` | CSS für die App (`serializeRoleTheme`), wahlweise in eine Datei |
+
+- [ ] Ohne laufendes Mockup arbeiten die lesenden Tools und `export_css` direkt auf `theme.json`; ändernde Tools schreiben die Datei, die Seite übernimmt sie beim nächsten Start.
+- [ ] Tests gegen eine Schein-Brücke; ein End-to-End-Test mit dem Mockup-Kit aus Schritt 3.
+- [ ] README: Eintrag als MCP-Server in CodeAlta und Claude Code.
+
+### 5. Skill `cocoar-mockup` – `ci: skill for designing an app mockup together with the user`
+
+- [ ] `.alta/skills/cocoar-mockup/SKILL.md` (interner Skill; **nicht** unter `skills/`, das mit `@cocoar/vue-ui` ausgeliefert wird). Ablauf:
+  1. Skill `cocoar-vue-ui` lesen (Komponenten, Geräte-Status).
+  2. Zweck, Zielgruppe, Geräte und Stilwunsch klären; zwei bis drei Theme-Richtungen vorschlagen.
+  3. Mockup anlegen, Dev-Server als Hintergrundjob, `alta browser open`.
+  4. Screens mit echten Komponenten bauen; Theme über den MCP-Server setzen, `mark_proposal`.
+  5. Dem User sagen, dass er im Editor nachziehen und mit der Annotate-Toolbar Stellen markieren kann.
+  6. Beim nächsten Prompt `get_user_changes` lesen, die Absicht verallgemeinern (z. B. runder → auch Cards, Dialoge), erneut vorschlagen.
+  7. Abschluss: `theme.json`, `theme.css`, Screens; Hinweis, wie die CSS in die App kommt.
+- [ ] Benutzerweite Installation beschreiben (CodeAlta-Skill, MCP-Eintrag, `npx @cocoar/vue-ui skill -g`).
+
+### 6. Abnahme
+
+- [ ] Ein frischer Agent ohne Vorwissen bekommt nur: „Mach ein Mockup für eine Zeiterfassungs-App für Handwerksbetriebe, freundlich, auch am Handy.“ Erwartet: Er wählt kein Standard-Theme, begründet Preset und Regler, baut mindestens drei Screens mit echten Komponenten, der Editor bewegt sich sichtbar.
+- [ ] Der Maintainer ändert im Editor zwei Regler und markiert eine Stelle; der Agent benennt die Änderungen richtig und überträgt die Absicht.
+- [ ] `theme.css` aus dem Mockup in einer leeren Vue-App mit `@cocoar/vue-ui`: gleiche Darstellung wie im Mockup (Screenshot-Vergleich eines Screens).
+- [ ] Erkenntnisse zurück in Skill und Doku-Seite.
+
+## Reihenfolge und Abhängigkeiten
+
+```mermaid
+flowchart LR
+  S1["1 Steuer-API"] --> S3["3 Mockup-Kit"] --> S4["4 MCP-Server"] --> S5["5 Skill"] --> S6["6 Abnahme"]
+  S2["2 Doku: Look gestalten"] --> S5
+```
+
+Schritt 2 ist unabhängig und bringt schon allein Nutzen: Agents sehen die Möglichkeiten. Nach Schritt 3 lässt sich der Editor bereits über die Browser-Tools von CodeAlta steuern (`window`-Zugriff auf den Controller); der MCP-Server macht daraus auffindbare, geprüfte Tools.
+
+## Nicht Teil dieses Plans
+
+- Mehrere Theme Editoren auf einer Seite, Themes pro `CoarThemeScope` im Editor.
+- Ein Mockup-Format ohne Build (Page-Artifact mit Render-Funktionen).
+- Ausbau des Design-System-Artifacts `cocoar-ds` zu einer Komponentenreferenz: Diese Rolle hat der Skill `cocoar-vue-ui`.
+- Veröffentlichung auf npm: läuft wie immer über Beta und Release-Skill.
+
+## Risiken
+
+- **Neue Pakete im Release-Ablauf** (`mockup-kit`, `theme-mcp`): Pack- und Publish-Skripte müssen sie kennen; vor Schritt 3 in `RELEASING.md` und den Release-Skripten prüfen.
+- **API-Fläche des Editors**: Was einmal exportiert ist, bindet. Deshalb Preview und ein schmaler Controller statt der internen Refs.
+- **Visual-Harness**: Schritt 1 und 3 dürfen keine Datei aus `VISUAL_HARNESS` und keine bestehende Story ändern; neue Stories nur als neue Einträge.
+- **Sicherheit der Brücke**: nur `localhost`, Token, keine Ausführung von Code aus Nachrichten – nur Reglerwerte, gegen `THEME_CONTROLS` geprüft.

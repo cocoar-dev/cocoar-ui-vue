@@ -19,6 +19,12 @@ import CoarThemeEditor from '@cocoar/vue-ui/theme-editor';
 <CoarThemeEditor />
 ```
 
+The editor is its own entry of the package. Its code and its styles are loaded only by an app that imports `@cocoar/vue-ui/theme-editor`; `@cocoar/vue-ui/styles` holds none of them. Import it lazily to keep it out of a production bundle:
+
+```ts
+const CoarThemeEditor = defineAsyncComponent(() => import('@cocoar/vue-ui/theme-editor'));
+```
+
 ### Props
 
 Mounted inside a `.coar-compact` area (the compatibility entry of the Preview
@@ -225,3 +231,95 @@ Because themes are classes, you can apply different themes to different subtrees
 ### `.coar-theme-none`
 
 The library ships a built-in reset class. Apply `.coar-theme-none` to any element to restore all themeable tokens to their library defaults inside that subtree, regardless of what theme class is set on an ancestor. Useful for "always default" widgets like admin panels or embedded forms.
+
+## Driving the editor from code (Preview)
+
+The same entry exports a controller that reads and changes what the panel edits, as plain data. Use it to load a saved theme into the editor, to save what somebody tuned in it, or to let a tool (a script, an AI agent) turn the controls while the user watches.
+
+```ts
+import CoarThemeEditor, { useThemeEditorController } from '@cocoar/vue-ui/theme-editor';
+
+const editor = useThemeEditorController();
+```
+
+There is one editor per document, so there is one controller; call `useThemeEditorController()` anywhere, also outside a component. Changing needs a mounted `<CoarThemeEditor />` (`editor.isMounted()`), because the change is shown through its live preview. Without one, `getState()` returns the defaults.
+
+### What there is to set
+
+`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the five presets with the values their controls show. The panel reads its options and ranges from the same constants, so the description cannot drift from what the user sees.
+
+```ts
+editor.controls.find((control) => control.id === 'buttonRadius');
+// { id: 'buttonRadius', section: 'buttons', type: 'select', default: 'var(--coar-radius-xs)',
+//   options: [{ label: 'None', value: '0px' }, … { label: 'Full', value: 'var(--coar-radius-full)' }],
+//   tokens: ['--coar-button-radius'], … }
+```
+
+### Reading and changing
+
+```ts
+editor.applyPreset('saas');
+
+editor.setState({
+  controls: { accent: '#0f766e', buttonRadius: 'var(--coar-radius-full)', fontBody: 'Onest' },
+});
+
+const state = editor.getState();   // plain JSON: save it, diff it, send it
+editor.setState(state);            // … and load it again later
+```
+
+`getState()` returns `{ preset, scheme, controls, palette, semantic, schemeColors, roleValues }`:
+
+| Part | Holds |
+|------|-------|
+| `preset` | The preset loaded last, or `null` while the editor shows the theme the app has. |
+| `scheme` | `'light'` or `'dark'`: the scheme the editor shows and edits. |
+| `controls` | The value of every control. `fieldPaddingX: null` leaves each field its own padding. |
+| `palette` | Lightness and chroma of single palette steps: `{ dark: { accent: { 300: { l: 0.5, c: 0.1 } } } }`. |
+| `semantic` | Semantic roles moved to another step: `{ light: { '--coar-background-accent-hover': { palette: 'accent', step: 700 } } }`. |
+| `schemeColors` | Colours set for one scheme, as `#rrggbb`: a dark base, `{ '--coar-theme-accent': { dark: '#14b8a6' } }` (the light base is the control), and the text on a fill, `{ '--coar-text-on-accent': { light: '#000000' } }`. |
+| `roleValues` | Changed entries of "Values of this theme": `{ '--coar-ui-font-size': '15px' }`. |
+
+`setState(patch)` changes only what the patch names. `controls` is merged control by control; each of the other parts replaces what the editor held for it (per scheme for `palette` and `semantic`). A `preset` in the patch is loaded first and the rest is applied on top; `preset: null` removes everything the editor changed, as `reset()` does.
+
+A patch is applied as a whole or not at all. An unknown control, a new value outside its range or options, or a value that would not stay inside its CSS declaration (an unclosed bracket, a quote, a comment, `url()`) throws a `CoarThemeEditorError` whose `issues` name each fault. A value the editor already holds is always accepted, so a state loads where it was read, also in an app whose own tokens lie outside the ranges of the panel.
+
+```ts
+try {
+  editor.setState({ controls: { radiusM: 99, glow: 1 } });
+} catch (error) {
+  error.issues;
+  // [{ path: 'controls.radiusM', message: 'expected a number from 0 to 32' },
+  //  { path: 'controls.glow', message: 'not a control' }]
+}
+```
+
+`setScheme('dark')` switches the scheme the editor shows. With `hideDarkToggle` your app owns light and dark: the editor follows it, and `setScheme` throws instead of fighting your toggle.
+
+### Who changed what
+
+```ts
+const stop = editor.onChange(({ source, state }) => {
+  if (source === 'user') save(state);
+});
+```
+
+The listener is called once per tick after a change, with the new state. `source` is `'api'` for a change this controller made and `'user'` for one made in the panel, so a tool that proposes a theme can tell its own proposal from what the user adjusted afterwards. `'app'` is neither: the editor followed the app's light or dark (`hideDarkToggle`), was mounted, or was unmounted, which returns the state to the defaults.
+
+### Showing the user where
+
+```ts
+editor.open('cards');   // opens the panel with the Cards section in view
+editor.close();
+```
+
+`editor.sections` lists the section ids; every control names its section.
+
+### The theme for the app
+
+```ts
+editor.toCss('myapp');     // the file "Download CSS" writes, for the class coar-theme--myapp
+editor.toRoleTheme();      // the complete theme as values: { tokens, mobileTokens, roles }
+```
+
+`serializeRoleTheme(selector, theme)` from the same entry writes a role theme for any selector.

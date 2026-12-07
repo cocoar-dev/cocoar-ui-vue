@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch, type Ref } from 'vue';
+import { computed, nextTick, reactive, ref, useTemplateRef, watch, type Ref } from 'vue';
 import CoarPaletteEditor from './CoarPaletteEditor.vue';
 import CoarButton from '../button/CoarButton.vue';
 import CoarSelect from '../select/CoarSelect.vue';
@@ -8,7 +8,7 @@ import CoarSegmentedControl from '../segmented-control/CoarSegmentedControl.vue'
 import CoarFormField from '../form-field/CoarFormField.vue';
 import TokenScaleEditor from './TokenScaleEditor.vue';
 import {
-  DEFAULTS, RADIUS_OPTIONS, DROPDOWN_RADIUS_OPTIONS, SHADOW_OPTIONS, FONT_OPTIONS_BODY, FONT_OPTIONS_TITLE,
+  DEFAULTS, CONTROL_RANGES, panelRequest, RADIUS_OPTIONS, DROPDOWN_RADIUS_OPTIONS, SHADOW_OPTIONS, FONT_OPTIONS_BODY, FONT_OPTIONS_TITLE,
   DENSITY_OPTIONS, PRESETS, SEMANTIC_GROUPS, SEMANTIC_PAL_OPTIONS, SEMANTIC_STEP_OPTIONS,
   accent, success, errorColor, warning, info,
   radiusXxs, radiusXs, radiusS, radiusM, radiusL, radiusXl,
@@ -29,6 +29,19 @@ import { readColorPreviews, TEXT_ON_MIN_LC, type ColorPreview } from './color-pr
 
 const props = defineProps<{ onClose?: () => void; hideDarkToggle?: boolean }>();
 const scheme = computed(() => isDark.value ? 'dark' : 'light');
+
+// A section named by code (the controller's `open`) is opened and brought into view.
+const body = useTemplateRef<HTMLElement>('body');
+watch([panelRequest, body], async ([request]) => {
+  if (!request?.open || !request.section || !body.value) return;
+  // Shown once: a panel somebody opens later starts where it always does.
+  panelRequest.value = null;
+  await nextTick();
+  const section = body.value?.querySelector<HTMLDetailsElement>(`[data-te-section="${request.section}"]`);
+  if (!section) return;
+  section.open = true;
+  section.scrollIntoView?.({ block: 'start' });
+}, { immediate: true });
 const paletteOverrides = computed(() => paletteOverridesFor(scheme.value));
 const semanticOverrides = computed(() => semanticOverridesFor(scheme.value));
 
@@ -185,7 +198,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
     </header>
 
     <!-- Scrollable body -->
-    <div class="te-body">
+    <div ref="body" class="te-body">
 
       <!-- Presets — always visible -->
       <div class="te-presets-section">
@@ -204,7 +217,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </div>
 
       <!-- Values of the loaded role theme -->
-      <details class="te-accordion" data-te-role-values>
+      <details class="te-accordion" data-te-section="theme-values" data-te-role-values>
         <summary class="te-acc-summary">
           <span class="te-acc-title">Values of this theme</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -239,7 +252,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Brand -->
-      <details class="te-accordion" open>
+      <details class="te-accordion" data-te-section="brand" open>
         <summary class="te-acc-summary">
           <span class="te-acc-title">Brand</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -314,7 +327,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Semantic colors -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="semantic">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Semantic colors</span>
           <span class="te-badge">Advanced</span>
@@ -355,7 +368,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Typography -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="typography">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Typography</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -393,7 +406,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Radius scale -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="radius">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Radius scale</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -402,37 +415,37 @@ function setLength(entry: RoleValueEntry, raw: string) {
           <div class="te-section">
             <div class="te-scale-row">
               <span class="te-scale-name">XXS</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusXxs" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusXxs" />
               <span class="te-scale-val">{{ radiusXxs }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusXxs !== baseline.radiusXxs }" :disabled="radiusXxs === baseline.radiusXxs" @click="radiusXxs = baseline.radiusXxs" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">XS</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusXs" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusXs" />
               <span class="te-scale-val">{{ radiusXs }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusXs !== baseline.radiusXs }" :disabled="radiusXs === baseline.radiusXs" @click="radiusXs = baseline.radiusXs" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">S</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusS" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusS" />
               <span class="te-scale-val">{{ radiusS }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusS !== baseline.radiusS }" :disabled="radiusS === baseline.radiusS" @click="radiusS = baseline.radiusS" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">M</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusM" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusM" />
               <span class="te-scale-val">{{ radiusM }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusM !== baseline.radiusM }" :disabled="radiusM === baseline.radiusM" @click="radiusM = baseline.radiusM" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">L</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusL" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusL" />
               <span class="te-scale-val">{{ radiusL }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusL !== baseline.radiusL }" :disabled="radiusL === baseline.radiusL" @click="radiusL = baseline.radiusL" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">XL</span>
-              <input type="range" class="te-slider" min="0" max="32" v-model.number="radiusXl" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.radius" v-model.number="radiusXl" />
               <span class="te-scale-val">{{ radiusXl }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': radiusXl !== baseline.radiusXl }" :disabled="radiusXl === baseline.radiusXl" @click="radiusXl = baseline.radiusXl" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
@@ -441,7 +454,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Spacing scale -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="spacing">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Spacing scale</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -450,31 +463,31 @@ function setLength(entry: RoleValueEntry, raw: string) {
           <div class="te-section">
             <div class="te-scale-row">
               <span class="te-scale-name">XS</span>
-              <input type="range" class="te-slider" min="0" max="96" v-model.number="spacingXs" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.spacing" v-model.number="spacingXs" />
               <span class="te-scale-val">{{ spacingXs }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': spacingXs !== baseline.spacingXs }" :disabled="spacingXs === baseline.spacingXs" @click="spacingXs = baseline.spacingXs" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">S</span>
-              <input type="range" class="te-slider" min="0" max="96" v-model.number="spacingS" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.spacing" v-model.number="spacingS" />
               <span class="te-scale-val">{{ spacingS }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': spacingS !== baseline.spacingS }" :disabled="spacingS === baseline.spacingS" @click="spacingS = baseline.spacingS" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">M</span>
-              <input type="range" class="te-slider" min="0" max="96" v-model.number="spacingM" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.spacing" v-model.number="spacingM" />
               <span class="te-scale-val">{{ spacingM }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': spacingM !== baseline.spacingM }" :disabled="spacingM === baseline.spacingM" @click="spacingM = baseline.spacingM" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">L</span>
-              <input type="range" class="te-slider" min="0" max="96" v-model.number="spacingL" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.spacing" v-model.number="spacingL" />
               <span class="te-scale-val">{{ spacingL }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': spacingL !== baseline.spacingL }" :disabled="spacingL === baseline.spacingL" @click="spacingL = baseline.spacingL" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
             <div class="te-scale-row">
               <span class="te-scale-name">XL</span>
-              <input type="range" class="te-slider" min="0" max="96" v-model.number="spacingXl" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.spacing" v-model.number="spacingXl" />
               <span class="te-scale-val">{{ spacingXl }}px</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': spacingXl !== baseline.spacingXl }" :disabled="spacingXl === baseline.spacingXl" @click="spacingXl = baseline.spacingXl" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
@@ -487,7 +500,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Motion -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="motion">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Motion</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -500,7 +513,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
             </div>
             <div class="te-scale-row" style="margin-top:4px">
               <span class="te-scale-name" style="font-size:14px;width:20px">⚡</span>
-              <input type="range" class="te-slider" min="0" max="3" step="0.25" v-model.number="motionScale" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.motionScale" v-model.number="motionScale" />
               <span class="te-scale-name" style="font-size:14px;width:20px;text-align:right">🐢</span>
             </div>
             <p class="te-hint" style="margin-top:8px">Scales all <code>--coar-duration-*</code> tokens (0 = instant, 3 = very slow).</p>
@@ -512,7 +525,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       <div class="te-components-divider">Components</div>
 
       <!-- Inputs -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="inputs">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Inputs</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -529,7 +542,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
               <CoarSwitch v-model="fieldPaddingXEnabled" label="Override" size="s" style="margin-left:auto" />
             </div>
             <div class="te-scale-row" :class="{ 'te-scale-row--disabled': !fieldPaddingXEnabled }">
-              <input type="range" class="te-slider" min="4" max="32" step="1" v-model.number="fieldPaddingX" :disabled="!fieldPaddingXEnabled" />
+              <input type="range" class="te-slider" v-bind="CONTROL_RANGES.fieldPaddingX" v-model.number="fieldPaddingX" :disabled="!fieldPaddingXEnabled" />
               <span class="te-scale-val">{{ fieldPaddingXEnabled ? fieldPaddingX + 'px' : 'Auto' }}</span>
               <button class="te-icon-btn te-icon-btn--reset" :class="{ 'te-icon-btn--changed': fieldPaddingXEnabled }" :disabled="!fieldPaddingXEnabled" @click="fieldPaddingX = baseline.fieldPaddingX; fieldPaddingXEnabled = baseline.fieldPaddingX !== DEFAULTS.fieldPaddingX" title="Reset"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
             </div>
@@ -542,7 +555,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Buttons -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="buttons">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Buttons</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -557,7 +570,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Tags & Badges -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="tags">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Tags &amp; Badges</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -578,7 +591,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Cards -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="cards">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Cards</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -598,7 +611,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Overlays -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="overlays">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Overlays</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -622,7 +635,7 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </details>
 
       <!-- Dialogs & Toasts -->
-      <details class="te-accordion">
+      <details class="te-accordion" data-te-section="dialogs">
         <summary class="te-acc-summary">
           <span class="te-acc-title">Dialogs &amp; Toasts</span>
           <svg class="te-acc-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>

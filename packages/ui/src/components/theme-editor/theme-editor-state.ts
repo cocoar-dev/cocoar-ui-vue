@@ -33,6 +33,23 @@ export interface SemanticOverride {
 let _hideDarkToggle = false;
 let _compactTarget: HTMLElement | null = null;
 
+/** With `hideDarkToggle` the app owns light and dark; the editor follows it. */
+export const appOwnsScheme = () => _hideDarkToggle;
+
+/**
+ * Counts writes that are neither somebody's edit nor a call of the controller: the editor
+ * following the app's scheme, mounting and unmounting. A listener tells them apart by it.
+ */
+export const appWrites = { depth: 0 };
+function asApp<T>(write: () => T): T {
+  appWrites.depth += 1;
+  try {
+    return write();
+  } finally {
+    appWrites.depth -= 1;
+  }
+}
+
 export function editorTarget(): HTMLElement {
   return _compactTarget ?? document.documentElement;
 }
@@ -54,6 +71,19 @@ function applyEditorMode(dark: boolean) {
 
 // ── isOpen (used by CoarThemeEditor.vue) ─────────────────────
 export const isOpen = ref(false);
+
+/** Whether a CoarThemeEditor is mounted: only then is there a live preview to drive. */
+export const editorMounted = ref(false);
+
+/** The accordion sections of the panel, by the id a caller names to have one shown. */
+export const PANEL_SECTIONS = [
+  'theme-values', 'brand', 'semantic', 'typography', 'radius', 'spacing', 'motion',
+  'inputs', 'buttons', 'tags', 'cards', 'overlays', 'dialogs',
+] as const;
+export type PanelSection = (typeof PANEL_SECTIONS)[number];
+
+/** Asks the mounted editor to open or close its panel, and the panel to show a section. */
+export const panelRequest = shallowRef<{ open: boolean; section?: PanelSection } | null>(null);
 
 // ── Defaults ──────────────────────────────────────────────────
 export const DEFAULTS = {
@@ -179,6 +209,14 @@ export const SHADOW_OPTIONS = [
 
 export const FONT_OPTIONS_BODY = ['Poppins', 'Inter', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'system-ui'];
 export const FONT_OPTIONS_TITLE = ['Inter', 'Poppins', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'system-ui'];
+
+/** The ranges of the sliders, for the panel and for whoever sets a control from code. */
+export const CONTROL_RANGES = {
+  radius: { min: 0, max: 32, step: 1 },
+  spacing: { min: 0, max: 96, step: 1 },
+  fieldPaddingX: { min: 4, max: 32, step: 1 },
+  motionScale: { min: 0, max: 3, step: 0.25 },
+} as const;
 
 export const DENSITY_OPTIONS = [
   { label: 'Compact', value: 0.75 },
@@ -551,7 +589,7 @@ export const motionLabel = (v: number) =>
   v === 0 ? 'Instant' : v < 0.7 ? 'Fast' : v < 1.3 ? 'Default' : v < 2 ? 'Slow' : 'Very slow';
 
 // ── The controls as one object ────────────────────────────────
-const CONTROL_REFS: { [K in keyof ThemeControls]: Ref<ThemeControls[K]> } = {
+export const CONTROL_REFS: { [K in keyof ThemeControls]: Ref<ThemeControls[K]> } = {
   accent, success, error: errorColor, warning, info,
   radiusXxs, radiusXs, radiusS, radiusM, radiusL, radiusXl,
   spacingXs, spacingS, spacingM, spacingL, spacingXl,
@@ -560,9 +598,9 @@ const CONTROL_REFS: { [K in keyof ThemeControls]: Ref<ThemeControls[K]> } = {
   cardShadow, menuShadow, popoverShadow, dropdownShadow, dialogShadow, toastShadow,
   fontBody, fontTitle, motionScale,
 };
-const CONTROL_KEYS = Object.keys(CONTROL_REFS) as (keyof ThemeControls)[];
+export const CONTROL_KEYS = Object.keys(CONTROL_REFS) as (keyof ThemeControls)[];
 
-function readControls(): ThemeControls {
+export function readControls(): ThemeControls {
   const values = {} as Record<string, string | number>;
   for (const key of CONTROL_KEYS) values[key] = CONTROL_REFS[key].value;
   return values as unknown as ThemeControls;
@@ -591,6 +629,8 @@ export const baseline = ref<ThemeControls>({ ...DEFAULTS });
 /** The complete model being edited; independent of whether a preview is applied. */
 export const roleTheme = shallowRef<CoarRoleTheme>(ENTERPRISE_THEME);
 const presetApplied = ref(false);
+/** The preset that was loaded last; null while the editor shows the theme the app has. */
+export const presetId = ref<string | null>(null);
 let modelControls: ThemeControls = DEFAULTS;
 let appBasePairs: Record<string, string> = {};
 
@@ -677,6 +717,7 @@ export function applyPreset(preset: ThemePreset) {
   roleTheme.value = preset.roleTheme;
   modelControls = values;
   presetApplied.value = true;
+  presetId.value = preset.id;
   // Light or dark, touch and every other scope stay as the app has them.
   applyTokens();
 }
@@ -752,7 +793,7 @@ const FONT_FALLBACK = 'ui-sans-serif, system-ui, sans-serif';
 const px = (value: string | number) => `${value}px`;
 
 /** Controls that are one token each, in the order they are written. */
-const SCALE_TOKENS: [keyof ThemeControls, string, ((value: string | number) => string)?][] = [
+export const SCALE_TOKENS: [keyof ThemeControls, string, ((value: string | number) => string)?][] = [
   ['success', '--coar-theme-success'], ['error', '--coar-theme-error'], ['warning', '--coar-theme-warning'], ['info', '--coar-theme-info'],
   ['radiusXxs', '--coar-radius-xxs', px], ['radiusXs', '--coar-radius-xs', px], ['radiusS', '--coar-radius-s', px],
   ['radiusM', '--coar-radius-m', px], ['radiusL', '--coar-radius-l', px], ['radiusXl', '--coar-radius-xl', px],
@@ -760,7 +801,7 @@ const SCALE_TOKENS: [keyof ThemeControls, string, ((value: string | number) => s
   ['spacingL', '--coar-spacing-l', px], ['spacingXl', '--coar-spacing-xl', px],
   ['density', '--coar-component-density', String],
 ];
-const COMPONENT_TOKENS: [keyof ThemeControls, string][] = [
+export const COMPONENT_TOKENS: [keyof ThemeControls, string][] = [
   ['buttonRadius', '--coar-button-radius'], ['inputRadius', '--coar-input-radius'], ['tagRadius', '--coar-tag-radius'],
   ['badgeRadius', '--coar-badge-radius'], ['cardRadius', '--coar-card-radius'], ['menuRadius', '--coar-menu-radius'],
   ['popoverRadius', '--coar-popover-radius'], ['dropdownRadius', '--coar-dropdown-radius'],
@@ -870,8 +911,8 @@ export const PRESETS: ThemePreset[] = PRESET_DEFINITIONS.map(preset => {
   };
 });
 
-/** The live preview and standalone download differ only in their scope selector. */
-function themeCss(selector: string): string {
+/** The complete theme as edited: the loaded preset with every change in place. */
+export function editedRoleTheme(): CoarRoleTheme {
   const model = !presetApplied.value && Object.keys(appBasePairs).length
     ? { ...roleTheme.value, tokens: { ...roleTheme.value.tokens, ...appBasePairs } }
     : roleTheme.value;
@@ -881,7 +922,12 @@ function themeCss(selector: string): string {
   // Disabled means use each field's normal padding, including when the loaded
   // preset itself supplies a fixed value. Never mutate the reusable preset.
   if (!fieldPaddingXEnabled.value) delete theme.tokens['--coar-field-padding-x'];
-  const css = serializeRoleTheme(selector, theme);
+  return theme;
+}
+
+/** The live preview and standalone download differ only in their scope selector. */
+export function themeCss(selector: string): string {
+  const css = serializeRoleTheme(selector, editedRoleTheme());
   // In the layer of the library's tokens, where the `.coar-compact` entry is: the theme
   // then meets an application's own styles exactly as that entry does (an app that sets
   // `html { font-size }` or a token itself keeps the last word).
@@ -944,6 +990,7 @@ export function reset() {
   roleTheme.value = _compactTarget ? COMPACT_THEME : ENTERPRISE_THEME;
   modelControls = PRESETS.find(preset => preset.id === (_compactTarget ? 'compact' : 'enterprise'))!.values;
   presetApplied.value = false;
+  presetId.value = null;
   clearOverrides();
   activePalette.value = null;
   removeFontPreviews();
@@ -1014,6 +1061,15 @@ export function initThemeEditorState(
   hideDarkToggle: boolean,
   source?: HTMLElement | null,
   options: { fontPreview?: boolean } = {},
+) {
+  asApp(() => readApp(hideDarkToggle, source, options));
+  watchEdits();
+}
+
+function readApp(
+  hideDarkToggle: boolean,
+  source: HTMLElement | null | undefined,
+  options: { fontPreview?: boolean },
 ) {
   _hideDarkToggle = hideDarkToggle;
   setFontPreviewEnabled(options.fontPreview !== false);
@@ -1112,7 +1168,7 @@ export function initThemeEditorState(
   // the scheme the app shows.
   isDark.value = appIsDark();
   if (hideDarkToggle) {
-    _appModeObserver = new MutationObserver(() => { isDark.value = appIsDark(); });
+    _appModeObserver = new MutationObserver(() => asApp(() => { isDark.value = appIsDark(); }));
     for (const node of new Set([document.documentElement, editorTarget()])) {
       _appModeObserver.observe(node, { attributes: true, attributeFilter: ['class'] });
     }
@@ -1126,9 +1182,12 @@ export function initThemeEditorState(
   roleTheme.value = _compactTarget ? COMPACT_THEME : ENTERPRISE_THEME;
   modelControls = PRESETS.find(preset => preset.id === (_compactTarget ? 'compact' : 'enterprise'))!.values;
   presetApplied.value = false;
+  presetId.value = null;
   clearOverrides();
+  editorMounted.value = true;
+}
 
-  // Set up watches
+function watchEdits() {
   _stopRefsWatch = watch(
     [
       accent,
@@ -1208,10 +1267,19 @@ export function cleanupThemeEditorState() {
   removeFontPreviews();
   _stopFontWatch?.();
   _stopFontWatch = null;
-  roleTheme.value = ENTERPRISE_THEME;
-  modelControls = DEFAULTS;
-  presetApplied.value = false;
-  clearOverrides();
+  asApp(() => {
+    roleTheme.value = ENTERPRISE_THEME;
+    modelControls = DEFAULTS;
+    presetApplied.value = false;
+    presetId.value = null;
+    editorMounted.value = false;
+    panelRequest.value = null;
+    clearOverrides();
+    // Without an editor there is no edited theme: the controls show the defaults again.
+    for (const key of CONTROL_KEYS) (CONTROL_REFS[key] as Ref<string | number>).value = DEFAULTS[key];
+    fieldPaddingXEnabled.value = false;
+    isDark.value = false;
+  });
   appBasePairs = {};
   _compactTarget = null;
 }

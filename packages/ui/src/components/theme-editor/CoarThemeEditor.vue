@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { markRaw, onMounted, onUnmounted, useTemplateRef } from 'vue';
+import { markRaw, onMounted, onUnmounted, useTemplateRef, watch } from 'vue';
 import { getOverlayService } from '../overlay/useOverlay';
 import type { OverlayRef } from '../overlay/overlay-types';
 import CoarThemeEditorPanel from './CoarThemeEditorPanel.vue';
-import { initThemeEditorState, cleanupThemeEditorState, isOpen } from './theme-editor-state';
+import { initThemeEditorState, cleanupThemeEditorState, isOpen, panelRequest } from './theme-editor-state';
 import { useCompactPresentationContext } from '../overlay/useCompactPresentationContext';
 
 const props = withDefaults(defineProps<{
@@ -52,10 +52,7 @@ function openPanel() {
     },
     inputs: {
       hideDarkToggle: props.hideDarkToggle,
-      onClose: () => {
-        overlayRef?.close();
-        isOpen.value = false;
-      },
+      onClose: closePanel,
     },
   });
   overlayRef.afterClosed.then(() => {
@@ -64,14 +61,22 @@ function openPanel() {
   });
 }
 
-function handleFabClick() {
-  if (isOpen.value) {
-    overlayRef?.close();
-    isOpen.value = false;
-  } else {
-    openPanel();
-  }
+function closePanel() {
+  overlayRef?.close();
+  isOpen.value = false;
 }
+
+function handleFabClick() {
+  if (isOpen.value) closePanel();
+  else openPanel();
+}
+
+// The controller opens and closes the panel through this request.
+watch(panelRequest, (request) => {
+  if (!request) return;
+  if (request.open) openPanel();
+  else closePanel();
+});
 </script>
 
 <template>
