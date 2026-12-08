@@ -3,13 +3,13 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import CoarThemeEditorPanel from './CoarThemeEditorPanel.vue';
 import { serializeRoleTheme } from '../../theme/role-theme';
-import { THEME_CONTROLS } from './theme-controls';
+import { THEME_CONTROLS, THEME_INPUTS } from './theme-controls';
 import {
   CoarThemeEditorError, useThemeEditorController, type CoarThemeEditorChange,
 } from './theme-editor-controller';
 import {
-  CONTROL_RANGES, DEFAULTS, DROPDOWN_RADIUS_OPTIONS, PRESETS, RADIUS_OPTIONS, SHADOW_OPTIONS, accent, applyPreset,
-  buttonRadius, cleanupThemeEditorState, density, initThemeEditorState, radiusXl, panelRequest, paletteOverrides, themeFileCss,
+  CONTROL_RANGES, DEFAULTS, DROPDOWN_RADIUS_OPTIONS, PRESETS, RADIUS_OPTIONS, ROLE_VALUE_GROUPS, SEMANTIC_GROUPS, SHADOW_OPTIONS, accent,
+  applyPreset, buttonRadius, cleanupThemeEditorState, density, initThemeEditorState, radiusXl, panelRequest, paletteOverrides, themeFileCss,
 } from './theme-editor-state';
 import { resetCheckpointsForTests } from './theme-editor-checkpoints';
 
@@ -73,6 +73,49 @@ describe('the controls as data', () => {
         expect(() => editor.setState({ controls: { [control.id]: value } }), `${control.id}=${value}`).not.toThrow();
       }
     }
+  });
+
+  it('lists everything that is set by name once: the controls, the values of a theme, the colour roles', () => {
+    expect(editor.inputs).toBe(THEME_INPUTS);
+    const ids = (source: string) => THEME_INPUTS.filter((input) => input.source === source).map((input) => input.id);
+    expect(ids('controls')).toEqual(Object.keys(DEFAULTS));
+    expect(ids('roleValues')).toEqual(ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
+    expect(ids('semantic')).toEqual(SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
+    expect(new Set(THEME_INPUTS.map((input) => input.id)).size).toBe(THEME_INPUTS.length);
+
+    for (const input of THEME_INPUTS) {
+      expect(editor.sections, input.id).toContain(input.section);
+      expect(['basic', 'advanced'], input.id).toContain(input.level);
+      expect(input.tokens.length, input.id).toBeGreaterThan(0);
+      expect(input.description, input.id).not.toBe('');
+    }
+    // A control is the same entry in both lists, so the two cannot say different things.
+    expect(THEME_INPUTS.find((input) => input.id === 'buttonRadius')).toEqual({ ...THEME_CONTROLS.find((control) => control.id === 'buttonRadius'), source: 'controls' });
+    expect(THEME_INPUTS.find((input) => input.id === 'radiusXxs')!.level).toBe('advanced');
+    expect(THEME_INPUTS.find((input) => input.id === 'accent')).toMatchObject({ level: 'basic', group: 'Brand color', keywords: expect.arrayContaining(['button']) });
+    expect(THEME_INPUTS.find((input) => input.id === '--coar-text-neutral-primary')).toMatchObject({
+      source: 'roleValues', section: 'theme-values', type: 'css', format: 'color-pair', level: 'basic',
+    });
+    expect(THEME_INPUTS.find((input) => input.id === '--coar-background-accent-hover')).toMatchObject({
+      source: 'semantic', section: 'semantic', group: 'Accent', type: 'palette-step', level: 'advanced', default: { palette: 'accent', step: 600 },
+    });
+  });
+
+  it('takes every input the way its entry says', () => {
+    initThemeEditorState(false);
+    const examples = { length: '15px', number: '500', 'color-pair': 'light-dark(#112233, #ddeeff)' };
+    for (const input of THEME_INPUTS) {
+      if (input.source === 'roleValues') {
+        const roleValues = { [input.id]: examples[input.format!] };
+        expect(editor.setState({ roleValues }).roleValues, input.id).toEqual(roleValues);
+      } else if (input.source === 'semantic') {
+        const role = { palette: input.palettes![0], step: input.steps![0] };
+        expect(editor.setState({ semantic: { dark: { [input.id]: role } } }).semantic.dark[input.id], input.id).toEqual(role);
+      }
+    }
+    // What is not in the list is not taken, in either part.
+    expect(issuesOf(() => editor.setState({ roleValues: { '--coar-button-radius': '4px' }, semantic: { light: { '--coar-text-neutral-primary': { palette: 'accent', step: 500 } } } })))
+      .toEqual(['semantic.light.--coar-text-neutral-primary', 'roleValues.--coar-button-radius']);
   });
 
   it('lists the presets with the values their controls show', () => {

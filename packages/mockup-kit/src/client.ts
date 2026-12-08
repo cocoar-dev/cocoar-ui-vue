@@ -66,9 +66,8 @@ function sameText(value: unknown): string {
 function describe(host: MockupHost) {
   return {
     name,
-    controls: editor.controls,
     presets: editor.presets,
-    roleValues: editor.roleValues,
+    inputs: editor.inputs,
     sections: editor.sections,
     screens: host.screens(),
     devices: ['desktop', 'tablet', 'phone'],

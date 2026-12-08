@@ -90,8 +90,10 @@ node <checkout>/packages/mockup-kit/bin/cli.mjs tool set_theme '{ "patch": { "pr
 The tools, in the order you use them:
 
 1. `mockup_status`: must say `ready: true` and `saving: true`. When it does not, it says why; fix that first.
-2. `describe_theme_controls`: the presets, every control with its range or options, the sections of the
-   editor, the screens. Read it once.
+2. `describe_theme_controls`: the presets, the screens, the sections of the editor, and under `inputs`
+   everything of a theme that is set by name. Each input names its `source`, the part of a patch that takes
+   it (`controls`, `roleValues` or `semantic`), and its range, options or format; start with the ones of
+   `level: "basic"`. Read it once.
 3. `set_theme` with a `preset` and the controls you change, in **one** patch, so the user sees one step:
    `{ "patch": { "preset": "saas", "controls": { "accent": "#0f766e", "fontBody": "Inter", "cardShadow": "none" } }, "show": "brand" }`.
    `show` opens the editor at the section, so the user sees where you were.
@@ -122,6 +124,7 @@ A theme is more than its accent. Decide these together, they carry the character
 | Type | `fontBody`, `fontTitle` | one family is calmer; the app must load the font |
 | Motion | `motionScale` | lower for tools people use all day |
 | Sizes | `roleValues` | text sizes, control heights, row height, panel padding |
+| Surfaces and text | `roleValues` | a colour for light and for dark: `"light-dark(#fffcf7, #3a302a)"` |
 
 ## 5. Hand over, and read what the user changed
 

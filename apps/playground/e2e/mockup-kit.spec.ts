@@ -58,7 +58,7 @@ test('a tool reads what there is and changes the theme; the page and the files f
     name: 'playground', screens: ['Orders', 'Settings'], devices: ['desktop', 'tablet', 'phone'],
     presentation: { screen: 'Orders', device: 'desktop' },
   });
-  expect(described.body.value.controls.map((control: { id: string }) => control.id)).toContain('buttonRadius');
+  expect(described.body.value.inputs.map((input: { id: string }) => input.id)).toEqual(expect.arrayContaining(['buttonRadius', '--coar-ui-font-size', '--coar-background-accent-hover']));
   expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'playful', 'minimal', 'compact']);
 
   const changed = await call(page.request, 'setState', [{ preset: 'playful', controls: { accent: '#0f766e' } }]);
@@ -216,7 +216,7 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   expect(status.why).toBeUndefined();
   expect(status).toMatchObject({ ready: true, name: 'playground', presentation: { screen: 'Orders' } });
   const described = await run('describe_theme_controls');
-  expect(described.controls.find((control: { id: string }) => control.id === 'motionScale')).toMatchObject({ type: 'number', min: 0, max: 3 });
+  expect(described.inputs.find((input: { id: string }) => input.id === 'motionScale')).toMatchObject({ source: 'controls', type: 'number', min: 0, max: 3 });
 
   // The agent proposes a theme and shows where it changed something.
   await run('set_theme', { patch: { preset: 'saas', controls: { accent: '#0f766e' } }, show: 'motion' });

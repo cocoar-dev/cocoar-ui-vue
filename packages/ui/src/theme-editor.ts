@@ -11,7 +11,7 @@ export {
 } from './components/theme-editor/theme-editor-controller';
 export type {
   CoarThemeCheckpoint, CoarThemeCheckpointAuthor, CoarThemeCheckpointStore, CoarThemeControl, CoarThemeControlId,
-  CoarThemeControlValues, CoarThemeEditorChange, CoarThemeEditorCheckpoints, CoarThemeEditorController, CoarThemeEditorTheme,
+  CoarThemeControlValues, CoarThemeInput, CoarThemeInputLevel, CoarThemeEditorChange, CoarThemeEditorCheckpoints, CoarThemeEditorController, CoarThemeEditorTheme,
   CoarThemeEditorIssue, CoarThemeEditorPatch, CoarThemeEditorPresetInfo, CoarThemeEditorState,
   PaletteKey as CoarThemePaletteKey, PanelSection as CoarThemeEditorSection, SemanticOverride as CoarThemeSemanticOverride,
   StepOverride as CoarThemePaletteStep, ThemeScheme as CoarThemeScheme,
