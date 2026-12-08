@@ -18,6 +18,14 @@ async function openEditor(page: Page) {
   await expect(page.locator('.te-panel')).toBeVisible();
 }
 
+/** Takes away what the editor changed, and leaves the panel on its Presets tab as it was. */
+async function startingPoint(page: Page) {
+  const panel = page.locator('.te-panel');
+  await panel.getByRole('tab', { name: 'Checkpoints' }).click();
+  await panel.getByRole('button', { name: /Starting point/ }).click();
+  await panel.getByRole('tab', { name: 'Presets' }).click();
+}
+
 function preset(page: Page, name: string) {
   return page.locator('.te-preset-card').filter({ has: page.locator('.te-preset-name', { hasText: new RegExp(`^${name}$`) }) });
 }
@@ -173,8 +181,8 @@ test('Compact loads as values, survives navigation and an open overlay, and its 
     await context.close();
   }
 
-  // Reset all: the app's own theme, in place.
-  await page.getByRole('button', { name: 'Reset' }).click();
+  // The starting point: the app's own theme, in place.
+  await startingPoint(page);
   await expect.poll(() => metrics(page)).toEqual(app);
   await expect.poll(() => shell(page)).toEqual(appShell);
   await expect(page.locator('#coar-theme-editor')).toHaveCount(0);
@@ -200,7 +208,7 @@ test('reset leaves colour scheme and touch mode alone; the other presets still a
   expect((await metrics(page)).frame).toBeGreaterThanOrEqual(44);
   expect(await classes()).toEqual(before.classes);
 
-  await page.getByRole('button', { name: 'Reset' }).click();
+  await startingPoint(page);
   await expect.poll(() => metrics(page)).toEqual(before.metrics);
   expect(await classes()).toEqual(before.classes);
 
@@ -209,7 +217,7 @@ test('reset leaves colour scheme and touch mode alone; the other presets still a
   await expect.poll(async () => (await metrics(page)).accent).not.toBe(before.metrics.accent);
   expect((await metrics(page)).frame).toBe(before.metrics.frame);
   await expect(page.locator('.coar-compact')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Reset' }).click();
+  await startingPoint(page);
   await expect.poll(() => metrics(page)).toEqual(before.metrics);
 });
 
@@ -283,8 +291,8 @@ test('a typed font is previewed from Google Fonts; the download names it and say
   await expect(body.locator('[data-te-font-source]')).toHaveAttribute('data-te-font-source', 'unknown');
   expect(requested).toEqual(['Fraunces', 'No Such Font', 'No Such Font']);
 
-  // Reset: the page's own font, and the previews are gone.
-  await page.getByRole('button', { name: 'Reset' }).click();
+  // The starting point: the page's own font, and the previews are gone.
+  await startingPoint(page);
   await expect.poll(family).toBe(before);
   await expect(page.locator('link[data-coar-font-preview]')).toHaveCount(0);
 });

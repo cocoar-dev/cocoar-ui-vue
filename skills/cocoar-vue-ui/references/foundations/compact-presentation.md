@@ -19,7 +19,7 @@ from them, with the same rules for every theme. There are two ways to apply the 
 
 Load the **Compact** preset in the [Theme Editor](./theming.md) (the button at the bottom right) to
 switch the live component examples, the phone and tablet demos included, without reloading:
-form values and open dialogs remain intact. **Reset** in the editor returns to the default look.
+form values and open dialogs remain intact. **Starting point** in the editor's Checkpoints tab returns to the default look.
 
 **Themed docs** in the navigation decides whether the VitePress shell and prose take
 the theme as well. It is off by default and remembered in this browser; in a narrower window it

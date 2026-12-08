@@ -2,7 +2,7 @@
 title: Apps gemeinsam gestalten – Theme Editor steuerbar, Mockup-Kit und MCP-Server
 status: in-progress
 created: 2026-12-07
-summary: Ein Agent entwirft Mockups mit den echten Cocoar-Komponenten und steuert den Theme Editor über einen MCP-Server; der User dreht im selben Editor nach. Dafür bekommt der Theme Editor eine öffentliche Steuer-API, es entsteht eine Mockup-Vorlage mit Live-Brücke, ein Skill und eine Doku-Seite über die Gestaltungsmöglichkeiten.
+summary: Ein Agent entwirft Mockups mit den echten Cocoar-Komponenten und steuert den Theme Editor über einen MCP-Server; der User dreht im selben Editor nach. Steuer-API, Doku, Mockup-Kit, MCP-Server und Skill sind gemergt (#123–#127). Offen sind Checkpoints im Editor und im Kit, der Abschluss der Abnahme, die Überarbeitung des Editors (mehr Tokens, bessere Gliederung) und von Grund auf neue Presets.
 ---
 
 # Apps gemeinsam gestalten: Theme Editor steuerbar, Mockup-Kit und MCP-Server
@@ -116,7 +116,7 @@ ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstve
 - [x] Review (Sub-Agent): keine Sicherheitslücke; behoben, wo ein Tool Falsches melden konnte – „gespeichert“ trotz unbrauchbarer `theme.json` (Antworten tragen jetzt `saved` und eine Warnung), Fehler nach angewendetem Patch, eigene Änderungen des Agents als die des Users, stiller Rückfall auf die Datei, liegen gebliebene `bridge.json` eines beendeten Servers (Prozessprüfung, Zeitlimit); dazu Stapel-Nachrichten, Nachrichten ohne Id und ein abgebrochener Client im Protokoll.
 - [x] Behoben: `cocoar-mockup` lief nicht über den Link in `node_modules/.bin` (seit #125), also auch nicht `pnpm exec cocoar-mockup init`.
 
-### 5. Skill `cocoar-mockup` – `ci: skill for designing an app mockup together with the user`
+### 5. Skill `cocoar-mockup` (gemergt, #127) – `ci: skill for designing an app mockup together with the user`
 
 - [x] `.alta/skills/cocoar-mockup/SKILL.md` (interner Skill; **nicht** unter `skills/`, das mit `@cocoar/vue-ui` ausgeliefert wird): fragen (Zweck, Nutzer, Geräte, Marke, wichtigste Screens) und eine Richtung nennen → Mockup mit `init` anlegen, Dev-Server als Hintergrundjob, Seite öffnen → Screens mit echten Komponenten → Look über die MCP-Tools setzen (`mockup_status`, `describe_theme_controls`, `set_theme` in einem Patch, `show`, `mark_proposal`), mit Rückfall auf die HTTP-Brücke → übergeben und den Zug beenden → `get_user_changes` lesen, Absicht übertragen → Dateien, die bleiben. Dazu eine Tabelle „was ein Theme entscheidet“ und eine Liste, was zu unterlassen ist.
 - [x] `AGENTS.md`: Zeile in der Aufgabentabelle; README des Kits verweist auf den Skill.
@@ -124,20 +124,69 @@ ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstve
 
 ### 6. Abnahme
 
-- [ ] Ein frischer Agent ohne Vorwissen bekommt nur: „Mach ein Mockup für eine Zeiterfassungs-App für Handwerksbetriebe, freundlich, auch am Handy.“ Erwartet: Er wählt kein Standard-Theme, begründet Preset und Regler, baut mindestens drei Screens mit echten Komponenten, der Editor bewegt sich sichtbar.
-- [ ] Der Maintainer ändert im Editor zwei Regler und markiert eine Stelle; der Agent benennt die Änderungen richtig und überträgt die Absicht.
-- [ ] `theme.css` aus dem Mockup in einer leeren Vue-App mit `@cocoar/vue-ui`: gleiche Darstellung wie im Mockup (Screenshot-Vergleich eines Screens).
-- [ ] Erkenntnisse zurück in Skill und Doku-Seite.
+Sitzung „Abnahme: Mockup Zeiterfassung“ vom 2026-12-07, Auftrag in einem Satz, Mockup unter `tmp/abnahme-zeiterfassung`.
+
+- [x] Erster Teil: Der Agent fand den Skill, legte das Mockup mit dem Kit an, wählte `playful` mit eigenem Akzent, abgestimmten Statusfarben, Onest und angehobener Radius-Skala und begründete es; vier Screens (784 Zeilen) mit 15 verschiedenen `Coar…`-Komponenten, ohne fest codierte Farben, Größen oder Rundungen; Vorschlag markiert.
+- [ ] Zweiter Teil: Der Maintainer verstellt Regler und markiert eine Stelle; der Agent benennt die Änderungen und überträgt die Absicht. Wartet auf Schritt 8 (Checkpoints), damit es zugleich deren Probe ist.
+- [ ] `theme.css` aus dem Mockup in einer leeren Vue-App: gleiche Darstellung (Screenshot-Vergleich eines Screens).
+- Befunde, die in Schritt 8 behoben werden:
+  - **„Reset“ im Editor setzte im Mockup auf den nackten Standard und überschrieb `theme.json`.** Das Theme des Mockups lebt nur in der Schicht des Editors; „ohne Editor“ ist dort der Standard. Führt zu den Schritten 7 und 8.
+  - Der MCP-Server wurde nicht benutzt: Der Agent wollte keine `.mcp.json` ins Repository legen und nahm die HTTP-Brücke.
+  - Ein Mockup innerhalb eines pnpm-Workspace braucht `pnpm install --ignore-workspace`; das steht nirgends.
+  - `CoarTimePicker` ist exportiert, aber nicht dokumentiert (vorgeschlagene Aufgabe `9g7z`).
+
+### 7. Checkpoints im Theme Editor – `feat(ui): checkpoints in the theme editor, and no reset button (Preview)`
+
+Der Editor legt seine Änderungen als Schicht über die Tokens der Seite. Daraus folgen drei Arten von „zurück“, die sich nicht überschneiden:
+
+| Eintrag | Wo | Wirkung |
+| --- | --- | --- |
+| Ausgangsstand | Checkpoints, immer zuerst | Entfernt die Schicht des Editors; die Seite zeigt ihre eigenen Tokens. Nichts gespeichert, nicht löschbar. |
+| Library default | Presets, erste Karte | Setzt den Standard-Look aktiv, auch über ein eigenes Theme der App. |
+| Benannte Checkpoints | Checkpoints | Gespeicherte Stände, von einer Person oder einem Tool. |
+
+- [ ] Modell und Controller: `editor.checkpoints` mit `list`, `add(name, { by })`, `restore(id)`, `rename`, `remove`, `replace(list)`, `onChange`; ein Checkpoint ist `{ id, name, createdAt, by: 'user' | 'agent' | 'auto', theme }` mit dem Zustand des Editors ohne Schema. Ablage austauschbar (`use(store)`): Vorgabe `localStorage`, das Kit setzt seine eigene.
+- [ ] Panel: oben zwei Tabs, **Presets** und **Checkpoints**; die Regler bleiben darunter. Im Tab Checkpoints: „Checkpoint setzen“, „Ausgangsstand“ als fester erster Eintrag, darunter die Liste (neueste zuerst) mit Wiederherstellen, Umbenennen, Löschen und einer Kennzeichnung für Einträge eines Tools.
+- [ ] Der Reset-Knopf im Kopf entfällt; die Rücksetz-Pfeile einzelner Regler bleiben. `reset()` des Controllers bleibt als „Ausgangsstand“.
+- [ ] Tests (Unit, `compact-interaction.spec.ts` benutzt den Reset-Knopf), Doku (`foundations/theming.md`: „Resetting“ wird „Checkpoints“), `pnpm skill:sync`.
+- [ ] Visual: Die Stories `compact-interaction-theme-editor-open` und `…-palette-editor-open` zeigen das offene Panel; ihre vier `--default-`-Bilder ändern sich. **Braucht das ausdrückliche OK des Maintainers für diesen Pull Request.**
+
+Mit Blick auf Schritt 9 gebaut: Die Checkpoint-Logik hängt am Zustand und am Controller, nicht an der Form des Panels; die beiden Tabs sind wenig Oberfläche, die eine Neugliederung übersteht.
+
+### 8. Checkpoints im Mockup-Kit und für den Agent – `chore(mockup-kit): checkpoints, and what the acceptance run found`
+
+- [ ] Kit: `checkpoints.json` neben `theme.json` (über die Brücke gelesen und geschrieben, an alle offenen Seiten verteilt); beim Öffnen der Seite ein automatischer Checkpoint „Beim Öffnen“ (genau einer, wird überschrieben).
+- [ ] MCP: `mark_proposal` legt einen Checkpoint `by: 'agent'` an, `.cocoar-mockup/proposal.json` entfällt; neue Tools `list_checkpoints`, `save_checkpoint`, `restore_checkpoint`; `get_user_changes` vergleicht mit dem letzten Vorschlag oder einem genannten Checkpoint.
+- [ ] Befunde aus Schritt 6: Weg zum MCP-Server für ein Mockup in einem Unterordner eines Projekts; `--ignore-workspace` in README und Skill; Skill und README auf Checkpoints umstellen.
+- [ ] Danach Schritt 6 zu Ende führen.
+
+### 9. Editor überarbeiten: was veränderbar ist, und wie er gegliedert ist
+
+Eigener Abschnitt mit eigener Durchsicht, bevor gebaut wird. Ziel des Maintainers: Viele Tokens sind im Editor nicht erreichbar; kommen sie dazu, muss das Panel leichter zu überblicken sein als heute.
+
+- [ ] Inventur: welche `--coar-*`-Eingaben es gibt (rund 1365 Variablen in `styles/tokens`, davon die Eingaben eines Role Themes), welche der Editor heute anbietet (37 Regler, 25 „Values of this theme“, Paletten- und Semantik-Ebene) und welche fehlen; je fehlender Eingabe: gehört sie in ein Theme oder ist sie Sache einer einzelnen Komponente.
+- [ ] Vorschlag zur Durchsicht: Gliederung nach Absicht (Marke, Form, Raum, Schrift, Tiefe, Bewegung, Komponenten), Suche, was „Advanced“ ist, wie der Editor aussieht.
+- [ ] Umsetzung: Das Panel entsteht aus den Reglern als Daten (`THEME_CONTROLS`), sodass ein neuer Regler ein Eintrag ist und kein Stück Template. Der Controller und der MCP-Server bekommen neue Regler damit ohne weiteres Zutun.
+
+### 10. Presets von Grund auf neu
+
+Nach Schritt 9, damit die Presets alles nutzen, was ein Theme setzen kann; vorher gestaltete müssten danach noch einmal angefasst werden.
+
+- [ ] Fünf bis sechs Presets nach Produkttyp, jedes vollständig durchgestaltet (Farbe, Form, Raum, Dichte, Tiefe, Schrift, Bewegung), sodass man sieht, was die Bibliothek kann.
+- [ ] Gemeinsam im Mockup: Kandidaten als Checkpoints, der Maintainer dreht nach; in die Bibliothek kommt, was er freigibt.
+- [ ] Die heutigen Ids (`enterprise`, `saas`, `playful`, `minimal`, `compact`) stehen in der Doku und in Tests: Umbenennen oder Entfernen ist ein Bruch und wird als solcher behandelt (`!`, Migrationshinweis). `enterprise` bleibt als „Library default“ der Standard-Look.
 
 ## Reihenfolge und Abhängigkeiten
 
 ```mermaid
 flowchart LR
-  S1["1 Steuer-API"] --> S3["3 Mockup-Kit"] --> S4["4 MCP-Server"] --> S5["5 Skill"] --> S6["6 Abnahme"]
+  S1["1 Steuer-API"] --> S3["3 Mockup-Kit"] --> S4["4 MCP-Server"] --> S5["5 Skill"] --> S6a["6 Abnahme, Teil 1"]
   S2["2 Doku: Look gestalten"] --> S5
+  S6a --> S7["7 Checkpoints im Editor"] --> S8["8 Checkpoints im Kit"] --> S6b["6 Abnahme, Teil 2"]
+  S8 --> S9["9 Editor überarbeiten"] --> S10["10 Presets neu"]
 ```
 
-Schritt 2 ist unabhängig und bringt schon allein Nutzen: Agents sehen die Möglichkeiten. Nach Schritt 3 lässt sich der Editor bereits über die Browser-Tools von CodeAlta steuern (`window`-Zugriff auf den Controller); der MCP-Server macht daraus auffindbare, geprüfte Tools.
+Die Schritte 1 bis 5 sind gemergt (#123 bis #127). Die Checkpoints kommen vor der Überarbeitung des Editors, weil sie den gemeinsamen Ablauf sofort tragen und ihre Logik unabhängig von der Form des Panels ist. Die Presets kommen zuletzt: Ihr Vokabular ist das, was der Editor nach Schritt 9 setzen kann.
 
 ## Nicht Teil dieses Plans
 

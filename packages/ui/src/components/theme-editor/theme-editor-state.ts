@@ -75,8 +75,9 @@ export const isOpen = ref(false);
 /** Whether a CoarThemeEditor is mounted: only then is there a live preview to drive. */
 export const editorMounted = ref(false);
 
-/** The accordion sections of the panel, by the id a caller names to have one shown. */
+/** The parts of the panel, by the id a caller names to have one shown: its two tabs, then the accordion sections. */
 export const PANEL_SECTIONS = [
+  'presets', 'checkpoints',
   'theme-values', 'brand', 'semantic', 'typography', 'radius', 'spacing', 'motion',
   'inputs', 'buttons', 'tags', 'cards', 'overlays', 'dialogs',
 ] as const;
@@ -678,6 +679,8 @@ function clearOverrides() {
 /** What the app shows without the editor, read when the editor mounts. */
 let appControls: ThemeControls = { ...DEFAULTS };
 let appFieldPaddingX = false;
+/** The values the page has without the editor, as they were read when it was mounted. */
+export const appControlState = () => ({ controls: appControls, fieldPaddingX: appFieldPaddingX });
 
 function differs(base: ThemeControls): boolean {
   return CONTROL_KEYS.some((key) => key !== 'fieldPaddingX' && CONTROL_REFS[key].value !== base[key]);
