@@ -9,7 +9,8 @@ interface Theme { preset: string | null; controls: Record<string, unknown>; role
 
 let dir: string;
 /** The page behind the dev server; null when none is open. */
-let page: { theme: Theme; presentation: Record<string, string>; saved: boolean; problem: string | null } | null;
+let page: { theme: Theme; presentation: Record<string, string>; saved: boolean; problem: string | null; checkpoints: Checkpoint[]; checkpointsSaved: boolean } | null;
+interface Checkpoint { id: string; name: string; createdAt: string; by: string; theme: Theme }
 let calls: { method: string; args: unknown[]; token: string; timed: boolean }[];
 /** What the dev server does instead of answering: nothing by default. */
 let server: 'up' | 'down' | 'other-app' | 'other-mockup' | 'slow-page';
@@ -45,6 +46,21 @@ const fetcher: Fetch = async (url, init) => {
     case 'open':
       if (args[0] === 'colors') return answer(422, { ok: false, error: { message: 'Unknown section; expected one of brand, buttons' } });
       return answer(200, { ok: true, value: null });
+    case 'listCheckpoints': {
+      const now = JSON.stringify(page.theme);
+      return answer(200, { ok: true, value: { checkpoints: page.checkpoints, current: page.checkpoints.find((entry) => JSON.stringify(entry.theme) === now)?.id ?? null } });
+    }
+    case 'saveCheckpoint': {
+      const checkpoint = { id: `c${page.checkpoints.length + 1}`, name: args[0] as string, createdAt: '2026-12-08T09:00:00.000Z', by: args[1] as string, theme: structuredClone(page.theme) };
+      page.checkpoints = [checkpoint, ...page.checkpoints];
+      return answer(200, { ok: true, value: { ...checkpoint, saved: page.checkpointsSaved } });
+    }
+    case 'restoreCheckpoint': {
+      const checkpoint = page.checkpoints.find((entry) => entry.id === args[0]);
+      if (!checkpoint) return answer(422, { ok: false, error: { message: `There is no checkpoint "${String(args[0])}"` } });
+      page.theme = structuredClone(checkpoint.theme);
+      return answer(200, { ok: true, value: state() });
+    }
     default: return answer(200, { ok: true, value: null });
   }
 };
@@ -59,13 +75,14 @@ function serverRuns(pid: number = process.pid) {
     url: 'http://localhost:5173', token: 'secret', name: 'acme', pid, theme: 'theme.json', css: 'coar-theme--acme.css',
   }));
 }
+
 const proposalFile = () => path.join(dir, '.cocoar-mockup/proposal.json');
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'cocoar-mockup-mcp-'));
   page = {
     theme: { preset: 'saas', controls: { accent: '#1183CD', buttonRadius: 'var(--coar-radius-m)' }, roleValues: {} },
-    presentation: { screen: 'Orders', device: 'desktop', scheme: 'light' }, saved: true, problem: null,
+    presentation: { screen: 'Orders', device: 'desktop', scheme: 'light' }, saved: true, problem: null, checkpoints: [], checkpointsSaved: true,
   };
   calls = [];
   server = 'up';
@@ -77,7 +94,7 @@ describe('the tools', () => {
     const tools = mockupTools(dir, fetcher);
     expect(tools.map((entry) => entry.name)).toEqual([
       'mockup_status', 'describe_theme_controls', 'get_theme', 'set_theme', 'apply_preset', 'reset_theme', 'show',
-      'open_editor', 'mark_proposal', 'get_user_changes', 'export_css',
+      'open_editor', 'list_checkpoints', 'save_checkpoint', 'restore_checkpoint', 'mark_proposal', 'get_user_changes', 'export_css',
     ]);
     for (const entry of tools) {
       expect(entry.description.length, entry.name).toBeGreaterThan(40);
@@ -181,12 +198,74 @@ describe('the tools', () => {
     expect(existsSync(proposalFile())).toBe(false);
   });
 
+  it('set, list and show checkpoints, and read the list from the file when no page is open', async () => {
+    serverRuns();
+    page!.checkpoints = [{ id: 'open', name: 'On opening', createdAt: '2026-12-08T08:00:00.000Z', by: 'auto', theme: structuredClone(page!.theme) }];
+    expect(await run('list_checkpoints')).toMatchObject({ checkpoints: [{ id: 'open', name: 'On opening', by: 'auto' }], current: 'open', proposal: null, from: 'page' });
+
+    await run('set_theme', { patch: { controls: { accent: '#0f766e' } } });
+    const { checkpoint } = await run('save_checkpoint', { name: 'Teal' }) as { checkpoint: Checkpoint };
+    expect(checkpoint).toEqual({ id: 'c2', name: 'Teal', by: 'agent', createdAt: '2026-12-08T09:00:00.000Z' });
+    const listed = await run('list_checkpoints');
+    // A checkpoint is not the proposal: that is what mark_proposal sets.
+    expect(listed).toMatchObject({ current: 'c2', proposal: null });
+    // A list to read: the themes are not in it.
+    expect(JSON.stringify(listed)).not.toContain('#0f766e');
+
+    expect(await run('restore_checkpoint', { id: 'open' })).toMatchObject({ saved: true, theme: { controls: { accent: '#1183CD' } } });
+    await expect(run('restore_checkpoint', { id: 'nothing' })).rejects.toThrow(/no checkpoint "nothing"/);
+
+    // What the user did since a checkpoint that is not the proposal.
+    page!.theme = { ...page!.theme, controls: { ...page!.theme.controls, accent: '#b91c1c' } };
+    expect(await run('get_user_changes', { checkpoint: 'open' })).toMatchObject({
+      since: { id: 'open', name: 'On opening' }, changes: [{ path: 'controls.accent', proposed: '#1183CD', now: '#b91c1c' }],
+    });
+    await expect(run('get_user_changes', { checkpoint: 'nothing' })).rejects.toThrow(/no checkpoint "nothing"/);
+
+    writeFileSync(path.join(dir, 'checkpoints.json'), JSON.stringify(page!.checkpoints));
+    writeFileSync(path.join(dir, 'theme.json'), JSON.stringify(page!.theme));
+    page = null;
+    expect(await run('list_checkpoints')).toMatchObject({ checkpoints: [{ id: 'c2' }, { id: 'open' }], current: null, proposal: null, from: 'file' });
+    expect(await run('get_user_changes', { checkpoint: 'c2' })).toMatchObject({ since: { id: 'c2' }, from: 'file', changed: true });
+    await expect(run('save_checkpoint', { name: 'Later' })).rejects.toThrow(/not open in a browser/);
+  });
+
+  it('say so when a checkpoint is in the page but not saved', async () => {
+    serverRuns();
+    page!.checkpointsSaved = false;
+    expect(await run('save_checkpoint', { name: 'Teal' })).toMatchObject({ checkpoint: { name: 'Teal' }, warning: expect.stringMatching(/NOT saved/) });
+    expect(await run('mark_proposal', { name: 'For the board' })).toMatchObject({ marked: true, warning: expect.stringMatching(/NOT saved/) });
+  });
+
+  it('mark again without a second checkpoint, and number the ones that differ', async () => {
+    serverRuns();
+    await run('mark_proposal');
+    expect(await run('mark_proposal')).toEqual({ marked: true, checkpoint: expect.objectContaining({ id: 'c1', name: 'Proposal' }) });
+    expect(page!.checkpoints).toHaveLength(1);
+
+    await run('set_theme', { patch: { controls: { accent: '#0f766e' } } });
+    expect(await run('mark_proposal')).toMatchObject({ checkpoint: { id: 'c2', name: 'Proposal 2' } });
+    expect(JSON.parse(readFileSync(proposalFile(), 'utf8'))).toMatchObject({ checkpoint: { id: 'c2' }, theme: { controls: { accent: '#0f766e' } } });
+    // A name of its own is a checkpoint of its own.
+    expect(await run('mark_proposal', { name: 'For the board' })).toMatchObject({ checkpoint: { id: 'c3', name: 'For the board' } });
+  });
+
+  it('read a proposal that was marked before there were checkpoints', async () => {
+    serverRuns();
+    mkdirSync(path.dirname(proposalFile()), { recursive: true });
+    writeFileSync(proposalFile(), JSON.stringify({ preset: 'saas', controls: { accent: '#000000', buttonRadius: 'var(--coar-radius-m)' }, roleValues: {} }));
+    expect(await run('get_user_changes')).toEqual({
+      changed: true, since: null, from: 'page', changes: [{ path: 'controls.accent', proposed: '#000000', now: '#1183CD' }],
+    });
+  });
+
   it('tell what the user changed since the proposal, and not what the agent changed itself', async () => {
     serverRuns();
     await expect(run('get_user_changes')).rejects.toThrow(/no proposal yet/);
-    expect(await run('mark_proposal')).toEqual({ marked: true, from: 'page' });
-    expect(JSON.parse(readFileSync(proposalFile(), 'utf8'))).toEqual(page!.theme);
-    expect(await run('get_user_changes')).toEqual({ changed: false, changes: [], from: 'page' });
+    expect(await run('mark_proposal')).toEqual({ marked: true, checkpoint: { id: 'c1', name: 'Proposal', by: 'agent', createdAt: '2026-12-08T09:00:00.000Z' } });
+    expect(page!.checkpoints[0].theme).toEqual(page!.theme);
+    const since = { id: 'c1', name: 'Proposal', by: 'agent', createdAt: '2026-12-08T09:00:00.000Z' };
+    expect(await run('get_user_changes')).toEqual({ changed: false, since, changes: [], from: 'page' });
 
     // The user turns a control and sets one value of the theme.
     page!.theme = { ...page!.theme, controls: { ...page!.theme.controls, buttonRadius: 'var(--coar-radius-full)' }, roleValues: { '--coar-ui-font-size': '15px' } };
@@ -194,16 +273,19 @@ describe('the tools', () => {
       { path: 'controls.buttonRadius', proposed: 'var(--coar-radius-m)', now: 'var(--coar-radius-full)' },
       { path: 'roleValues.--coar-ui-font-size', now: '15px' },
     ];
-    expect(await run('get_user_changes')).toEqual({ changed: true, from: 'page', changes: users });
+    expect(await run('get_user_changes')).toEqual({ changed: true, since, from: 'page', changes: users });
 
     // The agent then changes the accent itself: that is its proposal, not the user's wish.
     await run('set_theme', { patch: { controls: { accent: '#0f766e' } } });
-    expect(await run('get_user_changes')).toEqual({ changed: true, from: 'page', changes: users });
+    expect(await run('get_user_changes')).toEqual({ changed: true, since, from: 'page', changes: users });
+    // The checkpoint the user returns to stays as it was set.
+    expect(page!.checkpoints[0].theme.controls).toEqual({ accent: '#1183CD', buttonRadius: 'var(--coar-radius-m)' });
+    expect(await run('list_checkpoints')).toMatchObject({ proposal: 'c1' });
 
     // The same for a preset, which replaces everything: nothing of it is the user's.
-    await run('mark_proposal');
+    await run('mark_proposal', { name: 'Second' });
     await run('apply_preset', { preset: 'playful' });
-    expect(await run('get_user_changes')).toEqual({ changed: false, changes: [], from: 'page' });
+    expect(await run('get_user_changes')).toMatchObject({ changed: false, since: { id: 'c2', name: 'Second' }, changes: [] });
   });
 
   it('say where the CSS of the theme is, once there is one', async () => {

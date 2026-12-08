@@ -120,6 +120,77 @@ describe('the theme files', () => {
   });
 });
 
+describe('the checkpoints', () => {
+  const file = () => path.join(dir, 'checkpoints.json');
+  const checkpoint = (id: string) => ({ id, name: `Name ${id}`, createdAt: '2026-12-08T09:00:00.000Z', by: 'user', theme: { preset: 'saas' } });
+
+  it('are kept as a file, and the other open pages are told', () => {
+    const [first, second] = [page(), page()];
+    const files = bridge();
+    expect(files.readCheckpoints()).toEqual({ checkpoints: [], problem: null });
+    // Nothing to keep: no file.
+    expect(files.checkpointsChanged([], first)).toBe(true);
+    expect(existsSync(file())).toBe(false);
+
+    expect(files.checkpointsChanged([checkpoint('a')], first)).toBe(true);
+    expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual([checkpoint('a')]);
+    expect(files.readCheckpoints()).toEqual({ checkpoints: [checkpoint('a')], problem: null });
+    expect(first.sent).toEqual([]);
+    expect(second.sent).toEqual([{ event: MOCKUP_EVENTS.checkpoints, data: { checkpoints: [checkpoint('a')], problem: null } }]);
+
+    // The page that is told sends the same list back: nobody is told again.
+    expect(files.checkpointsChanged([checkpoint('a')], second)).toBe(true);
+    expect(first.sent).toEqual([]);
+    // The last one removed: the file says so.
+    expect(files.checkpointsChanged([], first)).toBe(true);
+    expect(files.readCheckpoints().checkpoints).toEqual([]);
+  });
+
+  it('takes nothing that is not a list of checkpoints, and writes over no file that is not one', () => {
+    const files = bridge();
+    for (const bad of [
+      null, {}, [{ id: 'a' }], [{ ...checkpoint('a'), by: 'somebody' }], [{ ...checkpoint('a'), theme: [] }],
+      // What the editor would drop when it reads the list: it must not count as saved.
+      [{ ...checkpoint('a'), createdAt: 'yesterday' }], [{ ...checkpoint('a'), name: ' ' }], [{ ...checkpoint('a'), name: 'x'.repeat(81) }],
+      [checkpoint('a'), checkpoint('a')],
+    ]) {
+      expect(files.checkpointsChanged(bad)).toBe(false);
+    }
+    expect(existsSync(file())).toBe(false);
+
+    writeFileSync(file(), '{ "mine": true }');
+    expect(files.readCheckpoints()).toEqual({ checkpoints: [], problem: expect.stringMatching(/not a list of checkpoints/) });
+    expect(files.checkpointsChanged([checkpoint('a')])).toBe(false);
+    expect(readFileSync(file(), 'utf8')).toBe('{ "mine": true }');
+    // The page that wanted to save is told why it was not.
+    const asked = page();
+    files.greet(asked);
+    expect(asked.sent).toEqual([{ event: MOCKUP_EVENTS.checkpoints, data: { checkpoints: [], problem: expect.stringMatching(/not a list/) } }]);
+  });
+
+  it('passes on an edit of the file by somebody else, and not its own writing', () => {
+    const open = page();
+    const files = bridge();
+    files.checkpointsChanged([checkpoint('a')]);
+    open.sent.length = 0;
+    files.checkpointsFileChanged();
+    expect(open.sent).toEqual([]);
+
+    writeFileSync(file(), JSON.stringify([checkpoint('b')]));
+    files.checkpointsFileChanged();
+    expect(open.sent).toEqual([{ event: MOCKUP_EVENTS.checkpoints, data: { checkpoints: [checkpoint('b')], problem: null } }]);
+    // A file that is no list: the pages are told that nothing is saved now.
+    writeFileSync(file(), 'not json');
+    files.checkpointsFileChanged();
+    expect(open.sent.at(-1)!.data).toMatchObject({ checkpoints: [], problem: expect.stringMatching(/not a list/) });
+    // Removed: there are none.
+    rmSync(file());
+    files.checkpointsFileChanged();
+    expect(open.sent.at(-1)!.data).toEqual({ checkpoints: [], problem: null });
+    expect(open.sent).toHaveLength(3);
+  });
+});
+
 describe('calls to the page', () => {
   it('asks the page that opened last, and resolves with its answer only', async () => {
     const b = bridge();

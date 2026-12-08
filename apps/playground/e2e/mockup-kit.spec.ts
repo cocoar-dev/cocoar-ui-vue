@@ -8,6 +8,18 @@ import { mockupTools } from '../../../packages/mockup-kit/src/mcp/tools';
 const dir = resolve(import.meta.dirname, '../.mockup-kit-e2e');
 const themeFile = resolve(dir, 'theme.json');
 const cssFile = resolve(dir, 'coar-theme--playground.css');
+// A file read while the server writes it is empty for a moment: that is "not there yet" to a poll.
+const json = async (file: string) => {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+const checkpointsFile = resolve(dir, 'checkpoints.json');
+const savedCheckpoints = async (): Promise<{ id: string; name: string; by: string; theme: { preset: string | null } }[]> =>
+  (await json(checkpointsFile)) ?? [];
+const clean = () => Promise.all([themeFile, cssFile, checkpointsFile].map((file) => rm(file, { force: true })));
 
 async function bridge(): Promise<{ url: string; token: string }> {
   return JSON.parse(await readFile(resolve(dir, '.cocoar-mockup/bridge.json'), 'utf8'));
@@ -22,7 +34,7 @@ async function call(request: APIRequestContext, method: string, args: unknown[] 
   return { status: response.status(), body: await response.json() };
 }
 
-const savedTheme = async () => JSON.parse(await readFile(themeFile, 'utf8').catch(() => 'null'));
+const savedTheme = () => json(themeFile);
 const accentOf = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--coar-theme-accent').trim());
 
@@ -35,15 +47,8 @@ async function open(page: Page) {
 
 test.describe.configure({ mode: 'serial' });
 
-test.beforeEach(async () => {
-  await rm(themeFile, { force: true });
-  await rm(cssFile, { force: true });
-});
-
-test.afterAll(async () => {
-  await rm(themeFile, { force: true });
-  await rm(cssFile, { force: true });
-});
+test.beforeEach(clean);
+test.afterAll(clean);
 
 test('a tool reads what there is and changes the theme; the page and the files follow', async ({ page }) => {
   await open(page);
@@ -218,7 +223,11 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   expect(await accentOf(page)).toBe('#0f766e');
   await expect(page.locator('[data-te-section="motion"]')).toHaveAttribute('open', '');
   await expect(run('set_theme', { patch: { controls: { radiusM: 99 } } })).rejects.toThrow('controls.radiusM: expected a number from 0 to 32');
-  expect(await run('mark_proposal')).toEqual({ marked: true, from: 'page' });
+  expect(await run('mark_proposal')).toMatchObject({ marked: true, checkpoint: { name: 'Proposal', by: 'agent' } });
+  // The proposal is a checkpoint the user finds in the editor, kept in the folder of the mockup.
+  await page.locator('.te-panel').getByRole('tab', { name: /Checkpoints/ }).click();
+  await expect(page.locator('.te-checkpoint', { hasText: 'Proposal' }).locator('.te-checkpoint-by')).toHaveText('Agent');
+  await expect.poll(async () => (await savedCheckpoints()).map((entry) => entry.name)).toEqual(['Proposal']);
   expect(await run('get_user_changes')).toMatchObject({ changed: false, changes: [] });
 
   // The user adjusts it in the panel.
@@ -241,9 +250,67 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '999px');
   expect((await run('get_user_changes')).changes).toEqual([{ path: 'controls.motionScale', proposed: 1, now: 2 }]);
 
+  // The agent tries another direction and comes back to what the user had.
+  const { checkpoint: tried } = await run('save_checkpoint', { name: 'With the user\'s motion' });
+  await run('apply_preset', { preset: 'minimal' });
+  expect(await run('restore_checkpoint', { id: tried.id })).toMatchObject({ saved: true, theme: { preset: 'saas', controls: { motionScale: 2 } } });
+  expect(await run('list_checkpoints')).toMatchObject({ current: tried.id, checkpoints: [{ name: 'With the user\'s motion' }, { name: 'Proposal' }] });
+
   // With the page gone the saved theme is still read, and changing says what is missing.
   await page.goto('about:blank');
   await expect.poll(() => run('get_theme').catch((error: Error) => error.message))
     .toMatchObject({ from: 'file', theme: { preset: 'saas', controls: { motionScale: 2 } } });
   await expect(run('apply_preset', { preset: 'minimal' })).rejects.toThrow(/not open in a browser/);
+});
+
+test('a mockup that opens with a theme can return to it: the starting point is not where it started', async ({ page }) => {
+  await mkdir(dir, { recursive: true });
+  await writeFile(themeFile, JSON.stringify({ preset: 'minimal' }));
+  await open(page);
+  await expect.poll(async () => (await savedCheckpoints()).map(({ name, by }) => ({ name, by }))).toEqual([{ name: 'On opening', by: 'auto' }]);
+
+  // The starting point of the editor is the look without any theme, and it is saved as that.
+  const panel = page.locator('.te-panel');
+  await call(page.request, 'open', ['checkpoints']);
+  await expect(panel.locator('.te-checkpoint', { hasText: 'On opening' })).toHaveAttribute('class', /te-checkpoint--shown/);
+  await panel.getByRole('button', { name: /Starting point/ }).click();
+  await expect.poll(async () => (await savedTheme())?.preset).toBeNull();
+  // Also after a reload: the page then opens with no theme, which is nothing to return to.
+  await page.reload();
+  await expect.poll(async () => (await call(page.request, 'getPresentation')).status).toBe(200);
+  expect((await savedCheckpoints()).map(({ name, theme }) => [name, theme.preset])).toEqual([['On opening', 'minimal']]);
+  await call(page.request, 'open', ['checkpoints']);
+  // One click brings the theme back.
+  await panel.locator('.te-checkpoint', { hasText: 'On opening' }).locator('.te-checkpoint-main').click();
+  await expect.poll(async () => (await savedTheme())?.preset).toBe('minimal');
+  await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '0px');
+
+  // Somebody sets their own; after a reload both are there, and "On opening" is still one.
+  await panel.getByLabel('Name of the new checkpoint').fill('Mine');
+  await panel.getByRole('button', { name: 'Set checkpoint' }).click();
+  await page.reload();
+  await expect.poll(async () => (await call(page.request, 'listCheckpoints')).body.value?.checkpoints.map((entry: { name: string }) => entry.name))
+    .toEqual(['Mine', 'On opening']);
+
+  // Opened with another theme, the automatic checkpoint is the new one.
+  await call(page.request, 'applyPreset', ['saas']);
+  await expect.poll(async () => (await savedTheme())?.preset).toBe('saas');
+  await page.reload();
+  await expect.poll(async () => (await savedCheckpoints()).map(({ name, theme }) => [name, theme.preset]))
+    .toEqual([['On opening', 'saas'], ['Mine', 'minimal']]);
+});
+
+test('a checkpoints file that cannot be used is kept, and the page says that nothing is saved', async ({ page }) => {
+  await mkdir(dir, { recursive: true });
+  await writeFile(checkpointsFile, '{ "mine": true }');
+  await open(page);
+  await expect(page.getByText(/Checkpoints are not saved until checkpoints\.json is fixed or removed/)).toBeVisible();
+  expect((await call(page.request, 'saveCheckpoint', ['Tried'])).body.value).toMatchObject({ name: 'Tried', saved: false });
+  expect(await readFile(checkpointsFile, 'utf8')).toBe('{ "mine": true }');
+
+  // Removed: the page saves again, with the checkpoint it kept meanwhile.
+  await rm(checkpointsFile);
+  await expect(page.getByText(/Checkpoints are not saved/)).toHaveCount(0);
+  expect((await call(page.request, 'saveCheckpoint', ['Again'])).body.value).toMatchObject({ saved: true });
+  await expect.poll(async () => (await savedCheckpoints()).map((entry) => entry.name)).toEqual(['Again', 'Tried']);
 });

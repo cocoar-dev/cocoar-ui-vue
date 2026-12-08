@@ -1,7 +1,10 @@
-import { CoarThemeEditorError, useThemeEditorController, type CoarThemeEditorPatch } from '@cocoar/vue-ui/theme-editor';
-import { hot, name, problem as savedProblem, theme as savedTheme } from 'virtual:cocoar-mockup';
 import {
-  MOCKUP_EVENTS, MOCKUP_METHODS, type MockupCall, type MockupChanged, type MockupPresentation, type MockupResult,
+  CoarThemeEditorError, useThemeEditorController, type CoarThemeCheckpoint, type CoarThemeCheckpointAuthor,
+  type CoarThemeEditorPatch, type CoarThemeEditorTheme,
+} from '@cocoar/vue-ui/theme-editor';
+import { checkpoints as savedCheckpoints, hot, name, problem as savedProblem, theme as savedTheme } from 'virtual:cocoar-mockup';
+import {
+  MOCKUP_EVENTS, MOCKUP_METHODS, type MockupCall, type MockupChanged, type MockupCheckpointsFile, type MockupPresentation, type MockupResult,
   type MockupTheme, type MockupThemeFile,
 } from './protocol';
 
@@ -22,20 +25,42 @@ let current: MockupTheme | null = savedTheme;
 let problem: string | null = savedProblem;
 /** The theme the page showed last, as text: only one that differs from it is sent. */
 let shown = '';
+/** The checkpoints as the files hold them, kept across a remount like the theme. */
+let checkpoints = savedCheckpoints.checkpoints as unknown as CoarThemeCheckpoint[];
+let checkpointsProblem = savedCheckpoints.problem;
+/** The checkpoint the kit sets by itself when a page opens with a saved theme. There is one. */
+const OPENED = 'On opening';
+/** Set once per load of the page: a shell that mounts again opens nothing. */
+let opened = false;
 
 /** The state of the editor as the kit saves it: without the scheme it happens to show. */
-function themeOf(): MockupTheme {
-  const theme: MockupTheme = { ...editor.getState() };
-  delete theme.scheme;
-  return theme;
-}
+const themeOf = (): MockupTheme => editor.getTheme() as unknown as MockupTheme;
 
 /** Loads a saved theme as a whole: what it does not name returns to the preset. */
-function load(theme: MockupTheme) {
-  editor.setState({
-    preset: null, palette: { light: {}, dark: {} }, semantic: { light: {}, dark: {} }, schemeColors: {}, roleValues: {},
-    ...theme,
-  } as CoarThemeEditorPatch);
+const load = (theme: MockupTheme) => editor.setTheme(theme as unknown as CoarThemeEditorTheme);
+
+/**
+ * The theme a page opens with can be returned to: the starting point of the editor is the look
+ * without any theme, which in a mockup is not where somebody started.
+ */
+function markOpening() {
+  if (opened) return;
+  opened = true;
+  const now = sameText(themeOf());
+  const automatic = editor.checkpoints.list().filter((old) => old.by === 'auto' && old.name === OPENED);
+  // An older one is of another opening; one that has this theme stays, whatever else has it too.
+  for (const old of automatic) if (sameText(old.theme) !== now) editor.checkpoints.remove(old.id);
+  if (!editor.checkpoints.current()) editor.checkpoints.add(OPENED, { by: 'auto' });
+}
+
+/** The same theme gives the same text, whatever the order of its keys. */
+function sameText(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(sameText).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const group = value as Record<string, unknown>;
+    return `{${Object.keys(group).sort().map((key) => `${JSON.stringify(key)}:${sameText(group[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
 }
 
 function describe(host: MockupHost) {
@@ -67,6 +92,13 @@ function run(host: MockupHost, { method, args }: MockupCall, saving: () => Savin
     case 'close': editor.close(); return null;
     case 'getPresentation': return host.presentation();
     case 'setPresentation': host.present((args[0] ?? {}) as Partial<MockupPresentation>); return host.presentation();
+    case 'listCheckpoints': return { checkpoints: editor.checkpoints.list(), current: editor.checkpoints.current()?.id ?? null };
+    case 'saveCheckpoint':
+      return {
+        ...editor.checkpoints.add((args[0] ?? undefined) as string | undefined, { by: (args[1] ?? 'agent') as CoarThemeCheckpointAuthor }),
+        saved: checkpointsProblem === null,
+      };
+    case 'restoreCheckpoint': editor.checkpoints.restore(args[0] as string); return changed();
   }
 }
 
@@ -93,10 +125,15 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
   // A saved theme that cannot be used stays as it is on disk: nothing is written over it.
   let saving = true;
   let unsaved: string | null = null;
+  /** The same for the checkpoints. */
+  const unkept = () => (checkpointsProblem === null ? null
+    : `Checkpoints are not saved until checkpoints.json is fixed or removed: ${checkpointsProblem}`);
+  /** What the person at the page has to know: the theme first. */
+  const tell = () => host.notice(unsaved ?? unkept());
   const refuse = (why: string) => {
     saving = false;
     unsaved = `The saved theme was not loaded, and changes are not saved until theme.json is fixed or removed: ${why}`;
-    host.notice(unsaved);
+    tell();
   };
   /** Brings the CSS file in step with a theme that was loaded, without touching theme.json. */
   const sendCss = () => hot?.send(MOCKUP_EVENTS.changed, { source: 'api', css: editor.toCss(name) } satisfies MockupChanged);
@@ -113,12 +150,29 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
     shown = JSON.stringify(themeOf());
     saving = true;
     unsaved = null;
-    host.notice(null);
+    tell();
     return true;
   };
 
+  // The checkpoints of a mockup live in its folder, not in the browser: they belong to the design.
+  // A static build has no folder to write to: there the editor keeps them as in any app.
+  const store = {
+    load: () => checkpoints,
+    save: (list: CoarThemeCheckpoint[]) => {
+      checkpoints = list;
+      hot?.send(MOCKUP_EVENTS.checkpoints, list);
+    },
+  };
+  if (hot) editor.checkpoints.use(store);
+  tell();
+
+  // The look without any theme: a page that opens with it came with nothing to return to.
+  const bare = JSON.stringify(themeOf());
   if (problem) refuse(problem);
-  else if (current && show(current)) sendCss();
+  else if (current && show(current)) {
+    sendCss();
+    if (hot && checkpointsProblem === null && shown !== bare) markOpening();
+  }
   // Where nothing is saved yet, the look of the app is the start: it is not written until it changes.
   shown = JSON.stringify(themeOf());
 
@@ -156,14 +210,33 @@ export async function connectMockup(host: MockupHost): Promise<{ stop(): void }>
       sendCss();
     }
   };
+  // The list is another one: another page changed it, or somebody edited the file.
+  const onCheckpoints = (file: MockupCheckpointsFile) => {
+    if (!Array.isArray(file?.checkpoints)) return;
+    const recovered = checkpointsProblem !== null && !file.problem;
+    checkpointsProblem = file.problem ?? null;
+    tell();
+    // While the file cannot be used the page keeps the list it has; it is only not saved.
+    if (checkpointsProblem !== null) return;
+    // The file was removed to start over: what was set meanwhile is saved now.
+    if (recovered && file.checkpoints.length === 0 && checkpoints.length > 0) {
+      hot?.send(MOCKUP_EVENTS.checkpoints, checkpoints);
+      return;
+    }
+    checkpoints = file.checkpoints as unknown as CoarThemeCheckpoint[];
+    // Read again from the store: shown, and not sent back.
+    editor.checkpoints.use(store);
+  };
   hot?.on(MOCKUP_EVENTS.call, onCall);
   hot?.on(MOCKUP_EVENTS.themeFile, onFile);
+  hot?.on(MOCKUP_EVENTS.checkpoints, onCheckpoints);
 
   return {
     stop() {
       stopChange();
       hot?.off(MOCKUP_EVENTS.call, onCall);
       hot?.off(MOCKUP_EVENTS.themeFile, onFile);
+      hot?.off(MOCKUP_EVENTS.checkpoints, onCheckpoints);
     },
   };
 }

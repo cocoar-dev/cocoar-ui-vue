@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import {
   MOCKUP_EVENTS, MOCKUP_METHODS, type MockupCall, type MockupChanged, type MockupError, type MockupMethod,
-  type MockupResult, type MockupSaved, type MockupThemeFile,
+  type MockupCheckpoint, type MockupCheckpointsFile, type MockupResult, type MockupSaved, type MockupThemeFile,
 } from './protocol';
 
 export interface MockupBridgeOptions {
@@ -34,14 +34,28 @@ export class MockupBridgeError extends Error {
 }
 
 export const THEME_FILE = 'theme.json';
+export const CHECKPOINTS_FILE = 'checkpoints.json';
 export const STATE_DIR = '.cocoar-mockup';
 export const BRIDGE_FILE = 'bridge.json';
 /** A theme is a few kilobytes and its CSS a few hundred: more than this is not one. */
 const MAX_THEME = 256 * 1024;
 const MAX_CSS = 4 * 1024 * 1024;
+/** Every checkpoint holds a theme; a list of hundreds of them is still below this. */
+const MAX_CHECKPOINTS = 8 * 1024 * 1024;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const AUTHORS = ['user', 'agent', 'auto'];
+/** A list as the Theme Editor takes it: what it would drop must not count as saved. */
+function isCheckpoints(list: unknown): list is MockupCheckpoint[] {
+  return Array.isArray(list) && list.every((entry) => isObject(entry)
+    && typeof entry.id === 'string' && entry.id !== ''
+    && typeof entry.name === 'string' && entry.name.trim() !== '' && entry.name.length <= 80
+    && typeof entry.createdAt === 'string' && !Number.isNaN(Date.parse(entry.createdAt))
+    && AUTHORS.includes(entry.by as string) && isObject(entry.theme))
+    && new Set(list.map((entry: MockupCheckpoint) => entry.id)).size === list.length;
+}
 
 /**
  * The server side of a mockup: keeps the theme of the page in files, and passes the calls
@@ -52,10 +66,13 @@ export class MockupBridge {
   readonly token = randomBytes(24).toString('hex');
   readonly themePath: string;
   readonly cssPath: string;
+  readonly checkpointsPath: string;
   private readonly bridgePath: string;
   private readonly timeout: number;
   /** The text of the theme file as this bridge wrote or passed it on last. */
   private known: string | null = null;
+  /** The same for the file of the checkpoints. */
+  private knownCheckpoints: string | null = null;
   private readonly waiting = new Map<string, {
     page: MockupPage; resolve(value: unknown): void; reject(error: Error): void; timer: NodeJS.Timeout;
   }>();
@@ -66,6 +83,7 @@ export class MockupBridge {
     }
     this.themePath = path.join(options.dir, THEME_FILE);
     this.cssPath = path.join(options.dir, `coar-theme--${options.name}.css`);
+    this.checkpointsPath = path.join(options.dir, CHECKPOINTS_FILE);
     this.bridgePath = path.join(options.dir, STATE_DIR, BRIDGE_FILE);
     this.timeout = options.timeout ?? 5000;
   }
@@ -110,6 +128,67 @@ export class MockupBridge {
     }
     writeFileSync(this.cssPath, data.css);
     return true;
+  }
+
+  /** The saved checkpoints. A file that is there but is not a list of them is a problem, not "none". */
+  readCheckpoints(): MockupCheckpointsFile {
+    let text: string;
+    try {
+      text = readFileSync(this.checkpointsPath, 'utf8');
+    } catch {
+      return { checkpoints: [], problem: null };
+    }
+    let list: unknown = null;
+    try {
+      list = JSON.parse(text);
+    } catch {
+      // Not JSON: not a list either.
+    }
+    return isCheckpoints(list)
+      ? { checkpoints: list, problem: null }
+      : { checkpoints: [], problem: `${CHECKPOINTS_FILE} is not a list of checkpoints (each with id, name, createdAt, by and theme, no id twice)` };
+  }
+
+  /**
+   * A page says its checkpoints changed: keep the list and tell the other open pages. Returns
+   * false for what is not a list of checkpoints, and where the file on disk is not one either:
+   * what somebody left there is not written over.
+   */
+  checkpointsChanged(list: unknown, from?: MockupPage): boolean {
+    if (!isCheckpoints(list)) return false;
+    const text = `${JSON.stringify(list, null, 2)}\n`;
+    if (text.length > MAX_CHECKPOINTS || this.readCheckpoints().problem !== null) return false;
+    if (text === this.knownCheckpoints && existsSync(this.checkpointsPath)) return true;
+    // Nothing to keep and nothing kept: no file for an empty list.
+    if (list.length === 0 && !existsSync(this.checkpointsPath)) return true;
+    this.knownCheckpoints = text;
+    mkdirSync(this.options.dir, { recursive: true });
+    writeFileSync(this.checkpointsPath, text);
+    const message: MockupCheckpointsFile = { checkpoints: list, problem: null };
+    for (const page of this.transport.pages()) if (page !== from) page.send(MOCKUP_EVENTS.checkpoints, message);
+    return true;
+  }
+
+  /** Tells one page what is saved, and why nothing can be when the file cannot be used. */
+  greet(page: MockupPage) {
+    page.send(MOCKUP_EVENTS.checkpoints, this.readCheckpoints());
+  }
+
+  /**
+   * The file of the checkpoints changed on disk, or is gone: somebody else's edit is passed on
+   * to the pages, a file that cannot be used with the reason.
+   */
+  checkpointsFileChanged() {
+    let text: string | null = null;
+    try {
+      text = readFileSync(this.checkpointsPath, 'utf8');
+    } catch {
+      // Removed: there are no checkpoints.
+    }
+    if (text === this.knownCheckpoints) return;
+    this.knownCheckpoints = text;
+    const message = this.readCheckpoints();
+    for (const page of this.transport.pages()) page.send(MOCKUP_EVENTS.checkpoints, message);
   }
 
   /** The theme file changed on disk. Somebody else's edit is passed on to the pages; our own is not. */
@@ -170,6 +249,7 @@ export class MockupBridge {
     writeFileSync(this.bridgePath, `${JSON.stringify({
       url, token: this.token, name: this.options.name, pid: process.pid,
       theme: path.basename(this.themePath), css: path.basename(this.cssPath),
+      checkpoints: path.basename(this.checkpointsPath),
     }, null, 2)}\n`, { mode: 0o600 });
   }
 

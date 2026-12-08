@@ -12,6 +12,7 @@ pnpm dev
 - **The Theme Editor** (bottom right) shapes the look. Every change is saved at once:
   - `theme.json`: the state of the editor. Commit it; edit it by hand or with a tool and the page follows.
   - `coar-theme--mockup.css`: the same theme as the file an app loads (`<html class="coar-theme--mockup">`).
+- **Checkpoints** (the tab beside the presets) are named themes to return to, kept in `checkpoints.json`. *On opening* is set for you: it is the theme the page opened with.
 - `pnpm export` builds the mockup as static files (`dist/`) with the saved theme.
 
 An AI agent can shape the look with you: `.mcp.json` registers `cocoar-mockup mcp`, whose tools
