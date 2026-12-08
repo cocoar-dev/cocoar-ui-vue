@@ -10,7 +10,8 @@ export {
   useThemeEditorController, CoarThemeEditorError,
 } from './components/theme-editor/theme-editor-controller';
 export type {
-  CoarThemeControl, CoarThemeControlId, CoarThemeControlValues, CoarThemeEditorChange, CoarThemeEditorController,
+  CoarThemeCheckpoint, CoarThemeCheckpointAuthor, CoarThemeCheckpointStore, CoarThemeControl, CoarThemeControlId,
+  CoarThemeControlValues, CoarThemeEditorChange, CoarThemeEditorCheckpoints, CoarThemeEditorController, CoarThemeEditorTheme,
   CoarThemeEditorIssue, CoarThemeEditorPatch, CoarThemeEditorPresetInfo, CoarThemeEditorState,
   PaletteKey as CoarThemePaletteKey, PanelSection as CoarThemeEditorSection, SemanticOverride as CoarThemeSemanticOverride,
   StepOverride as CoarThemePaletteStep, ThemeScheme as CoarThemeScheme,

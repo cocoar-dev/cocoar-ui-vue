@@ -588,10 +588,13 @@ test.describe('compact interaction scenes', () => {
     const panel = host(page).locator('.te-panel');
     await expect(panel).toBeVisible();
     await panel.locator('.te-preset-card', { hasText: 'Minimal' }).click();
-    await expect(panel.getByRole('button', { name: 'Reset' })).toBeVisible();
+    await expect(root).toHaveClass(/coar-theme-editor/);
     // The editor's writes land on the compact container, never on <html>.
     expect(await page.evaluate(() => document.documentElement.classList.contains('coar-theme-editor'))).toBe(false);
-    await panel.getByRole('button', { name: 'Reset' }).click();
+    // The starting point takes the editor's changes away again.
+    await panel.getByRole('tab', { name: 'Checkpoints' }).click();
+    await panel.getByRole('button', { name: /Starting point/ }).click();
+    await expect(root).not.toHaveClass(/coar-theme-editor/);
     await panel.locator('.te-palette-btn').first().click();
     const palette = page.getByRole('dialog', { name: 'Accent palette editor' });
     await expect(palette).toBeVisible();

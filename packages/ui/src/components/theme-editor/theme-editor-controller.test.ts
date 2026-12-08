@@ -11,6 +11,7 @@ import {
   CONTROL_RANGES, DEFAULTS, DROPDOWN_RADIUS_OPTIONS, PRESETS, RADIUS_OPTIONS, SHADOW_OPTIONS, accent, applyPreset,
   buttonRadius, cleanupThemeEditorState, density, initThemeEditorState, radiusXl, panelRequest, paletteOverrides, themeFileCss,
 } from './theme-editor-state';
+import { resetCheckpointsForTests } from './theme-editor-checkpoints';
 
 const editor = useThemeEditorController();
 
@@ -367,7 +368,242 @@ describe('the panel', () => {
     await nextTick();
     await nextTick();
     expect(section('motion').open).toBe(true);
-    expect(editor.sections.every((id) => section(id) !== null)).toBe(true);
+    expect(editor.sections.slice(2).every((id) => section(id) !== null)).toBe(true);
+    panel.unmount();
+  });
+});
+
+describe('checkpoints', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetCheckpointsForTests();
+  });
+
+  it('sets a checkpoint of the theme and shows it again', async () => {
+    initThemeEditorState(false);
+    editor.setState({ preset: 'playful', controls: { accent: '#e8590c' } });
+    const proposal = editor.checkpoints.add('Proposal', { by: 'agent' });
+    expect(proposal).toMatchObject({ name: 'Proposal', by: 'agent', theme: editor.getTheme() });
+    expect('scheme' in proposal.theme).toBe(false);
+    expect(editor.checkpoints.current()?.id).toBe(proposal.id);
+
+    editor.setState({ preset: 'minimal', roleValues: {} });
+    expect(editor.checkpoints.current()).toBeNull();
+    const changes: CoarThemeEditorChange[] = [];
+    const stop = editor.onChange((change) => changes.push(change));
+    expect(editor.checkpoints.restore(proposal.id)).toMatchObject({ preset: 'playful' });
+    await nextTick();
+    expect(editor.getTheme()).toEqual(proposal.theme);
+    expect(accent.value).toBe('#e8590c');
+    expect(changes.map((change) => change.source)).toEqual(['api']);
+    stop();
+  });
+
+  it('shows every part of a theme again', () => {
+    initThemeEditorState(false);
+    editor.setState({
+      preset: 'saas',
+      controls: { accent: '#0f766e', fieldPaddingX: 14, radiusXl: 20 },
+      palette: { light: { accent: { 300: { l: 0.5, c: 0.1 } } }, dark: { error: { 700: { l: 0.3, c: 0.02 } } } },
+      semantic: { dark: { '--coar-background-accent-hover': { palette: 'accent', step: 700 } } },
+      schemeColors: { '--coar-theme-accent': { dark: '#14b8a6' } },
+      roleValues: { [editor.roleValues[0].entries[0].token]: '3px' },
+    });
+    const whole = editor.checkpoints.add('Whole');
+    editor.setState({ preset: 'minimal', controls: { fieldPaddingX: null } });
+    expect(editor.getTheme()).not.toEqual(whole.theme);
+    editor.checkpoints.restore(whole.id);
+    expect(editor.getTheme()).toEqual(whole.theme);
+    expect(editor.getTheme().controls.fieldPaddingX).toBe(14);
+
+    // And the other way: a padding that is off stays off.
+    const off = editor.checkpoints.add('Off');
+    editor.setState({ preset: null, controls: { fieldPaddingX: null } });
+    const none = editor.checkpoints.add('None');
+    editor.checkpoints.restore(off.id);
+    editor.checkpoints.restore(none.id);
+    expect(editor.getTheme()).toEqual(none.theme);
+  });
+
+  it('shows a checkpoint of a page whose own values lie outside the ranges of the panel', () => {
+    document.documentElement.style.setProperty('--coar-radius-xl', '40px');
+    initThemeEditorState(false);
+    document.documentElement.style.removeProperty('--coar-radius-xl');
+    expect(editor.getState().controls.radiusXl).toBe(40);
+    const own = editor.checkpoints.add('The page');
+    editor.applyPreset('playful');
+    expect(editor.getState().controls.radiusXl).not.toBe(40);
+    editor.checkpoints.restore(own.id);
+    expect(editor.getTheme()).toEqual(own.theme);
+  });
+
+  it('two tabs of a site add to one list', () => {
+    initThemeEditorState(false);
+    const here = editor.checkpoints.add('Here');
+    // What another tab wrote meanwhile.
+    const there = { ...here, id: 'other-tab', name: 'There' };
+    localStorage.setItem('coar-theme-editor:checkpoints', JSON.stringify([there, here]));
+    editor.checkpoints.add('Here again');
+    expect(editor.checkpoints.list().map((checkpoint) => checkpoint.name)).toEqual(['Here again', 'There', 'Here']);
+
+    // And it is told when the other tab writes.
+    localStorage.setItem('coar-theme-editor:checkpoints', JSON.stringify([here]));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'coar-theme-editor:checkpoints' }));
+    expect(editor.checkpoints.items.value.map((checkpoint) => checkpoint.name)).toEqual(['Here']);
+  });
+
+  it('a store that cannot be read changes nothing, and the list cannot be changed behind the editor', () => {
+    initThemeEditorState(false);
+    editor.checkpoints.add('Kept');
+    expect(() => editor.checkpoints.use({ load: () => { throw new Error('no file'); }, save: () => {} }))
+      .toThrow(CoarThemeEditorError);
+    editor.checkpoints.add('Still local');
+    expect(JSON.parse(localStorage.getItem('coar-theme-editor:checkpoints')!)).toHaveLength(2);
+    expect(() => { (editor.checkpoints.items.value[0] as { name: string }).name = 'Other'; }).toThrow(TypeError);
+    expect(() => { (editor.checkpoints.items.value[0].theme as { preset: unknown }).preset = 'x'; }).toThrow(TypeError);
+  });
+
+  it('a theme replaces the one before it, a patch adds to it', () => {
+    initThemeEditorState(false);
+    const plainTheme = editor.getTheme();
+    editor.setState({ preset: 'playful', palette: { light: { accent: { 500: { l: 0.5, c: 0.1 } } } } });
+    editor.setTheme(plainTheme);
+    expect(editor.getTheme()).toEqual(plainTheme);
+    expect(issuesOf(() => editor.setTheme({ ...plainTheme, preset: 'nothing' }))).toEqual(['preset']);
+    expect(() => editor.setTheme([] as never)).toThrow(CoarThemeEditorError);
+  });
+
+  it('names, renames, removes and lists newest first', () => {
+    initThemeEditorState(false);
+    const first = editor.checkpoints.add();
+    const second = editor.checkpoints.add('  Warm  ');
+    expect(first).toMatchObject({ name: 'Checkpoint 1', by: 'user' });
+    expect(editor.checkpoints.list().map((checkpoint) => checkpoint.name)).toEqual(['Warm', 'Checkpoint 1']);
+    expect(editor.checkpoints.items.value).toHaveLength(2);
+    editor.checkpoints.rename(first.id, 'Start');
+    editor.checkpoints.remove(second.id);
+    expect(editor.checkpoints.list().map((checkpoint) => checkpoint.name)).toEqual(['Start']);
+    // A copy: changing it changes no checkpoint.
+    editor.checkpoints.list()[0].name = 'Other';
+    expect(editor.checkpoints.list()[0].name).toBe('Start');
+
+    for (const change of [
+      () => editor.checkpoints.rename(first.id, ' '),
+      () => editor.checkpoints.rename('nothing', 'Name'),
+      () => editor.checkpoints.remove('nothing'),
+      () => editor.checkpoints.restore('nothing'),
+      () => editor.checkpoints.add('x'.repeat(81)),
+      () => editor.checkpoints.add('Name', { by: 'somebody' as never }),
+      () => editor.checkpoints.replace([{ id: 'a' }] as never),
+      () => editor.checkpoints.replace([first, first]),
+    ]) expect(change).toThrow(CoarThemeEditorError);
+    expect(editor.checkpoints.list().map((checkpoint) => checkpoint.name)).toEqual(['Start']);
+  });
+
+  it('keeps them in the local storage, or where a store says', () => {
+    initThemeEditorState(false);
+    const kept = editor.checkpoints.add('Kept');
+    resetCheckpointsForTests();
+    expect(editor.checkpoints.list()).toEqual([kept]);
+
+    // Something else under the key is no checkpoint.
+    localStorage.setItem('coar-theme-editor:checkpoints', JSON.stringify([kept, { id: 'x' }, 'text']));
+    resetCheckpointsForTests();
+    expect(editor.checkpoints.list()).toEqual([kept]);
+    localStorage.setItem('coar-theme-editor:checkpoints', '{broken');
+    resetCheckpointsForTests();
+    expect(editor.checkpoints.list()).toEqual([]);
+
+    const file: { saved: unknown[] } = { saved: [] };
+    const seen: number[] = [];
+    const stop = editor.checkpoints.onChange((list) => seen.push(list.length));
+    editor.checkpoints.use({ load: () => [kept], save: (list) => { file.saved = list; } });
+    expect(editor.checkpoints.list()).toEqual([kept]);
+    // Reading a store writes nothing back to it.
+    expect(file.saved).toEqual([]);
+    editor.checkpoints.add('In the file');
+    expect(file.saved).toHaveLength(2);
+    expect(seen).toEqual([1, 2]);
+    stop();
+
+    editor.checkpoints.use(null);
+    expect(editor.checkpoints.list()).toEqual([]);
+  });
+
+  it('needs a mounted editor to set and to show one, not to read the list', () => {
+    initThemeEditorState(false);
+    const checkpoint = editor.checkpoints.add('Here');
+    cleanupThemeEditorState();
+    expect(editor.checkpoints.list()).toHaveLength(1);
+    expect(() => editor.checkpoints.add()).toThrow(/No CoarThemeEditor is mounted/);
+    expect(() => editor.checkpoints.restore(checkpoint.id)).toThrow(/No CoarThemeEditor is mounted/);
+  });
+
+  it('the panel: two tabs, a list with the starting point first, and no reset button', async () => {
+    initThemeEditorState(false);
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const tab = (name: string) => panel.findAll('[role="tab"]').find((button) => button.text().startsWith(name))!;
+    expect(panel.findAll('.te-preset-card')).toHaveLength(PRESETS.length);
+    expect(panel.find('.te-header').text()).not.toContain('Reset');
+
+    await tab('Checkpoints').trigger('click');
+    expect(panel.findAll('.te-preset-card')).toHaveLength(0);
+    expect(panel.findAll('.te-checkpoint').map((entry) => entry.attributes('data-te-checkpoint'))).toEqual(['start']);
+    expect(panel.find('[data-te-checkpoint="start"] [aria-current="true"]').exists()).toBe(true);
+
+    // Somebody tries a preset, sets a checkpoint, tries another and comes back.
+    await tab('Presets').trigger('click');
+    await panel.findAll('.te-preset-card')[2].trigger('click');
+    const tried = editor.getTheme();
+    await tab('Checkpoints').trigger('click');
+    await panel.find('.te-checkpoint-new input').setValue('Tried');
+    const changes: CoarThemeEditorChange[] = [];
+    const stop = editor.onChange((change) => changes.push(change));
+    await panel.find('.te-checkpoint-new').trigger('submit');
+    const [checkpoint] = editor.checkpoints.list();
+    expect(checkpoint).toMatchObject({ name: 'Tried', by: 'user', theme: tried });
+    expect(panel.find(`[data-te-checkpoint="${checkpoint.id}"] [aria-current="true"]`).exists()).toBe(true);
+
+    await panel.find('[data-te-checkpoint="start"] .te-checkpoint-main').trigger('click');
+    expect(editor.getState().preset).toBeNull();
+    expect(document.getElementById('coar-theme-editor')).toBeNull();
+    await panel.find(`[data-te-checkpoint="${checkpoint.id}"] .te-checkpoint-main`).trigger('click');
+    await nextTick();
+    expect(editor.getTheme()).toEqual(tried);
+    // Chosen in the panel: a person's change.
+    expect(changes.at(-1)?.source).toBe('user');
+    stop();
+
+    // A checkpoint a tool sets shows up, marked.
+    editor.checkpoints.add('Proposal', { by: 'agent' });
+    await nextTick();
+    expect(panel.find('.te-checkpoint-by').text()).toBe('Agent');
+    expect(tab('Checkpoints').text()).toContain('2');
+
+    // Renaming with the keyboard returns to the entry; so does deleting, to the one that is left.
+    await panel.find(`[aria-label="Rename Tried"]`).trigger('click');
+    const rename = panel.find(`[data-te-checkpoint="${checkpoint.id}"] input`);
+    await rename.setValue('Tried twice');
+    await panel.find(`[data-te-checkpoint="${checkpoint.id}"] form`).trigger('submit');
+    await nextTick();
+    expect(editor.checkpoints.list().map((entry) => entry.name)).toEqual(['Proposal', 'Tried twice']);
+    expect(document.activeElement?.textContent).toContain('Tried twice');
+    await panel.find(`[aria-label="Delete Tried twice"]`).trigger('click');
+    await nextTick();
+    expect(editor.checkpoints.list().map((entry) => entry.name)).toEqual(['Proposal']);
+    expect(document.activeElement?.textContent).toContain('Proposal');
+    panel.unmount();
+  });
+
+  it('the panel is asked for a tab as for a section', async () => {
+    initThemeEditorState(false);
+    editor.open('checkpoints');
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    await nextTick();
+    expect(panel.find('#te-tabpanel-checkpoints').exists()).toBe(true);
+    editor.open('presets');
+    await nextTick();
+    expect(panel.find('#te-tabpanel-presets').exists()).toBe(true);
     panel.unmount();
   });
 });

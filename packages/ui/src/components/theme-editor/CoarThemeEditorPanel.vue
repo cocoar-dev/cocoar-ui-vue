@@ -26,16 +26,72 @@ import {
 } from './theme-editor-state';
 import { cleanFontFamily, cssFontFamily, fontSources, type FontRole, type FontSource } from './font-preview';
 import { readColorPreviews, TEXT_ON_MIN_LC, type ColorPreview } from './color-preview';
+import { checkpointItems, removeCheckpoint, renameCheckpoint } from './theme-editor-checkpoints';
+import { currentCheckpoint, restoreCheckpoint, setCheckpoint } from './theme-editor-controller';
 
 const props = defineProps<{ onClose?: () => void; hideDarkToggle?: boolean }>();
 const scheme = computed(() => isDark.value ? 'dark' : 'light');
 
-// A section named by code (the controller's `open`) is opened and brought into view.
+// ── Presets and checkpoints: the two ways to get a whole theme ──
+type StartTab = 'presets' | 'checkpoints';
+const startTab = ref<StartTab>('presets');
+const checkpoints = checkpointItems();
+const shownCheckpoint = computed(() => currentCheckpoint()?.id ?? null);
+const checkpointName = ref('');
+const renaming = ref<string | null>(null);
+const renamed = ref('');
+
+function addCheckpoint() {
+  setCheckpoint(checkpointName.value, 'user');
+  checkpointName.value = '';
+}
+function startRename(id: string, name: string) {
+  renaming.value = id;
+  renamed.value = name;
+}
+const focusCheckpoint = (id: string) => nextTick(() =>
+  body.value?.querySelector<HTMLElement>(`[data-te-checkpoint="${id}"] .te-checkpoint-main`)?.focus());
+/** `back`: the keyboard ended it, so the focus returns to the entry; a click elsewhere keeps its own. */
+function finishRename(back: boolean, keep = true) {
+  const id = renaming.value;
+  if (!id) return;
+  renaming.value = null;
+  // An emptied name keeps the one it had, and a checkpoint removed meanwhile has none.
+  if (keep && renamed.value.trim() !== '' && checkpoints.value.some((checkpoint) => checkpoint.id === id)) {
+    renameCheckpoint(id, renamed.value);
+  }
+  if (back) void focusCheckpoint(id);
+}
+function deleteCheckpoint(id: string) {
+  const at = checkpoints.value.findIndex((checkpoint) => checkpoint.id === id);
+  removeCheckpoint(id);
+  // The focus goes to the entry that took its place, or to the one before it.
+  void focusCheckpoint(checkpoints.value[at]?.id ?? checkpoints.value[at - 1]?.id ?? 'start');
+}
+/** A checkpoint that cannot be shown says why, where it was clicked. */
+const checkpointProblem = ref<{ id: string; message: string } | null>(null);
+function showCheckpoint(id: string) {
+  checkpointProblem.value = null;
+  try {
+    restoreCheckpoint(id, 'user');
+  } catch (error) {
+    checkpointProblem.value = { id, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+const checkpointDate = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+
+// A part named by code (the controller's `open`) is shown: a tab is chosen, a section opened and brought into view.
 const body = useTemplateRef<HTMLElement>('body');
 watch([panelRequest, body], async ([request]) => {
   if (!request?.open || !request.section || !body.value) return;
   // Shown once: a panel somebody opens later starts where it always does.
   panelRequest.value = null;
+  if (request.section === 'presets' || request.section === 'checkpoints') {
+    startTab.value = request.section;
+    body.value.scrollTop = 0;
+    return;
+  }
   await nextTick();
   const section = body.value?.querySelector<HTMLDetailsElement>(`[data-te-section="${request.section}"]`);
   if (!section) return;
@@ -187,10 +243,6 @@ function setLength(entry: RoleValueEntry, raw: string) {
       </svg>
       <span class="te-header-title">Theme Editor</span>
       <div class="te-header-actions">
-        <CoarButton v-if="hasEditorChanges" variant="ghost" size="xs" @click="reset" title="Reset all changes">
-          <template #prefix><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></template>
-          Reset
-        </CoarButton>
         <button class="te-icon-btn" @click="props.onClose?.()" title="Close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
@@ -200,10 +252,24 @@ function setLength(entry: RoleValueEntry, raw: string) {
     <!-- Scrollable body -->
     <div ref="body" class="te-body">
 
-      <!-- Presets — always visible -->
+      <!-- A whole theme at once: a preset of the library, or a checkpoint set here -->
       <div class="te-presets-section">
-        <div class="te-section-label">Presets</div>
-        <div class="te-preset-grid">
+        <div class="te-tabs" role="tablist" aria-label="Whole themes">
+          <button
+            v-for="tab in (['presets', 'checkpoints'] as const)"
+            :id="`te-tab-${tab}`" :key="tab"
+            class="te-tab" :class="{ 'te-tab--active': startTab === tab }"
+            role="tab" type="button" :aria-selected="startTab === tab" :aria-controls="startTab === tab ? `te-tabpanel-${tab}` : undefined"
+            :tabindex="startTab === tab ? 0 : -1"
+            @click="startTab = tab"
+            @keydown.left.right.prevent="startTab = tab === 'presets' ? 'checkpoints' : 'presets'; ($event.currentTarget as HTMLElement).parentElement?.querySelector<HTMLElement>(`#te-tab-${startTab}`)?.focus()"
+          >
+            {{ tab === 'presets' ? 'Presets' : 'Checkpoints' }}
+            <span v-if="tab === 'checkpoints' && checkpoints.length" class="te-tab-count">{{ checkpoints.length }}</span>
+          </button>
+        </div>
+
+        <div v-if="startTab === 'presets'" id="te-tabpanel-presets" class="te-preset-grid" role="tabpanel" aria-labelledby="te-tab-presets">
           <button
             v-for="preset in PRESETS"
             :key="preset.id"
@@ -213,6 +279,55 @@ function setLength(entry: RoleValueEntry, raw: string) {
             <span class="te-preset-name">{{ preset.label }}</span>
             <span class="te-preset-desc">{{ preset.description }}</span>
           </button>
+        </div>
+
+        <div v-else id="te-tabpanel-checkpoints" class="te-checkpoints" role="tabpanel" aria-labelledby="te-tab-checkpoints">
+          <form class="te-checkpoint-new" @submit.prevent="addCheckpoint">
+            <input
+              v-model="checkpointName" class="te-checkpoint-input" type="text" maxlength="80"
+              placeholder="Name (optional)" aria-label="Name of the new checkpoint"
+            />
+            <CoarButton type="submit" variant="secondary" size="xs">Set checkpoint</CoarButton>
+          </form>
+          <ul class="te-checkpoint-list">
+            <li class="te-checkpoint" :class="{ 'te-checkpoint--shown': !hasEditorChanges }" data-te-checkpoint="start">
+              <button class="te-checkpoint-main" type="button" :aria-current="!hasEditorChanges ? 'true' : undefined" @click="reset">
+                <span class="te-preset-name">Starting point</span>
+                <span class="te-preset-desc">The page without the editor's changes</span>
+              </button>
+            </li>
+            <li
+              v-for="checkpoint in checkpoints" :key="checkpoint.id"
+              class="te-checkpoint" :class="{ 'te-checkpoint--shown': shownCheckpoint === checkpoint.id }"
+              :data-te-checkpoint="checkpoint.id"
+            >
+              <form v-if="renaming === checkpoint.id" class="te-checkpoint-main" @submit.prevent="finishRename(true)">
+                <input
+                  :ref="(el) => (el as HTMLInputElement | null)?.focus()"
+                  v-model="renamed" class="te-checkpoint-input" type="text" maxlength="80" aria-label="Name of the checkpoint"
+                  @blur="finishRename(false)" @keydown.esc.stop="finishRename(true, false)"
+                />
+              </form>
+              <button
+                v-else class="te-checkpoint-main" type="button"
+                :aria-current="shownCheckpoint === checkpoint.id ? 'true' : undefined"
+                @click="showCheckpoint(checkpoint.id)"
+              >
+                <span class="te-preset-name">{{ checkpoint.name }}</span>
+                <span class="te-preset-desc">
+                  <span v-if="checkpoint.by !== 'user'" class="te-checkpoint-by">{{ checkpoint.by === 'agent' ? 'Agent' : 'Automatic' }}</span>
+                  {{ checkpointDate(checkpoint.createdAt) }}
+                </span>
+                <span v-if="checkpointProblem?.id === checkpoint.id" class="te-checkpoint-problem" role="alert">{{ checkpointProblem.message }}</span>
+              </button>
+              <button class="te-icon-btn" type="button" title="Rename" :aria-label="`Rename ${checkpoint.name}`" @click="startRename(checkpoint.id, checkpoint.name)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+              <button class="te-icon-btn" type="button" title="Delete" :aria-label="`Delete ${checkpoint.name}`" @click="deleteCheckpoint(checkpoint.id)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/></svg>
+              </button>
+            </li>
+          </ul>
         </div>
       </div>
 
@@ -744,6 +859,48 @@ function setLength(entry: RoleValueEntry, raw: string) {
 .te-presets-section {
   padding: 14px 16px;
   border-bottom: 1px solid var(--coar-border-neutral-tertiary, #e8e8e8);
+}
+
+.te-tabs {
+  display: flex; gap: 2px; padding: 2px; margin-bottom: 10px;
+  border-radius: 8px; background: var(--coar-background-neutral-secondary, #f5f5f5);
+}
+.te-tab {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; background: transparent; cursor: pointer; border-radius: 6px; padding: 5px 8px;
+  font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--coar-text-neutral-tertiary, #8c8c8c);
+}
+.te-tab:hover { color: var(--coar-text-neutral-primary, #1a1a1a); }
+.te-tab--active {
+  background: var(--coar-background-neutral-primary, #fff); color: var(--coar-text-neutral-primary, #1a1a1a);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .12);
+}
+.te-tab-count { font-weight: 500; color: var(--coar-text-neutral-tertiary, #8c8c8c); }
+
+/* ── Checkpoints ─────────────────────────────────────── */
+.te-checkpoint-new { display: flex; gap: 6px; margin-bottom: 8px; }
+.te-checkpoint-input {
+  flex: 1; min-width: 0; height: 26px; padding: 0 8px; font: inherit; font-size: 12px;
+  color: var(--coar-text-neutral-primary, #1a1a1a); background: var(--coar-background-neutral-primary, #fff);
+  border: 1px solid var(--coar-border-neutral-secondary, #d0d0d0); border-radius: 6px;
+}
+.te-checkpoint-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.te-checkpoint {
+  display: flex; align-items: center; gap: 2px; padding-right: 4px;
+  border: 1px solid var(--coar-border-neutral-tertiary, #e8e8e8); border-radius: 8px;
+  background: var(--coar-background-neutral-primary, #fff);
+}
+.te-checkpoint:hover { border-color: var(--coar-border-accent-primary, #1183CD); }
+.te-checkpoint--shown { border-color: var(--coar-border-accent-primary, #1183CD); background: var(--coar-background-accent-tertiary, #f0f8fd); }
+.te-checkpoint-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: stretch; text-align: left;
+  border: none; background: transparent; cursor: pointer; padding: 7px 10px; font: inherit; color: inherit; border-radius: 8px;
+}
+.te-checkpoint-problem { font-size: var(--coar-caption-font-size, 11px); color: var(--coar-text-semantic-error-bold, #b3261e); }
+.te-checkpoint-by {
+  margin-right: 4px; padding: 0 5px; border-radius: 4px; font-weight: 600;
+  background: var(--coar-background-neutral-secondary, #f0f0f0); color: var(--coar-text-neutral-secondary, #555);
 }
 
 /* ── Accordion ───────────────────────────────────────── */

@@ -64,6 +64,14 @@ Five built-in starting points: **Enterprise** (default), **Modern SaaS** (rounde
 
 A preset is a complete set of values on the same token contract. Modern SaaS, Playful and Minimal start from Enterprise and supply their own differences; Compact supplies the [compact presentation](./compact-presentation). Selecting a card loads its values without reloading the page, and every tab works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, but applies nothing to the app until you make a change.
 
+### Checkpoints
+
+Presets and Checkpoints share the top of the panel as two tabs: both show a whole theme at once. A checkpoint is the theme as it is at the moment you set it, under a name of your choice, so you can try something and come back. **Set checkpoint** adds one; a click on an entry shows its theme again, and the entry whose theme is on screen is marked. Entries can be renamed and deleted, and they are kept in the browser between visits.
+
+**Starting point** is always the first entry. It is not a stored theme: it removes everything the editor changed, in light and in dark, so the page shows its own tokens again. Light or dark mode, `.coar-mobile`, other theme scopes and the state of your app are left as they are.
+
+A tool that drives the editor [from code](#checkpoints-1) can set checkpoints too, a proposal to return to for example; the list marks those.
+
 ### Values of this theme
 
 Available for **every preset**. It lists the model's values in three groups: typography (body, action, field and caption text), sizes (control heights, row height, paddings, radii) and surfaces and text as a light and a dark colour each. Change any of them independently; the reset button of a row restores the value of the loaded preset. Every preset can be exported as a standalone stylesheet, including before any edit.
@@ -151,9 +159,9 @@ Box shadow per component group (buttons never have shadows; cards, menus, dialog
 
 A single duration multiplier that scales all `--coar-duration-*` tokens proportionally. Set to 0 for instant transitions, or push it above 2× to slow everything down for testing.
 
-## Resetting
+## Resetting a value
 
-The reset button of a control restores the value of the loaded preset; a lock does the same for a colour of one scheme. **Reset** in the header removes everything the editor changed, in light and in dark, and nothing else: the theme your app has without the editor shows again. Light or dark mode, `.coar-mobile`, other theme scopes and the state of your app are left as they are.
+The reset button of a control restores the value of the loaded preset; a lock does the same for a colour of one scheme. To go back with the whole theme, use a [checkpoint](#checkpoints) or its starting point.
 
 ## Exporting
 
@@ -315,7 +323,37 @@ editor.open('cards');   // opens the panel with the Cards section in view
 editor.close();
 ```
 
-`editor.sections` lists the section ids; every control names its section.
+`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls. Every control names its section.
+
+### Checkpoints
+
+```ts
+const proposal = editor.checkpoints.add('Proposal', { by: 'agent' });   // the theme as it is now
+editor.checkpoints.list();                 // newest first: { id, name, createdAt, by, theme }
+editor.checkpoints.restore(proposal.id);   // shows that theme again
+editor.checkpoints.current();              // the checkpoint whose theme is shown, or null
+editor.checkpoints.rename(proposal.id, 'First proposal');
+editor.checkpoints.remove(proposal.id);
+```
+
+These are the checkpoints of the panel's Checkpoints tab, so the user sees and uses what code sets. `by` says who set one: `'user'` (the default, and what the panel writes), `'agent'` for a tool, `'auto'` for the app itself; the panel marks the last two. `editor.checkpoints.items` is the list as a reactive ref, `onChange` calls a listener with it after every change.
+
+A checkpoint holds a **theme**: the state without the scheme, as `editor.getTheme()` returns it. `editor.setTheme(theme)` shows one as a whole — what it does not name returns to its preset — where `setState` changes only what a patch names.
+
+Checkpoints are kept in the browser's local storage, one list for the site (its origin): two tabs show the same list, and so do two apps served from the same address. A checkpoint without a preset holds what the editor changed on top of the page's own tokens, so it builds on the page it is shown on.
+
+To keep them elsewhere, hand the editor a store; `use(null)` keeps them only as long as the page lives. A store answers at once. One that reads a file or a server hands out what it has, and gives the editor the list with `replace` when it arrived:
+
+```ts
+let known: CoarThemeCheckpoint[] = [];
+editor.checkpoints.use({
+  load: () => known,
+  save: (checkpoints) => { known = checkpoints; void writeCheckpoints(checkpoints); },
+});
+editor.checkpoints.replace(await readCheckpoints());
+```
+
+`editor.reset()` is the starting point of the tab: it removes everything the editor changed.
 
 ### The theme for the app
 

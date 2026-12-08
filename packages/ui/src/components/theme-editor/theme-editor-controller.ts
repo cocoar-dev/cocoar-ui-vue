@@ -1,9 +1,14 @@
-import { effectScope, nextTick, watch, type EffectScope } from 'vue';
+import { effectScope, nextTick, watch, type EffectScope, type Ref } from 'vue';
 import { COLOR_STEPS } from '../../theme/palette-inputs';
 import type { CoarRoleTheme } from '../../theme/role-theme';
 import { THEME_CONTROLS, type CoarThemeControl, type CoarThemeControlId } from './theme-controls';
 import {
-  CONTROL_KEYS, CONTROL_REFS, DEFAULTS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_GROUPS, SEMANTIC_PALETTES,
+  addCheckpoint, checkpointItems, checkpointList, findCheckpoint, onCheckpointsChange, removeCheckpoint, renameCheckpoint,
+  replaceCheckpoints, themeText, useCheckpointStore,
+  type CoarThemeCheckpoint as Checkpoint, type CoarThemeCheckpointAuthor, type CoarThemeCheckpointStore,
+} from './theme-editor-checkpoints';
+import {
+  appControlState, CONTROL_KEYS, CONTROL_REFS, DEFAULTS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_GROUPS, SEMANTIC_PALETTES,
   SEMANTIC_STEPS, appOwnsScheme, appWrites, applyPreset as loadPreset, applyTokens, darkPaletteOverrides, darkSemanticOverrides, editedRoleTheme,
   editorMounted, fieldPaddingXEnabled, isDark, isOpen, paletteOverrides, panelRequest, presetId, readControls,
   reset as resetEditor, roleOverrides, schemeColorOverrides, semanticOverrides, themeFileCss,
@@ -14,6 +19,7 @@ import type { SchemeValues, ThemeScheme } from './scheme-values';
 import { cleanFontFamily } from './font-preview';
 
 export type { CoarThemeControl, CoarThemeControlId, PaletteKey, PanelSection, SemanticOverride, StepOverride, ThemeScheme };
+export type { CoarThemeCheckpointAuthor, CoarThemeCheckpointStore };
 
 /** The values of the controls; `fieldPaddingX: null` leaves every field its own padding. */
 export type CoarThemeControlValues = Omit<ThemeControls, 'fieldPaddingX'> & { fieldPaddingX: number | null };
@@ -36,6 +42,37 @@ export interface CoarThemeEditorState {
   schemeColors: Record<string, SchemeValues<string>>;
   /** Values of the loaded theme that were changed ("Values of this theme"), by token. */
   roleValues: Record<string, string>;
+}
+
+/** A theme as it is kept: the state of the editor without the scheme it happens to show. */
+export type CoarThemeEditorTheme = Omit<CoarThemeEditorState, 'scheme'>;
+
+/** A named theme to return to. */
+export type CoarThemeCheckpoint = Checkpoint<CoarThemeEditorTheme>;
+
+/** The checkpoints of the editor: the list of the panel's Checkpoints tab. */
+export interface CoarThemeEditorCheckpoints {
+  /** The list as the panel shows it, newest first. Reactive, and frozen: change a checkpoint through the functions here. */
+  readonly items: Readonly<Ref<readonly CoarThemeCheckpoint[]>>;
+  /** A copy of the list. */
+  list(): CoarThemeCheckpoint[];
+  /** Sets a checkpoint of the theme as it is now. Without a name it is "Checkpoint <n>". */
+  add(name?: string, options?: { by?: CoarThemeCheckpointAuthor }): CoarThemeCheckpoint;
+  /** Shows the theme of a checkpoint again. */
+  restore(id: string): CoarThemeEditorState;
+  rename(id: string, name: string): void;
+  remove(id: string): void;
+  /** Takes a whole list, such as one read from a file. */
+  replace(checkpoints: CoarThemeCheckpoint[]): void;
+  /** The checkpoint whose theme is the one shown, if there is one. */
+  current(): CoarThemeCheckpoint | null;
+  /**
+   * Keeps the checkpoints in another place than the browser's local storage; null keeps them for the page only.
+   * A store answers at once: one that reads a file hands out what it has and takes the file's list with `replace`.
+   */
+  use(store: CoarThemeCheckpointStore | null): void;
+  /** Calls the listener with the list after every change of it. Returns the function that stops it. */
+  onChange(listener: (checkpoints: CoarThemeCheckpoint[]) => void): () => void;
 }
 
 /** What `setState` takes: only what is named changes. */
@@ -100,8 +137,14 @@ export interface CoarThemeEditorController {
   getState(): CoarThemeEditorState;
   /** Applies a patch as a whole, or throws a `CoarThemeEditorError` and applies nothing. */
   setState(patch: CoarThemeEditorPatch): CoarThemeEditorState;
+  /** The theme as it is kept: the state without the scheme. */
+  getTheme(): CoarThemeEditorTheme;
+  /** Shows a kept theme as a whole: what it does not name returns to its preset. */
+  setTheme(theme: CoarThemeEditorTheme): CoarThemeEditorState;
+  /** The named themes to return to. */
+  readonly checkpoints: CoarThemeEditorCheckpoints;
   applyPreset(id: string): CoarThemeEditorState;
-  /** Removes everything the editor changed: the theme the app has shows again. */
+  /** The starting point: removes everything the editor changed, so the page shows its own tokens again. */
   reset(): CoarThemeEditorState;
   setScheme(scheme: ThemeScheme): void;
   /** The complete theme as edited, for `serializeRoleTheme`. */
@@ -141,6 +184,20 @@ function getState(): CoarThemeEditorState {
   });
 }
 
+function getTheme(): CoarThemeEditorTheme {
+  const theme: Partial<CoarThemeEditorState> = getState();
+  delete theme.scheme;
+  return theme as CoarThemeEditorTheme;
+}
+
+/** A kept theme as a patch that leaves nothing of the theme before it. */
+function wholeTheme(theme: CoarThemeEditorTheme): CoarThemeEditorPatch {
+  const empty: CoarThemeEditorPatch = {
+    preset: null, palette: { light: {}, dark: {} }, semantic: { light: {}, dark: {} }, schemeColors: {}, roleValues: {},
+  };
+  return { ...empty, ...plain(theme) };
+}
+
 // ── Checking a patch ──────────────────────────────────────────
 const CONTROL_BY_ID = new Map(THEME_CONTROLS.map((control) => [control.id, control]));
 const SEMANTIC_TOKENS = new Set(SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
@@ -170,6 +227,9 @@ function checkControl(control: CoarThemeControl, value: unknown): string | null 
   // What the editor holds is never a fault, also where it read it from an app whose own
   // tokens lie outside the panel's ranges: a state always loads where it was read.
   if (value === controlValues(readControls(), fieldPaddingXEnabled.value)[control.id]) return null;
+  // Nor is what the page itself has: a checkpoint set on it shows again after a preset was tried.
+  const app = appControlState();
+  if (value === controlValues(app.controls, app.fieldPaddingX)[control.id]) return null;
   if (value === null) return control.nullable ? null : 'null is not a value of this control';
   switch (control.type) {
     case 'color':
@@ -359,6 +419,57 @@ function asApi<T>(change: () => T): T {
   }
 }
 
+function apply(patch: CoarThemeEditorPatch, by: 'api' | 'user'): CoarThemeEditorState {
+  requireEditor();
+  const issues = checkPatch(patch);
+  if (issues.length) throw new CoarThemeEditorError('The patch was not applied', issues);
+  if (patch.scheme !== undefined) schemeOwned(patch.scheme);
+  if (by === 'api') asApi(() => write(patch));
+  else write(patch);
+  return getState();
+}
+
+/** Sets a checkpoint of the theme now; from the panel it is a person's, through the controller the caller says whose. */
+export function setCheckpoint(name: string | undefined, by: CoarThemeCheckpointAuthor = 'user'): CoarThemeCheckpoint {
+  requireEditor();
+  return addCheckpoint(getTheme(), name, by) as unknown as CoarThemeCheckpoint;
+}
+
+/** Shows a checkpoint again. `user`: somebody chose it in the panel. */
+export function restoreCheckpoint(id: string, by: 'api' | 'user' = 'api'): CoarThemeEditorState {
+  const checkpoint = findCheckpoint(id);
+  if (!checkpoint) throw new CoarThemeEditorError(`There is no checkpoint "${id}"`);
+  return apply(wholeTheme(checkpoint.theme as unknown as CoarThemeEditorTheme), by);
+}
+
+/** The checkpoint whose theme is the one shown. */
+export function currentCheckpoint(): CoarThemeCheckpoint | null {
+  const now = themeText(getTheme());
+  return (checkpointItems().value.find((checkpoint) => themeText(checkpoint.theme) === now) ?? null) as CoarThemeCheckpoint | null;
+}
+
+const failing = <T>(run: () => T): T => {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof CoarThemeEditorError) throw error;
+    throw new CoarThemeEditorError(error instanceof Error ? error.message : String(error));
+  }
+};
+
+const checkpoints: CoarThemeEditorCheckpoints = {
+  get items() { return checkpointItems() as Readonly<Ref<readonly CoarThemeCheckpoint[]>>; },
+  list: () => checkpointList() as unknown as CoarThemeCheckpoint[],
+  add: (name, options) => failing(() => setCheckpoint(name, options?.by ?? 'user')),
+  restore: (id) => restoreCheckpoint(id, 'api'),
+  rename: (id, name) => failing(() => renameCheckpoint(id, name)),
+  remove: (id) => failing(() => removeCheckpoint(id)),
+  replace: (list) => failing(() => replaceCheckpoints(list)),
+  current: () => plain(currentCheckpoint()),
+  use: (store) => failing(() => useCheckpointStore(store)),
+  onChange: (listener) => onCheckpointsChange(listener as never),
+};
+
 const controller: CoarThemeEditorController = {
   controls: THEME_CONTROLS,
   presets: PRESETS.map(({ id, label, description, values }) => ({
@@ -369,14 +480,15 @@ const controller: CoarThemeEditorController = {
   sections: PANEL_SECTIONS,
   isMounted: () => editorMounted.value,
   getState,
-  setState(patch) {
-    requireEditor();
-    const issues = checkPatch(patch);
-    if (issues.length) throw new CoarThemeEditorError('The patch was not applied', issues);
-    if (patch.scheme !== undefined) schemeOwned(patch.scheme);
-    asApi(() => write(patch));
-    return getState();
+  setState: (patch) => apply(patch, 'api'),
+  getTheme,
+  setTheme(theme) {
+    if (typeof theme !== 'object' || theme === null || Array.isArray(theme)) {
+      throw new CoarThemeEditorError('A theme is an object, as getTheme gives it');
+    }
+    return apply(wholeTheme(theme), 'api');
   },
+  checkpoints,
   applyPreset(id) {
     requireEditor();
     const preset = presetOf(id);

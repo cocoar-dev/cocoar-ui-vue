@@ -81,7 +81,10 @@ async function preset(page: Page, name: string) {
 }
 
 async function reset(page: Page) {
-  await page.locator('.te-panel').getByTitle('Reset all changes', { exact: true }).click();
+  const panel = page.locator('.te-panel');
+  await panel.getByRole('tab', { name: 'Checkpoints' }).click();
+  await panel.getByRole('button', { name: /Starting point/ }).click();
+  await panel.getByRole('tab', { name: 'Presets' }).click();
   await expect(page.locator('#coar-theme-editor')).toHaveCount(0);
 }
 
