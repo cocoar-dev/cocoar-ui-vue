@@ -59,8 +59,12 @@ export interface CoarThemeInput extends Omit<CoarThemeControl, 'id' | 'source' |
    * `palette-step`: `{ palette, step }`, one of `palettes` and one of `steps`.
    */
   type: CoarThemeControl['type'] | 'css' | 'palette-step';
-  /** `css`: a `length` (`15px`), a `number` (`500`) or a `color-pair`, `light-dark(#rrggbb, #rrggbb)`. */
-  format?: 'length' | 'number' | 'color-pair';
+  /**
+   * `css`: a `length` (`15px`; `min` and `max` are the pixels a slider of the panel reaches), a
+   * `number` (`500`), a `color-pair`, `light-dark(#rrggbb, #rrggbb)`, or a `choice`: one of
+   * `options`, which are what the panel offers, not all a theme may hold.
+   */
+  format?: 'length' | 'number' | 'color-pair' | 'choice';
   /** Not there for `css`: the loaded theme decides it. */
   default?: string | number | { palette: SemanticPalette; step: number };
   palettes?: readonly SemanticPalette[];
@@ -163,11 +167,12 @@ const CONTROL_DETAILS: Record<CoarThemeControlId, Details> = {
 };
 
 const FORMAT: Record<RoleValueEntry['kind'], NonNullable<CoarThemeInput['format']>> =
-  { length: 'length', number: 'number', pair: 'color-pair' };
+  { length: 'length', number: 'number', pair: 'color-pair', choice: 'choice' };
 const FORMAT_TEXT: Record<NonNullable<CoarThemeInput['format']>, string> = {
   length: 'A CSS length as text, such as 15px.',
   number: 'A number as text, such as 500.',
   'color-pair': 'The colour of light and of dark as text: light-dark(#rrggbb, #rrggbb).',
+  choice: 'The value of one of the options, as text.',
 };
 const VALUE_KEYWORDS: Record<string, string[]> = {
   '--coar-body-base-size': ['font size', 'paragraph'],
@@ -195,6 +200,39 @@ const VALUE_KEYWORDS: Record<string, string[]> = {
   '--coar-focus-color': ['outline', 'keyboard'],
   '--coar-surface-input-inline-hover': ['background', 'input', 'table cell'],
   '--coar-surface-input-inline-active': ['background', 'input', 'table cell'],
+  '--coar-text-neutral-tertiary': ['text colour', 'muted', 'hint', 'placeholder'],
+  '--coar-text-neutral-disabled': ['text colour', 'disabled'],
+  '--coar-icon-neutral-primary': ['icon colour'],
+  '--coar-icon-neutral-secondary': ['icon colour', 'muted'],
+  '--coar-border-neutral': ['border', 'card', 'outline', 'line'],
+  '--coar-border-neutral-secondary': ['border', 'outline', 'line'],
+  '--coar-checkbox-radius': ['corner', 'radius', 'checkbox'],
+  '--coar-sidebar-item-radius': ['corner', 'radius', 'sidebar', 'navigation'],
+  '--coar-spacing-xxs': ['padding', 'gap'],
+  '--coar-card-padding': ['card', 'spacing'],
+  '--coar-dialog-padding': ['dialog', 'modal', 'spacing'],
+  '--coar-body-bold-weight': ['font weight', 'strong'],
+  '--coar-body-base-line-height': ['leading', 'paragraph'],
+  '--coar-titles-display-size': ['font size', 'heading', 'hero'],
+  '--coar-titles-title-size': ['font size', 'heading', 'page title'],
+  '--coar-titles-subtitle-size': ['font size', 'heading'],
+  '--coar-headings-heading-size': ['font size', 'section'],
+  '--coar-headings-subheading-size': ['font size', 'section'],
+  '--coar-titles-title-weight': ['font weight', 'heading', 'bold'],
+  '--coar-headings-heading-weight': ['font weight', 'section', 'bold'],
+  '--coar-focus-width': ['outline', 'keyboard'],
+  '--coar-focus-offset': ['outline', 'keyboard'],
+  '--coar-ease-out': ['animation', 'transition', 'curve'],
+  '--coar-menu-item-gap': ['menu', 'spacing'],
+  '--coar-menu-item-background-hover': ['menu', 'background'],
+  '--coar-menu-item-background-active': ['menu', 'background', 'selected'],
+  '--coar-sidebar-background': ['sidebar', 'navigation'],
+  '--coar-sidebar-item-gap': ['sidebar', 'navigation', 'spacing'],
+  '--coar-data-grid-header-font-weight': ['data grid', 'table', 'font weight'],
+  '--coar-data-grid-header-text-color': ['data grid', 'table', 'text colour'],
+  '--coar-switch-m-track-width': ['switch', 'toggle', 'size'],
+  '--coar-navbar-height': ['navbar', 'navigation', 'header', 'size'],
+  '--coar-pagination-font-size': ['pagination', 'font size'],
 };
 
 type Unplaced = Omit<CoarThemeInput, Placed>;
@@ -217,6 +255,8 @@ const DEFINED = new Map<string, Unplaced>([
     label: entry.label,
     type: 'css',
     format: FORMAT[entry.kind],
+    ...(entry.range && { ...entry.range, unit: 'px' as const }),
+    ...(entry.options && { options: entry.options }),
     tokens: [entry.token],
     keywords: VALUE_KEYWORDS[entry.token] ?? [],
     description: `${FORMAT_TEXT[FORMAT[entry.kind]]} Any other CSS value is taken too; without a value the preset decides.`,
@@ -243,7 +283,13 @@ const ADVANCED = new Set<string>([
   'menuShadow', 'popoverShadow', 'dropdownShadow', 'toastShadow',
   '--coar-component-xs-height', '--coar-interactive-row-height', '--coar-control-radius', '--coar-panel-radius',
   '--coar-surface-input-inline-hover', '--coar-surface-input-inline-active',
+  '--coar-text-neutral-disabled', '--coar-icon-neutral-primary', '--coar-icon-neutral-secondary', '--coar-border-neutral-secondary',
+  '--coar-checkbox-radius', '--coar-sidebar-item-radius', '--coar-spacing-xxs', '--coar-dialog-padding',
+  '--coar-body-bold-weight', '--coar-titles-display-size', '--coar-titles-subtitle-size', '--coar-headings-subheading-size',
+  '--coar-headings-heading-weight', '--coar-focus-offset', '--coar-ease-out',
 ]);
+/** What belongs to one component is advanced as a whole. */
+const ADVANCED_SECTIONS = new Set<PanelSection>(['components']);
 
 /** The panel from top to bottom: its sections by what somebody means to change, their groups, the inputs in each. */
 const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[] = [
@@ -262,8 +308,11 @@ const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[
         '--coar-background-neutral-primary', '--coar-background-neutral-secondary', '--coar-background-neutral-tertiary',
         '--coar-surface-input-inline-hover', '--coar-surface-input-inline-active',
       ]],
-      ['Text', ['--coar-text-neutral-primary', '--coar-text-neutral-secondary']],
-      ['Lines', ['--coar-border-neutral-tertiary', '--coar-border-input']],
+      ['Text and icons', [
+        '--coar-text-neutral-primary', '--coar-text-neutral-secondary', '--coar-text-neutral-tertiary', '--coar-text-neutral-disabled',
+        '--coar-icon-neutral-primary', '--coar-icon-neutral-secondary',
+      ]],
+      ['Lines', ['--coar-border-neutral-tertiary', '--coar-border-neutral', '--coar-border-neutral-secondary', '--coar-border-input']],
     ],
   },
   {
@@ -272,19 +321,20 @@ const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[
       ['Radius scale', ['radiusXxs', 'radiusXs', 'radiusS', 'radiusM', 'radiusL', 'radiusXl']],
       ['Step of each component', [
         'buttonRadius', 'inputRadius', 'cardRadius', 'tagRadius', 'badgeRadius', 'menuRadius', 'popoverRadius', 'dropdownRadius',
-        'dialogRadius', 'toastRadius', '--coar-control-radius', '--coar-panel-radius',
+        'dialogRadius', 'toastRadius', '--coar-checkbox-radius', '--coar-sidebar-item-radius',
+        '--coar-control-radius', '--coar-panel-radius',
       ]],
     ],
   },
   {
     id: 'space', label: 'Space & size', hint: 'spacing, density, control heights',
     groups: [
-      ['Spacing scale', ['spacingXs', 'spacingS', 'spacingM', 'spacingL', 'spacingXl']],
+      ['Spacing scale', ['--coar-spacing-xxs', 'spacingXs', 'spacingS', 'spacingM', 'spacingL', 'spacingXl']],
       ['Controls', [
         'density', '--coar-component-xs-height', '--coar-component-s-height', '--coar-component-m-height', '--coar-component-l-height',
         '--coar-interactive-row-height', 'fieldPaddingX',
       ]],
-      ['Containers', ['--coar-panel-padding', '--coar-content-gap']],
+      ['Containers', ['--coar-panel-padding', '--coar-content-gap', '--coar-card-padding', '--coar-dialog-padding']],
     ],
   },
   {
@@ -293,7 +343,12 @@ const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[
       ['Font families', ['fontBody', 'fontTitle']],
       ['Text', [
         '--coar-body-base-size', '--coar-ui-font-size', '--coar-field-font-size', '--coar-caption-font-size',
-        '--coar-ui-font-weight', '--coar-label-font-weight',
+        '--coar-ui-font-weight', '--coar-label-font-weight', '--coar-body-bold-weight', '--coar-body-base-line-height',
+      ]],
+      ['Headings and titles', [
+        '--coar-titles-display-size', '--coar-titles-title-size', '--coar-titles-subtitle-size',
+        '--coar-headings-heading-size', '--coar-headings-subheading-size',
+        '--coar-titles-title-weight', '--coar-headings-heading-weight',
       ]],
     ],
   },
@@ -301,12 +356,21 @@ const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[
     id: 'depth', label: 'Depth', hint: 'shadows and the focus ring',
     groups: [
       ['Shadows', ['cardShadow', 'menuShadow', 'popoverShadow', 'dropdownShadow', 'dialogShadow', 'toastShadow']],
-      ['Focus ring', ['--coar-focus-color']],
+      ['Focus ring', ['--coar-focus-color', '--coar-focus-width', '--coar-focus-offset']],
     ],
   },
   {
     id: 'motion', label: 'Motion', hint: 'speed of transitions',
-    groups: [['', ['motionScale']]],
+    groups: [['', ['motionScale', '--coar-ease-out']]],
+  },
+  {
+    id: 'components', label: 'Components', hint: 'what belongs to one component',
+    groups: [
+      ['Menu', ['--coar-menu-item-gap', '--coar-menu-item-background-hover', '--coar-menu-item-background-active']],
+      ['Sidebar', ['--coar-sidebar-background', '--coar-sidebar-item-gap']],
+      ['Data grid', ['--coar-data-grid-header-font-weight', '--coar-data-grid-header-text-color']],
+      ['Switch, navbar, pagination', ['--coar-switch-m-track-width', '--coar-navbar-height', '--coar-pagination-font-size']],
+    ],
   },
 ];
 
@@ -323,7 +387,7 @@ export const THEME_INPUTS: readonly CoarThemeInput[] = LAYOUT.flatMap((section) 
     ...DEFINED.get(id)!,
     section: section.id,
     group,
-    level: DEFINED.get(id)!.source === 'semantic' || ADVANCED.has(id) ? 'advanced' : 'basic',
+    level: DEFINED.get(id)!.source === 'semantic' || ADVANCED.has(id) || ADVANCED_SECTIONS.has(section.id) ? 'advanced' : 'basic',
   }))));
 
 /** The controls among the inputs, in the order of the state's `controls`. */

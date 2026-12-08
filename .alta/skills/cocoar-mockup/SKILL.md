@@ -96,7 +96,7 @@ The tools, in the order you use them:
    `level: "basic"`. Read it once.
 3. `set_theme` with a `preset` and the controls you change, in **one** patch, so the user sees one step:
    `{ "patch": { "preset": "saas", "controls": { "accent": "#0f766e", "fontBody": "Inter", "cardShadow": "none" } }, "show": "brand" }`.
-   `show` opens the editor at the section (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`), so the user sees where you were.
+   `show` opens the editor at the section (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`, `components`), so the user sees where you were.
 4. `show` to walk through the screens, the devices and dark: `{ "screen": "Orders", "device": "phone", "scheme": "dark" }`.
    Look at each (a screenshot of the browser) and fix what breaks: a table that does not fit a phone is a
    screen to change, not a theme to change.
@@ -123,8 +123,9 @@ A theme is more than its accent. Decide these together, they carry the character
 | Depth | `cardShadow` and the other shadows | flat for tools, lifted for consumer products |
 | Type | `fontBody`, `fontTitle` | one family is calmer; the app must load the font |
 | Motion | `motionScale` | lower for tools people use all day |
-| Sizes | `roleValues` | text sizes, control heights, row height, panel padding |
-| Surfaces and text | `roleValues` | a colour for light and for dark: `"light-dark(#fffcf7, #3a302a)"` |
+| Sizes | `roleValues` | text sizes and weights, titles and headings, line height, control heights, row height, paddings |
+| Surfaces and text | `roleValues` | surfaces, text down to tertiary, borders, icons; a colour for light and for dark: `"light-dark(#fffcf7, #3a302a)"` |
+| Focus | `roleValues` | `--coar-focus-color`, `--coar-focus-width`: a ring that is seen on the brand's surfaces |
 
 ## 5. Hand over, and read what the user changed
 

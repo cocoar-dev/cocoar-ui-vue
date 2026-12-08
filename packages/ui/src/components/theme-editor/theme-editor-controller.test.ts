@@ -98,8 +98,21 @@ describe('the controls as data', () => {
     expect(THEME_INPUTS.find((input) => input.id === 'accent')).toMatchObject({ level: 'basic', group: 'Brand color', keywords: expect.arrayContaining(['button']) });
     expect(THEME_INPUTS.find((input) => input.id === 'buttonRadius')).toMatchObject({ label: 'Buttons', section: 'shape', group: 'Step of each component' });
     expect(THEME_INPUTS.find((input) => input.id === '--coar-text-neutral-primary')).toMatchObject({
-      source: 'roleValues', section: 'surfaces', group: 'Text', type: 'css', format: 'color-pair', level: 'basic',
+      source: 'roleValues', section: 'surfaces', group: 'Text and icons', type: 'css', format: 'color-pair', level: 'basic',
     });
+    // A value of the theme says what the panel offers for it: the pixels of a slider, or options.
+    expect(THEME_INPUTS.find((input) => input.id === '--coar-focus-width')).toMatchObject({
+      source: 'roleValues', section: 'depth', type: 'css', format: 'length', min: 0, max: 6, unit: 'px', level: 'basic',
+    });
+    expect(THEME_INPUTS.find((input) => input.id === '--coar-titles-title-weight')).toMatchObject({
+      section: 'type', group: 'Headings and titles', format: 'choice', options: [400, 500, 600, 700, 800].map((weight) => ({ label: String(weight), value: String(weight) })),
+    });
+    expect(THEME_INPUTS.find((input) => input.id === '--coar-checkbox-radius')!.options).toEqual(RADIUS_OPTIONS);
+    // What belongs to one component is advanced as a whole.
+    const components = THEME_INPUTS.filter((input) => input.section === 'components');
+    expect(components).toHaveLength(10);
+    expect(components.every((input) => input.level === 'advanced')).toBe(true);
+    expect(THEME_INPUTS).toHaveLength(122);
     expect(THEME_INPUTS.find((input) => input.id === '--coar-background-accent-hover')).toMatchObject({
       source: 'semantic', section: 'brand', group: 'Accent roles', type: 'palette-step', level: 'advanced', default: { palette: 'accent', step: 600 },
     });
@@ -107,10 +120,10 @@ describe('the controls as data', () => {
 
   it('takes every input the way its entry says', () => {
     initThemeEditorState(false);
-    const examples = { length: '15px', number: '500', 'color-pair': 'light-dark(#112233, #ddeeff)' };
+    const examples = { length: '15px', number: '500', 'color-pair': 'light-dark(#112233, #ddeeff)', choice: '' };
     for (const input of THEME_INPUTS) {
       if (input.source === 'roleValues') {
-        const roleValues = { [input.id]: examples[input.format!] };
+        const roleValues = { [input.id]: input.format === 'choice' ? String(input.options![0].value) : examples[input.format!] };
         expect(editor.setState({ roleValues }).roleValues, input.id).toEqual(roleValues);
       } else if (input.source === 'semantic') {
         const role = { palette: input.palettes![0], step: input.steps![0] };
@@ -458,7 +471,7 @@ describe('the panel', () => {
     expect(panel.find('.te-found').text()).toBe(`2 of ${THEME_INPUTS.length} controls match “popover”`);
 
     await search.setValue('--coar-focus');
-    expect(shown()).toEqual(['--coar-focus-color']);
+    expect(shown()).toEqual(['--coar-focus-color', '--coar-focus-width', '--coar-focus-offset']);
     // Every word must be found, in any case and order.
     await search.setValue('SIZE  caption');
     expect(shown()).toEqual(['--coar-caption-font-size']);
@@ -527,6 +540,15 @@ describe('the panel', () => {
     expect(editor.getState().roleValues).toEqual({ '--coar-ui-font-size': '15px' });
     await text.setValue('');
     await text.trigger('change');
+    expect(editor.getState().roleValues).toEqual({});
+
+    // A value of the theme with options is chosen like a control; the choice is a value of the theme.
+    const weights = row('--coar-label-font-weight').findAll('.te-step');
+    expect(weights.map((step) => step.text())).toEqual(['400', '500', '600', '700']);
+    await weights[2].trigger('click');
+    expect(editor.getState().roleValues).toEqual({ '--coar-label-font-weight': '600' });
+    expect(row('--coar-label-font-weight').findAll('.te-step').map((step) => step.attributes('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+    await row('--coar-label-font-weight').find('.te-icon-btn--reset').trigger('click');
     expect(editor.getState().roleValues).toEqual({});
     panel.unmount();
   });
