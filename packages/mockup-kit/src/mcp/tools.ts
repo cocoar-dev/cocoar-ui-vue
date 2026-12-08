@@ -207,7 +207,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
     },
     {
       name: 'describe_theme_controls',
-      description: 'Everything that can be set: the presets, every control of the Theme Editor (id, type, range or options, default, the section of the panel that shows it, the tokens it writes), the single values of a theme ("roleValues"), the screens and the devices of the mockup. Read it before proposing a theme.',
+      description: 'Everything that can be set: the presets, and under "inputs" everything of a theme that is set by name, as one list. Each input says its "source", the part of a set_theme patch that takes it (controls: { <id>: value }, roleValues: { <token>: "<css value>" }, semantic: { light|dark: { <token>: { palette, step } } }), its type with range, options or format, its default, the tokens it writes, the section of the panel that shows it, whether it is "basic" or "advanced", and keywords such as the components it changes. Also the screens and the devices of the mockup. Read it before proposing a theme.',
       inputSchema: noArguments,
       run: () => call('describe'),
     },

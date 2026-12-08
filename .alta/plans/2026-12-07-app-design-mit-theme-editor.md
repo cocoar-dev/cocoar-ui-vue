@@ -127,13 +127,17 @@ ohne die Brücke des Kits nutzlos, und jedes weitere Paket bräuchte eine Erstve
 Sitzung „Abnahme: Mockup Zeiterfassung“ vom 2026-12-07, Auftrag in einem Satz, Mockup unter `tmp/abnahme-zeiterfassung`.
 
 - [x] Erster Teil: Der Agent fand den Skill, legte das Mockup mit dem Kit an, wählte `playful` mit eigenem Akzent, abgestimmten Statusfarben, Onest und angehobener Radius-Skala und begründete es; vier Screens (784 Zeilen) mit 15 verschiedenen `Coar…`-Komponenten, ohne fest codierte Farben, Größen oder Rundungen; Vorschlag markiert.
-- [ ] Zweiter Teil: Der Maintainer verstellt Regler und markiert eine Stelle; der Agent benennt die Änderungen und überträgt die Absicht. Wartet auf Schritt 8 (Checkpoints), damit es zugleich deren Probe ist.
-- [ ] `theme.css` aus dem Mockup in einer leeren Vue-App: gleiche Darstellung (Screenshot-Vergleich eines Screens).
+- [x] Zweiter Teil (2026-12-08): Der Maintainer stellte die Schrift auf Outfit, setzte einen Checkpoint und markierte den Button „Feierabend“ mit dem Wunsch nach Herbstfarben. Der Agent benannte die Änderung (`fontBody`, `fontTitle`) und übertrug die Absicht auf das ganze Theme (Akzent, Statusfarben, Flächen, Text, hell und dunkel); der Maintainer nahm den Look an.
+- [x] `theme.css` aus dem Mockup in einer leeren Vue-App (`tmp/abnahme-export-app`, Screen „Heute“, Chromium): Desktop hell und dunkel pixelgleich; alle berechneten Stile der 131 Elemente gleich. Im 390-px-Rahmen des Mockups weichen nur die vier Außenecken ab (Schatten des Rahmens).
 - Befunde, die in Schritt 8 behoben werden:
   - **„Reset“ im Editor setzte im Mockup auf den nackten Standard und überschrieb `theme.json`.** Das Theme des Mockups lebt nur in der Schicht des Editors; „ohne Editor“ ist dort der Standard. Führt zu den Schritten 7 und 8.
   - Der MCP-Server wurde nicht benutzt: Der Agent wollte keine `.mcp.json` ins Repository legen und nahm die HTTP-Brücke.
   - Ein Mockup innerhalb eines pnpm-Workspace braucht `pnpm install --ignore-workspace`; das steht nirgends.
   - `CoarTimePicker` ist exportiert, aber nicht dokumentiert (vorgeschlagene Aufgabe `9g7z`).
+- Befunde aus dem zweiten Teil:
+  - Fürs Kit, gesammelt in der vorgeschlagenen Aufgabe `vz8p`: Der Handy- und der Tablet-Rahmen zeigen die Schriftgrößen des Desktops, weil die Bibliothek Titel nach der Fensterbreite verkleinert (`h1` 32 px im Rahmen, 20 px auf einem echten Handy); kein Tool benennt oder löscht einen Checkpoint; eine Schrift, die das Theme nennt, lädt das Mockup nicht von selbst; das Format `light-dark(…)` steht nirgends; die Tools erreichen die zuletzt geöffnete Seite.
+  - Für Schritt 9: Tertiärer Text und die neutralen Rahmen sind im Editor nicht erreichbar; der Agent tauschte deshalb in den Screens ein Token.
+  - Avatare behalten ihre festen Farben und sind darauf schlecht lesbar (vorgeschlagene Aufgabe `vsm2`).
 
 ### 7. Checkpoints im Theme Editor – `feat(ui): checkpoints in the theme editor, and no reset button (Preview)`
 
@@ -165,9 +169,79 @@ Mit Blick auf Schritt 9 gebaut: Die Checkpoint-Logik hängt am Zustand und am Co
 
 Eigener Abschnitt mit eigener Durchsicht, bevor gebaut wird. Ziel des Maintainers: Viele Tokens sind im Editor nicht erreichbar; kommen sie dazu, muss das Panel leichter zu überblicken sein als heute.
 
-- [ ] Inventur: welche `--coar-*`-Eingaben es gibt (rund 1365 Variablen in `styles/tokens`, davon die Eingaben eines Role Themes), welche der Editor heute anbietet (37 Regler, 25 „Values of this theme“, Paletten- und Semantik-Ebene) und welche fehlen; je fehlender Eingabe: gehört sie in ein Theme oder ist sie Sache einer einzelnen Komponente.
-- [ ] Vorschlag zur Durchsicht: Gliederung nach Absicht (Marke, Form, Raum, Schrift, Tiefe, Bewegung, Komponenten), Suche, was „Advanced“ ist, wie der Editor aussieht.
-- [ ] Umsetzung: Das Panel entsteht aus den Reglern als Daten (`THEME_CONTROLS`), sodass ein neuer Regler ein Eintrag ist und kein Stück Template. Der Controller und der MCP-Server bekommen neue Regler damit ohne weiteres Zutun.
+- [x] Inventur (9.1).
+- [x] Vorschlag zur Durchsicht (9.2 bis 9.5), mit einer anklickbaren Skizze des Panels unter `tmp/editor-vorschlag/index.html` (nicht im Repository). Vom Maintainer am 2026-12-08 freigegeben: eigener Look, alle 34 Eingaben, Presets als Kacheln.
+- [ ] Umsetzung (9.6).
+
+#### 9.1 Inventur
+
+- **Tokens:** 1359 `--coar-*`-Namen sind in `styles/tokens` deklariert, 450 davon lesen Komponenten. Ein Theme der Bibliothek (Enterprise) setzt 168.
+- **Editor heute:** 89 Eingaben in drei Mechaniken: 37 Regler (`THEME_CONTROLS`), 25 „Values of this theme“ (`ROLE_VALUE_GROUPS`) und 27 Farbrollen (`SEMANTIC_GROUPS`).
+- **Panel heute:** 13 Abschnitte. Schrift steht an zwei Stellen (Familien unter „Typography“, Größen unter „Values of this theme“), Größen und Höhen nur unter „Values of this theme“. Ein Radius ist je nach Abschnitt ein Schieber, eine Auswahlliste oder ein eigener Baustein.
+- **Bauart:** Das Panel benutzt `THEME_CONTROLS` nicht. Rund 220 Zeilen Template sind je Regler von Hand geschrieben; ein neuer Regler berührt drei Stellen (`DEFAULTS` mit seinem Ref, `SCALE_TOKENS`/`COMPONENT_TOKENS` mit `DETAILS`, das Template).
+- **Aussehen:** Das Panel folgt dem Theme, das es bearbeitet. Mit runden, hohen Reglern (Playful) schneiden seine eigenen Auswahlfelder ab („Acce“, „Gree“; die Stufe ist nicht mehr lesbar). Textfelder zeigen Rohwerte wie `var(--coar-sp…` und `initial`.
+
+#### 9.2 Was dazukommt
+
+Regel: Ein Regler kommt dazu, wenn Komponenten das Token lesen und ein Theme es sinnvoll setzt. 34 Eingaben erfüllen das; 29 davon führt der Vertrag eines Role Themes schon (`role-input-defaults.ts`, `enterprise-theme.ts`) und brauchen nur einen Eintrag in der Liste.
+
+| Abschnitt | Neu | Gelesen von Komponenten (Stellen) |
+| --- | --- | --- |
+| Surfaces & text | Text tertiär und deaktiviert, Icons primär und sekundär, Rahmen und starker Rahmen | Text tertiär 78, Rahmen 84, Icons 29 und 31 |
+| Shape | Radius von Checkbox und Sidebar-Eintrag | je Komponente |
+| Space & size | Abstand XXS, Innenabstand von Card und Dialog | XXS 26 |
+| Type | Zeilenhöhe, Gewicht von Fett; Größen von Display, Title, Subtitle, Heading, Subheading und zwei Gewichte | über die Klassen `coar-title`, `coar-heading` … der Apps |
+| Depth | Stärke der Schatten (eine Eingabe für alle Stufen), Breite und Abstand des Fokusrings | Schattenfarbe in 14 Stufendefinitionen, Fokusbreite 19 |
+| Motion | Verlauf der Übergänge | `--coar-ease-out` 151 |
+| Components | Menü, Sidebar, Data Grid, Switch, Navbar, Pagination: was Enterprise heute selbst setzt | je Komponente |
+
+Fünf der 34 liegen außerhalb des Vertrags (`--coar-spacing-xxs`, `--coar-shadow-color`, `--coar-focus-width`, `--coar-focus-offset`, `--coar-ease-out`). Sie werden Regler wie die Radius- und Abstandsskala heute. Hält einer davon an verschachtelten Grenzen (`.coar-mobile`, `CoarThemeScope`, hell/dunkel) nicht, entfällt er und wird gemeldet.
+
+Bewusst nicht:
+
+- **Rahmenbreiten:** Komponenten schreiben `1px` fest; `--coar-stroke-width-*` liest keine. Ein Regler würde nichts ändern, das wäre zuerst eine Änderung der Komponenten.
+- **Die Grundskala der Schriftgrößen** (`--coar-font-size-*`): Komponenten lesen fast nur die Rollen (`--coar-field-font-size` 73 Stellen, `--coar-ui-font-size` 42, `--coar-caption-font-size` 30); die Skala selbst kaum (außer XS höchstens 4 Stellen).
+- **Die Definition der einzelnen Schattenstufen und `z-index`.**
+- **Die rund 600 Tokens einzelner Komponenten**, soweit kein Theme der Bibliothek sie setzt.
+
+#### 9.3 Gliederung
+
+Acht Abschnitte nach Absicht statt dreizehn nach Mechanik. „Values of this theme“ entfällt: Jeder Wert steht bei seinem Thema.
+
+| Abschnitt | Inhalt | Kommt aus |
+| --- | --- | --- |
+| Brand | Akzent und Statusfarben mit Palette und Schriftfarbe; Advanced: wo jede Farbe benutzt wird | Brand, Semantic colors |
+| Surfaces & text | Flächen, Text, Icons, Linien, je hell und dunkel | Values of this theme |
+| Shape | Radius-Skala; welche Stufe jede Komponente nimmt | Radius scale, die Radien aus Inputs, Buttons, Tags, Cards, Overlays, Dialogs |
+| Space & size | Abstandsskala, Dichte, Höhen der Regler, Feld-Innenabstand, Innenabstände von Panel, Card, Dialog | Spacing scale, Inputs, Values of this theme |
+| Type | Familien, Größen, Gewichte, Zeilenhöhe; Überschriften und Titel | Typography, Values of this theme |
+| Depth | Schatten (Stärke, Stufe je Komponente), Fokusring | die Schatten aus Cards, Overlays, Dialogs; Values of this theme |
+| Motion | Tempo, Verlauf | Motion |
+| Components | Was nur eine Komponente betrifft | neu |
+
+Hell oder dunkel wählt man im Kopf des Panels, nicht mehr unter „Brand“. Die Abschnitts-Ids von `open()` und `open_editor` ändern sich damit; die heutigen (`radius`, `spacing`, `inputs` …) bleiben als Verweise auf den neuen Abschnitt gültig.
+
+#### 9.4 Suche, „Changed“, Advanced
+
+- **Suche:** ein Feld über den Abschnitten. Es findet Regler über Namen, Abschnitt, Token (`--coar-focus`) und Stichwörter wie den Namen der Komponente („button“ findet Radius, Höhe, Gewicht und Farbe der Buttons). Abschnitte ohne Treffer verschwinden, die mit Treffern klappen auf.
+- **„Changed“:** zeigt nur, was vom Preset abweicht, mit der Anzahl am Knopf und je Abschnitt. Das beantwortet „was habe ich verstellt“ auch ohne Agent.
+- **Advanced:** Ein Regler ist Basic, wenn er viele Komponenten auf einmal ändert und in einem Gestaltungsauftrag vorkäme (Akzent, Radius der Buttons, Höhe der Regler). Advanced ist eine einzelne Stufe am Rand einer Skala, eine einzelne Komponente oder eine Farbrolle. Ohne den Schalter zeigt das Panel rund die Hälfte; jeder Abschnitt nennt, wie viele weitere er hat. Die Suche und „Changed“ sehen immer alles.
+
+#### 9.5 Aussehen
+
+- **Eigener Look:** Das Panel ist ein Werkzeug um das Design, wie die Leiste des Mockups, und folgt dem bearbeiteten Theme nicht mehr: eigene Schrift, Größen und Radien, hell oder dunkel nach dem Schema der Seite.
+- **Eine Zeilenform:** Name links, Regler rechts, Zurück-Pfeil am Rand, nur sichtbar, wenn der Wert abweicht. Sechs Arten von Reglern: Farbe, Farbpaar (hell/dunkel), Schieber mit Zahl, Stufenwahl, Auswahl, Zahl mit Einheit.
+- **Stufen direkt wählbar:** Radius (0 bis Full) und Schatten (None bis XL) als Reihe von Knöpfen statt als Auswahlliste; der Stand aller Komponenten ist auf einen Blick zu sehen.
+- **Lesbare Werte:** „Spacing M“ statt `var(--coar-spacing-m)`, „from Height M“ statt `initial`. Ein Rohwert bleibt in Advanced eingebbar.
+- **Presets als Kacheln** in zwei Spalten mit drei Farbfeldern, einklappbar: Die Regler beginnen ohne Scrollen. Die Tabs „Presets“ und „Checkpoints“ bleiben.
+
+#### 9.6 Umsetzung
+
+Drei Pull Requests, jeder für sich prüfbar:
+
+- [x] **`feat(ui)`: eine Liste für alle Eingaben (Preview).** `THEME_INPUTS` (`editor.inputs`) führt die 37 Regler, die 25 „Values of this theme“ und die 27 Farbrollen; jeder Eintrag trägt `source` (der Teil eines Patches, der ihn setzt), Abschnitt, Gruppe, Stufe (Basic/Advanced), Art mit Format, Tokens und Stichwörter. `setState` prüft `roleValues` und `semantic` gegen diese Liste, `describe_theme_controls` gibt sie statt der zwei bisherigen Listen aus. `editor.controls` und `editor.roleValues` bleiben, ebenso `theme.json`, Checkpoints und `setState`. Keine sichtbare Änderung: Abschnitt und Gruppe nennen das Panel, wie es heute ist, und wechseln mit dem nächsten Pull Request. Abweichung vom Vorschlag: `feat` statt `refactor`, weil ein neues Mitglied der öffentlichen Schnittstelle dazukommt.
+- [ ] **`feat(ui)`: das neue Panel (Preview).** Abschnitte, Suche, „Changed“, Advanced und der eigene Look, gerendert aus der Liste mit einer Komponente je Reglerart. Ändert die vier `--default-`-Baselines der zwei Panel-Stories (`compact-interaction-theme-editor-open`, `compact-interaction-palette-editor-open`): braucht dafür das OK des Maintainers wie in #128.
+- [ ] **`feat(ui)`: die 34 neuen Eingaben**, je ein Eintrag der Liste, mit Tests an den verschachtelten Grenzen für die fünf außerhalb des Vertrags. Dazu die Doku des Editors und „Look gestalten“, der Agent Skill (`pnpm skill:sync`) und der Skill `cocoar-mockup` (Abschnittsnamen, neue Eingaben).
 
 ### 10. Presets von Grund auf neu
 

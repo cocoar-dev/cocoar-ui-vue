@@ -263,6 +263,21 @@ editor.controls.find((control) => control.id === 'buttonRadius');
 //   tokens: ['--coar-button-radius'], … }
 ```
 
+`editor.inputs` is everything of a theme that is set by name, as one list: the controls, the entries of "Values of this theme" and the semantic roles. An input has what a control has, and says how a patch sets it:
+
+| Field | Says |
+|-------|------|
+| `source` | The part of the state that takes its value: `controls` (by `id`), `roleValues` or `semantic` (by token, which is the `id` there). |
+| `type` | The types of a control, `css` for a value of the theme (with `format`: `length`, `number`, or `color-pair` for `light-dark(#rrggbb, #rrggbb)`), `palette-step` for a semantic role (with `palettes` and `steps`). |
+| `section`, `group` | Where the panel shows it. |
+| `level` | `basic` for what changes many components at once, `advanced` for a step at the edge of a scale, one component or one colour role. |
+| `keywords` | Other words to find it by, such as the components it changes. |
+
+```ts
+editor.inputs.filter((input) => input.level === 'basic' && input.keywords.includes('button'));
+// accent, density, buttonRadius, --coar-ui-font-size, --coar-ui-font-weight, the control heights …
+```
+
 ### Reading and changing
 
 ```ts
@@ -321,7 +336,7 @@ editor.open('cards');   // opens the panel with the Cards section in view
 editor.close();
 ```
 
-`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls. Every control names its section.
+`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls. Every control and every other input names its section.
 
 ### Checkpoints
 

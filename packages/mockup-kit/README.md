@@ -105,7 +105,7 @@ How an agent goes about it, from the first question to the files it hands over, 
 | Tool | Does |
 |------|------|
 | `mockup_status` | Is the dev server running, is the page open, where are the files |
-| `describe_theme_controls` | Presets, every control with type, range or options and default, sections, screens, devices |
+| `describe_theme_controls` | Presets, every input of a theme (controls, single values, colour roles) with type, range, options or format and default, sections, screens, devices |
 | `get_theme` | The theme and what the page shows; from `theme.json` when no page is open |
 | `set_theme` | Applies a patch to the theme (validated, whole or not at all) and says whether it was saved; `show` opens the section of the editor it concerns |
 | `apply_preset`, `reset_theme` | Loads a preset; removes every change (the look without any theme) |

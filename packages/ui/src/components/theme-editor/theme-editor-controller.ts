@@ -1,14 +1,16 @@
 import { effectScope, nextTick, watch, type EffectScope, type Ref } from 'vue';
 import { COLOR_STEPS } from '../../theme/palette-inputs';
 import type { CoarRoleTheme } from '../../theme/role-theme';
-import { THEME_CONTROLS, type CoarThemeControl, type CoarThemeControlId } from './theme-controls';
+import {
+  THEME_CONTROLS, THEME_INPUTS, type CoarThemeControl, type CoarThemeControlId, type CoarThemeInput, type CoarThemeInputLevel,
+} from './theme-controls';
 import {
   addCheckpoint, checkpointItems, checkpointList, findCheckpoint, onCheckpointsChange, removeCheckpoint, renameCheckpoint,
   replaceCheckpoints, themeText, useCheckpointStore,
   type CoarThemeCheckpoint as Checkpoint, type CoarThemeCheckpointAuthor, type CoarThemeCheckpointStore,
 } from './theme-editor-checkpoints';
 import {
-  appControlState, CONTROL_KEYS, CONTROL_REFS, DEFAULTS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_GROUPS, SEMANTIC_PALETTES,
+  appControlState, CONTROL_KEYS, CONTROL_REFS, DEFAULTS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_PALETTES,
   SEMANTIC_STEPS, appOwnsScheme, appWrites, applyPreset as loadPreset, applyTokens, darkPaletteOverrides, darkSemanticOverrides, editedRoleTheme,
   editorMounted, fieldPaddingXEnabled, isDark, isOpen, paletteOverrides, panelRequest, presetId, readControls,
   reset as resetEditor, roleOverrides, schemeColorOverrides, semanticOverrides, themeFileCss,
@@ -18,7 +20,10 @@ import type { StepOverride } from './CoarPaletteEditor.vue';
 import type { SchemeValues, ThemeScheme } from './scheme-values';
 import { cleanFontFamily } from './font-preview';
 
-export type { CoarThemeControl, CoarThemeControlId, PaletteKey, PanelSection, SemanticOverride, StepOverride, ThemeScheme };
+export type {
+  CoarThemeControl, CoarThemeControlId, CoarThemeInput, CoarThemeInputLevel, PaletteKey, PanelSection, SemanticOverride, StepOverride,
+  ThemeScheme,
+};
 export type { CoarThemeCheckpointAuthor, CoarThemeCheckpointStore };
 
 /** The values of the controls; `fieldPaddingX: null` leaves every field its own padding. */
@@ -128,6 +133,11 @@ export interface CoarThemeEditorPresetInfo {
 export interface CoarThemeEditorController {
   /** The controls as data: type, range or options, default, tokens. */
   readonly controls: readonly CoarThemeControl[];
+  /**
+   * Everything of a theme that is set by name, as one list: the controls, the values of the loaded
+   * theme and the colour roles. `source` names the part of a patch that takes each one.
+   */
+  readonly inputs: readonly CoarThemeInput[];
   readonly presets: readonly CoarThemeEditorPresetInfo[];
   /** The values of the loaded theme the panel offers under "Values of this theme". */
   readonly roleValues: typeof ROLE_VALUE_GROUPS;
@@ -200,8 +210,10 @@ function wholeTheme(theme: CoarThemeEditorTheme): CoarThemeEditorPatch {
 
 // ── Checking a patch ──────────────────────────────────────────
 const CONTROL_BY_ID = new Map(THEME_CONTROLS.map((control) => [control.id, control]));
-const SEMANTIC_TOKENS = new Set(SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
-const ROLE_VALUE_TOKENS = new Set(ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
+const inputIds = (source: CoarThemeInput['source']) =>
+  new Set(THEME_INPUTS.filter((input) => input.source === source).map((input) => input.id));
+const SEMANTIC_TOKENS = inputIds('semantic');
+const ROLE_VALUE_TOKENS = inputIds('roleValues');
 const SCHEME_COLOR_TOKEN = new RegExp(`^--coar-(theme|text-on)-(${PALETTE_KEYS.join('|')})$`);
 const HEX = /^#[\da-f]{6}$/i;
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -472,6 +484,7 @@ const checkpoints: CoarThemeEditorCheckpoints = {
 
 const controller: CoarThemeEditorController = {
   controls: THEME_CONTROLS,
+  inputs: THEME_INPUTS,
   presets: PRESETS.map(({ id, label, description, values }) => ({
     id, label, description,
     controls: controlValues(values, values.fieldPaddingX !== DEFAULTS.fieldPaddingX),
