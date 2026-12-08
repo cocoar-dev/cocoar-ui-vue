@@ -5,7 +5,6 @@ import {
   hasEditorChanges, initThemeEditorState, isDark, radiusM, reset, resetRoleValue, roleTheme, roleValue, setRoleValue,
   themeFileCss,
 } from './theme-editor-state';
-import { COMPACT_THEME } from '../../theme/compact-theme';
 import { ENTERPRISE_THEME } from '../../theme/enterprise-theme';
 import { serializeRoleTheme } from '../../theme/role-theme';
 
@@ -114,15 +113,15 @@ describe('theme editor export', () => {
 });
 
 describe('theme editor presets on one value contract', () => {
-  const compact = PRESETS.find((preset) => preset.id === 'compact')!;
+  const workbench = PRESETS.find((preset) => preset.id === 'workbench')!;
   const live = () => document.getElementById('coar-theme-editor')?.textContent ?? '';
 
-  it('loads Compact as values on the editor scope, without the compatibility class', () => {
+  it('loads Workbench as values on the editor scope, without the compatibility class', () => {
     initThemeEditorState(true, null);
-    applyPreset(compact);
-    expect(roleTheme.value).toBe(COMPACT_THEME);
-    // The same text as the `.coar-compact` entry, in the same cascade layer.
-    expect(live()).toBe(`@layer cocoar.tokens {\n${serializeRoleTheme('.coar-theme-editor', COMPACT_THEME)}}\n`);
+    applyPreset(workbench);
+    expect(roleTheme.value).toBe(workbench.roleTheme);
+    // The same serializer and cascade layer as the `.coar-compact` entry.
+    expect(live()).toBe(`@layer cocoar.tokens {\n${serializeRoleTheme('.coar-theme-editor', workbench.roleTheme)}}\n`);
     expect(live().split('@scope')[0]).not.toContain('.coar-compact');
     expect(live()).toContain('@scope (.coar-theme-editor) to (:scope');
     expect(document.documentElement.classList.contains('coar-theme-editor')).toBe(true);
@@ -131,7 +130,7 @@ describe('theme editor presets on one value contract', () => {
 
   it('writes the same theme for the live scope and the download', async () => {
     initThemeEditorState(true, null);
-    applyPreset(compact);
+    applyPreset(workbench);
     setRoleValue('--coar-ui-font-size', '15px');
     fontBody.value = 'Nunito';
     accent.value = '#a21caf';
@@ -154,10 +153,10 @@ describe('theme editor presets on one value contract', () => {
 
   it('repeats a changed derived token on the boundaries inside the scope', async () => {
     initThemeEditorState(true, null);
-    applyPreset(compact);
+    applyPreset(workbench);
     setRoleValue('--coar-menu-radius', '14px');
     await nextTick();
-    expect(live()).toMatch(/\.coar-theme-editor,\n\.coar-theme-editor :where\([^)]*\.coar-mobile[^)]*\) \{\n {2}--coar-menu-radius: 14px;\n\}/);
+    expect(live()).toMatch(/\.coar-theme-editor,\n\.coar-theme-editor :where\([^)]*\.coar-mobile[^)]*\) \{[^}]*\n {2}--coar-menu-radius: 14px;\n/);
     // The edit replaces the input, both in the legacy fallback and scoped rules.
     setRoleValue('--coar-panel-radius', '10px');
     await nextTick();
@@ -171,17 +170,17 @@ describe('theme editor presets on one value contract', () => {
     ['--coar-text-neutral-primary', 'light-dark(#123456, #abcdef)', '#112233'],
   ])('uses one serializer for the preset role %s, edits and resets in live and exported themes', async (token, presetValue, editedValue) => {
     const theme = {
-      ...COMPACT_THEME,
-      roles: { [token]: presetValue },
+      ...workbench.roleTheme,
+      roles: { ...workbench.roleTheme.roles, [token]: presetValue },
     };
     initThemeEditorState(true, null);
-    applyPreset({ ...compact, roleTheme: theme });
+    applyPreset({ ...workbench, roleTheme: theme });
     expect(roleValue(token)).toBe(presetValue);
     expect(live()).toBe(`@layer cocoar.tokens {\n${serializeRoleTheme('.coar-theme-editor', theme)}}\n`);
 
     setRoleValue(token, editedValue);
     await nextTick();
-    const edited = { ...theme, roles: { [token]: editedValue } };
+    const edited = { ...theme, roles: { ...theme.roles, [token]: editedValue } };
     expect(live()).toBe(`@layer cocoar.tokens {\n${serializeRoleTheme('.coar-theme-editor', edited)}}\n`);
     const file = themeFileCss('acme');
     expect(file.slice(file.indexOf('@layer')).replaceAll('.coar-theme--acme', '.coar-theme-editor'))
@@ -199,17 +198,17 @@ describe('theme editor presets on one value contract', () => {
 
   it('resets one value to the loaded preset', async () => {
     initThemeEditorState(true, null);
-    applyPreset(compact);
+    applyPreset(workbench);
     setRoleValue('--coar-ui-font-size', '15px');
     await nextTick();
     resetRoleValue('--coar-ui-font-size');
     await nextTick();
     expect(live()).toContain('  --coar-ui-font-size: 13px;');
     expect(baseline.value.fontBody).toBe('Inter');
-    expect(baseline.value.accent).toBe('#334155');
+    expect(baseline.value.accent).toBe('#2563eb');
   });
 
-  it('gives Modern SaaS its complete model in the same layer as Compact', () => {
+  it('gives Product / SaaS its complete model in the same layer as Workbench', () => {
     initThemeEditorState(true, null);
     applyPreset(PRESETS.find((preset) => preset.id === 'saas')!);
     expect(roleTheme.value).toBe(PRESETS.find((preset) => preset.id === 'saas')!.roleTheme);
@@ -226,7 +225,7 @@ describe('theme editor presets on one value contract', () => {
     const seen: string[] = [];
     const observer = new MutationObserver((records) => seen.push(...records.map((r) => r.attributeName ?? '')));
     observer.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
-    applyPreset(PRESETS.find((preset) => preset.id === 'compact')!);
+    applyPreset(workbench);
     await nextTick();
     await nextTick();
     expect(seen).toContain('style');
@@ -251,7 +250,7 @@ describe('theme editor presets on one value contract', () => {
     expect(hasEditorChanges.value).toBe(false);
     expect(live()).toBe('');
 
-    applyPreset(compact);
+    applyPreset(workbench);
     radiusM.value = 12;
     await nextTick();
     expect(hasEditorChanges.value).toBe(true);

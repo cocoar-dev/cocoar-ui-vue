@@ -19,6 +19,7 @@ export const SECTIONS = [
       'guide/migration-page-builder-3.md',
       'guide/migration-color-roles.md',
       'guide/migration-object-editor-values.md',
+      'guide/migration-theme-presets.md',
     ],
   },
   {

@@ -405,11 +405,13 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
           <button
             v-for="preset in PRESETS"
             :key="preset.id"
-            class="te-preset-card" type="button" :title="preset.description"
-            @click="applyPreset(preset)"
+            class="te-preset-card" :class="{ 'te-preset-card--default': preset.id === 'enterprise' }"
+            type="button" :title="preset.description"
+            @click="applyPreset(preset, { previewFonts: true })"
           >
             <span class="te-preset-sample" :style="presetSample(preset)" aria-hidden="true"></span>
             <span class="te-preset-name">{{ preset.label }}</span>
+            <span v-if="preset.id === 'enterprise'" class="te-preset-note" aria-hidden="true">Library default</span>
             <span class="te-visually-hidden">{{ preset.description }}</span>
           </button>
         </div>
@@ -817,8 +819,10 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
   text-align: left; cursor: pointer;
 }
 .te-preset-card:hover { border-color: var(--te-accent); background: var(--te-accent-soft); }
+.te-preset-card--default { grid-column: 1 / -1; }
 .te-preset-sample { width: 22px; height: 14px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
 .te-preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.te-preset-note { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--te-muted); }
 .te-preset-desc { font-size: 11px; color: var(--te-muted); }
 
 .te-checkpoints { margin-top: 8px; }

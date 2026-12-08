@@ -59,14 +59,14 @@ test('a tool reads what there is and changes the theme; the page and the files f
     presentation: { screen: 'Orders', device: 'desktop' },
   });
   expect(described.body.value.inputs.map((input: { id: string }) => input.id)).toEqual(expect.arrayContaining(['buttonRadius', '--coar-ui-font-size', '--coar-background-accent-hover']));
-  expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'playful', 'minimal', 'compact']);
+  expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']);
 
-  const changed = await call(page.request, 'setState', [{ preset: 'playful', controls: { accent: '#0f766e' } }]);
-  expect(changed.body).toMatchObject({ ok: true, value: { saved: true, theme: { preset: 'playful', controls: { accent: '#0f766e' } } } });
+  const changed = await call(page.request, 'setState', [{ preset: 'mobile', controls: { accent: '#0f766e' } }]);
+  expect(changed.body).toMatchObject({ ok: true, value: { saved: true, theme: { preset: 'mobile', controls: { accent: '#0f766e' } } } });
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '999px');
   expect(await accentOf(page)).toBe('#0f766e');
 
-  await expect.poll(savedTheme).toMatchObject({ preset: 'playful', controls: { accent: '#0f766e' } });
+  await expect.poll(savedTheme).toMatchObject({ preset: 'mobile', controls: { accent: '#0f766e' } });
   expect(await savedTheme()).not.toHaveProperty('scheme');
   await expect.poll(() => readFile(cssFile, 'utf8').catch(() => '')).toContain('.coar-theme--playground');
   expect(await readFile(cssFile, 'utf8')).toContain('#0f766e');
@@ -112,14 +112,14 @@ test('what somebody changes in the panel is saved, and is there again after a re
   // A section the panel had before leads to where its controls are now.
   await call(page.request, 'open', ['buttons']);
   await expect(page.locator('[data-te-section="shape"]')).toHaveAttribute('open', '');
-  await page.locator('.te-preset-card', { hasText: 'Minimal' }).click();
+  await page.locator('.te-preset-card', { hasText: 'Swiss / Minimal' }).click();
 
-  await expect.poll(async () => (await savedTheme())?.preset).toBe('minimal');
+  await expect.poll(async () => (await savedTheme())?.preset).toBe('swiss');
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '0px');
 
   await page.reload();
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '0px');
-  await expect.poll(async () => (await call(page.request, 'getState')).body.value?.theme.preset).toBe('minimal');
+  await expect.poll(async () => (await call(page.request, 'getState')).body.value?.theme.preset).toBe('swiss');
 });
 
 test('a theme file written by hand reaches the open page; a broken one is shown and kept', async ({ page }) => {
@@ -141,8 +141,8 @@ test('a theme file written by hand reaches the open page; a broken one is shown 
   await expect(page.locator('.cmk-notice')).toContainText('changes are not saved until theme.json is fixed or removed');
   await expect(page.locator('.cmk-notice')).toContainText('controls.accent');
   // The change is shown, and the answer says that it is not saved.
-  await expect.poll(async () => (await call(page.request, 'applyPreset', ['playful'])).body.value)
-    .toMatchObject({ saved: false, problem: expect.stringContaining('controls.accent'), theme: { preset: 'playful' } });
+  await expect.poll(async () => (await call(page.request, 'applyPreset', ['mobile'])).body.value)
+    .toMatchObject({ saved: false, problem: expect.stringContaining('controls.accent'), theme: { preset: 'mobile' } });
   await page.waitForTimeout(500);
   expect(await readFile(themeFile, 'utf8')).toBe(broken);
 
@@ -150,7 +150,7 @@ test('a theme file written by hand reaches the open page; a broken one is shown 
   const notJson = '{ "preset": "saas", }\n';
   await writeFile(themeFile, notJson);
   await expect(page.locator('.cmk-notice')).toContainText('not valid JSON');
-  await call(page.request, 'applyPreset', ['minimal']);
+  await call(page.request, 'applyPreset', ['swiss']);
   await page.waitForTimeout(500);
   expect(await readFile(themeFile, 'utf8')).toBe(notJson);
   await page.reload();
@@ -190,7 +190,7 @@ test('a second page follows the first, and neither saves over the other', async 
   await expect(second.locator('[data-mockup-frame] [data-screen]')).toBeVisible();
   // The page that opened last answers the calls.
   await expect.poll(async () => {
-    await call(page.request, 'setState', [{ preset: 'playful', controls: { accent: '#0f766e' } }]);
+    await call(page.request, 'setState', [{ preset: 'mobile', controls: { accent: '#0f766e' } }]);
     return accentOf(second);
   }).toBe('#0f766e');
   await expect.poll(() => accentOf(page)).toBe('#0f766e');
@@ -202,7 +202,7 @@ test('a second page follows the first, and neither saves over the other', async 
   await page.locator('[data-te-section="motion"] > summary').click();
   await page.locator('[data-te-section="motion"] input[type=range]').fill('2');
   await expect.poll(async () => (await savedTheme())?.controls).toMatchObject({ motionScale: 2, accent: '#0f766e' });
-  expect((await savedTheme()).preset).toBe('playful');
+  expect((await savedTheme()).preset).toBe('mobile');
   await expect.poll(async () => (await call(page.request, 'getState')).body.value.theme.controls.motionScale).toBe(2);
 });
 
@@ -234,7 +234,7 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   // The user adjusts it in the panel.
   await page.locator('[data-te-section="motion"] input[type=range]').fill('2');
   await expect.poll(async () => (await run('get_user_changes')).changes).toEqual([
-    { path: 'controls.motionScale', proposed: 1, now: 2 },
+    { path: 'controls.motionScale', proposed: 0.75, now: 2 },
   ]);
 
   await run('show', { screen: 'Settings', device: 'phone' });
@@ -249,11 +249,11 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   expect(await run('set_theme', { patch: { controls: { buttonRadius: 'var(--coar-radius-full)' } }, show: 'nowhere' }))
     .toMatchObject({ saved: true, warning: expect.stringMatching(/^The patch WAS applied; the editor was not opened/) });
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '999px');
-  expect((await run('get_user_changes')).changes).toEqual([{ path: 'controls.motionScale', proposed: 1, now: 2 }]);
+  expect((await run('get_user_changes')).changes).toEqual([{ path: 'controls.motionScale', proposed: 0.75, now: 2 }]);
 
   // The agent tries another direction and comes back to what the user had.
   const { checkpoint: tried } = await run('save_checkpoint', { name: 'With the user\'s motion' });
-  await run('apply_preset', { preset: 'minimal' });
+  await run('apply_preset', { preset: 'swiss' });
   expect(await run('restore_checkpoint', { id: tried.id })).toMatchObject({ saved: true, theme: { preset: 'saas', controls: { motionScale: 2 } } });
   expect(await run('list_checkpoints')).toMatchObject({ current: tried.id, checkpoints: [{ name: 'With the user\'s motion' }, { name: 'Proposal' }] });
 
@@ -261,12 +261,12 @@ test('the tools of the MCP server drive the open page and tell what the user cha
   await page.goto('about:blank');
   await expect.poll(() => run('get_theme').catch((error: Error) => error.message))
     .toMatchObject({ from: 'file', theme: { preset: 'saas', controls: { motionScale: 2 } } });
-  await expect(run('apply_preset', { preset: 'minimal' })).rejects.toThrow(/not open in a browser/);
+  await expect(run('apply_preset', { preset: 'swiss' })).rejects.toThrow(/not open in a browser/);
 });
 
 test('a mockup that opens with a theme can return to it: the starting point is not where it started', async ({ page }) => {
   await mkdir(dir, { recursive: true });
-  await writeFile(themeFile, JSON.stringify({ preset: 'minimal' }));
+  await writeFile(themeFile, JSON.stringify({ preset: 'swiss' }));
   await open(page);
   await expect.poll(async () => (await savedCheckpoints()).map(({ name, by }) => ({ name, by }))).toEqual([{ name: 'On opening', by: 'auto' }]);
 
@@ -279,11 +279,11 @@ test('a mockup that opens with a theme can return to it: the starting point is n
   // Also after a reload: the page then opens with no theme, which is nothing to return to.
   await page.reload();
   await expect.poll(async () => (await call(page.request, 'getPresentation')).status).toBe(200);
-  expect((await savedCheckpoints()).map(({ name, theme }) => [name, theme.preset])).toEqual([['On opening', 'minimal']]);
+  expect((await savedCheckpoints()).map(({ name, theme }) => [name, theme.preset])).toEqual([['On opening', 'swiss']]);
   await call(page.request, 'open', ['checkpoints']);
   // One click brings the theme back.
   await panel.locator('.te-checkpoint', { hasText: 'On opening' }).locator('.te-checkpoint-main').click();
-  await expect.poll(async () => (await savedTheme())?.preset).toBe('minimal');
+  await expect.poll(async () => (await savedTheme())?.preset).toBe('swiss');
   await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '0px');
 
   // Somebody sets their own; after a reload both are there, and "On opening" is still one.
@@ -298,7 +298,7 @@ test('a mockup that opens with a theme can return to it: the starting point is n
   await expect.poll(async () => (await savedTheme())?.preset).toBe('saas');
   await page.reload();
   await expect.poll(async () => (await savedCheckpoints()).map(({ name, theme }) => [name, theme.preset]))
-    .toEqual([['On opening', 'saas'], ['Mine', 'minimal']]);
+    .toEqual([['On opening', 'saas'], ['Mine', 'swiss']]);
 });
 
 test('a checkpoints file that cannot be used is kept, and the page says that nothing is saved', async ({ page }) => {

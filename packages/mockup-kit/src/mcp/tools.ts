@@ -223,7 +223,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
       inputSchema: {
         type: 'object',
         properties: {
-          patch: { type: 'object', description: 'For example { "preset": "playful", "controls": { "accent": "#0f766e", "buttonRadius": "var(--coar-radius-full)" } }' },
+          patch: { type: 'object', description: 'For example { "preset": "mobile", "controls": { "accent": "#0f766e", "buttonRadius": "var(--coar-radius-full)" } }' },
           show: { type: 'string', description: 'A section of the editor to open so the user sees where the change is (a "section" of describe_theme_controls), for example "shape".' },
         },
         required: ['patch'],

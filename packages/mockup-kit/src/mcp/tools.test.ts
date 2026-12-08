@@ -164,7 +164,7 @@ describe('the tools', () => {
     expect(await run('mockup_status')).toMatchObject({ ready: true, saving: false, warning: expect.stringMatching(/NOT saved.*not valid JSON/) });
     for (const result of [
       await run('set_theme', { patch: { controls: { accent: '#0f766e' } } }),
-      await run('apply_preset', { preset: 'playful' }),
+      await run('apply_preset', { preset: 'mobile' }),
       await run('reset_theme'),
     ]) expect(result).toMatchObject({ saved: false, warning: expect.stringMatching(/NOT saved.*not valid JSON/) });
   });
@@ -183,13 +183,13 @@ describe('the tools', () => {
 
   it('read the theme from the file only when no page can be asked at all', async () => {
     await expect(run('get_theme')).rejects.toThrow(/not running/);
-    writeFileSync(path.join(dir, 'theme.json'), '{ "preset": "minimal" }');
-    expect(await run('get_theme')).toEqual({ theme: { preset: 'minimal' }, from: 'file' });
+    writeFileSync(path.join(dir, 'theme.json'), '{ "preset": "swiss" }');
+    expect(await run('get_theme')).toEqual({ theme: { preset: 'swiss' }, from: 'file' });
 
     serverRuns();
     expect(await run('get_theme')).toMatchObject({ theme: { preset: 'saas' }, presentation: { screen: 'Orders' }, from: 'page' });
     page = null;
-    expect(await run('get_theme')).toEqual({ theme: { preset: 'minimal' }, from: 'file' });
+    expect(await run('get_theme')).toEqual({ theme: { preset: 'swiss' }, from: 'file' });
 
     // A page that is there but does not answer is a failure, not a reason to read old news.
     server = 'slow-page';
@@ -284,7 +284,7 @@ describe('the tools', () => {
 
     // The same for a preset, which replaces everything: nothing of it is the user's.
     await run('mark_proposal', { name: 'Second' });
-    await run('apply_preset', { preset: 'playful' });
+    await run('apply_preset', { preset: 'mobile' });
     expect(await run('get_user_changes')).toMatchObject({ changed: false, since: { id: 'c2', name: 'Second' }, changes: [] });
   });
 
@@ -302,14 +302,14 @@ describe('the tools', () => {
 
 describe('what differs between two themes', () => {
   const before = { preset: 'saas', controls: { accent: '#111111', radiusM: 4 }, palette: { light: {}, dark: {} }, roleValues: { a: '1px' } };
-  const after = { preset: 'playful', controls: { accent: '#111111', radiusM: 8 }, palette: { light: { accent: { 300: { l: 0.5, c: 0.1 } } }, dark: {} }, roleValues: {} };
+  const after = { preset: 'mobile', controls: { accent: '#111111', radiusM: 8 }, palette: { light: { accent: { 300: { l: 0.5, c: 0.1 } } }, dark: {} }, roleValues: {} };
 
   it('is one entry per value, by its place', () => {
     expect(themeChanges(before, after)).toEqual([
       { path: 'controls.radiusM', proposed: 4, now: 8 },
       { path: 'palette.light.accent.300.c', now: 0.1 },
       { path: 'palette.light.accent.300.l', now: 0.5 },
-      { path: 'preset', proposed: 'saas', now: 'playful' },
+      { path: 'preset', proposed: 'saas', now: 'mobile' },
       { path: 'roleValues.a', proposed: '1px' },
     ]);
   });

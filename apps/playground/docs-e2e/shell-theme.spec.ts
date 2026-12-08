@@ -93,7 +93,7 @@ test('off by default: presets change the components, never the VitePress frame',
   await open(page);
   await expect(page.locator('.VPNavBar').getByLabel(label)).not.toBeChecked();
   const plain = await settled(page);
-  await preset(page, 'Compact');
+  await preset(page, 'Workbench');
   await expect.poll(() => metrics(page)).toMatchObject({ frame: 36, fieldFont: '14px' });
   const compact = await settled(page);
   expect({ ...compact, frame: plain.frame, fieldFont: plain.fieldFont }).toEqual(plain);
@@ -116,7 +116,7 @@ test('on: the frame takes the theme, and Enterprise looks exactly like Reset', a
   expect(themed.bodyFont).not.toBe(plain.bodyFont);
   await preset(page, 'Enterprise');
   expect(await settled(page)).toEqual(themed);
-  await preset(page, 'Compact');
+  await preset(page, 'Workbench');
   await expect.poll(() => metrics(page)).toMatchObject({ proseFont: '14px', frame: 36, fieldFont: '14px' });
   await reset(page);
   expect(await settled(page)).toEqual(themed);
@@ -172,7 +172,7 @@ test('a PhoneFrame demo shows the preset of the Theme Editor without reloading',
   const before = await family();
   await frame.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(frame.getByRole('dialog', { name: 'Delete the event?', exact: true })).toBeVisible();
-  await preset(page, 'Compact');
+  await preset(page, 'Workbench');
   await expect(frame.locator('html')).toHaveClass(/coar-theme-editor/);
   await expect.poll(family).toBe('Inter');
   expect(before).not.toBe('Inter');

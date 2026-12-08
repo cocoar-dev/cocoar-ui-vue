@@ -54,7 +54,7 @@ for (const scheme of ['light', 'dark']) {
       document.documentElement.style.colorScheme = scheme;
     }, { scheme });
 
-    for (const preset of [null, 'enterprise', 'saas', 'playful', 'minimal', 'compact']) {
+    for (const preset of [null, 'enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']) {
       if (preset) {
         await page.evaluate(async ({ url, preset }) => {
           const state = await import(/* @vite-ignore */ url);

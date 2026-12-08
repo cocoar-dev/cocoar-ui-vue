@@ -46,8 +46,8 @@ describe('whether an input differs from the preset, and bringing it back', () =>
     resetInput(input('fieldPaddingX'), 'light');
     expect(fieldPaddingXEnabled.value).toBe(false);
 
-    // Playful has it on: off is then the change, and so is another width.
-    applyPreset(PRESETS.find((preset) => preset.id === 'playful')!);
+    // Mobile (App) has it on: off is then the change, and so is another width.
+    applyPreset(PRESETS.find((preset) => preset.id === 'mobile')!);
     expect(fieldPaddingXEnabled.value).toBe(true);
     const width = fieldPaddingX.value;
     fieldPaddingXEnabled.value = false;

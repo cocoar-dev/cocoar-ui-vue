@@ -2,7 +2,7 @@
 
 # Shaping the look of an app
 
-The default look of Cocoar is one of many. The same components become a sober back-office tool, a friendly consumer app or a dense dashboard by changing **values, not code**: a theme. This page says what a theme can change, how to arrive at one, and how it gets into your app.
+The default look of Cocoar is one of many. The same components become a sober back-office tool, a friendly mobile app, a publication or a dense workbench by changing **values, not code**: a theme. This page says what a theme can change, how to arrive at one, and how it gets into your app.
 
 A brand colour is the smallest part of it. A theme also sets how round, how spacious, how dense, how deep, in which typeface and how lively an app is.
 
@@ -15,13 +15,17 @@ The buttons load a preset into the [Theme Editor](../foundations/theming.md) of 
 ```vue
 <template>
   <div style="display: flex; flex-direction: column; gap: 16px;">
-    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-      <CoarSegmentedControl
-        :model-value="preset"
-        :options="presets"
-        aria-label="Preset"
-        @update:model-value="apply"
-      />
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;" role="group" aria-label="Preset">
+      <CoarButton
+        v-for="item in presets"
+        :key="item.value"
+        :variant="preset === item.value ? 'primary' : 'secondary'"
+        size="s"
+        :aria-pressed="preset === item.value"
+        @click="apply(item.value)"
+      >
+        {{ item.label }}
+      </CoarButton>
       <CoarButton variant="ghost" size="s" @click="editor.open('brand')">Open the editor</CoarButton>
       <CoarButton variant="ghost" size="s" :disabled="preset === null" @click="reset">Reset</CoarButton>
     </div>
@@ -61,7 +65,7 @@ The buttons load a preset into the [Theme Editor](../foundations/theming.md) of 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import {
-  CoarBadge, CoarButton, CoarCard, CoarCheckbox, CoarFormField, CoarNotice, CoarSegmentedControl,
+  CoarBadge, CoarButton, CoarCard, CoarCheckbox, CoarFormField, CoarNotice,
   CoarSelect, CoarSwitch, CoarTag, CoarTextInput,
 } from '@cocoar/vue-ui';
 import { useThemeEditorController } from '@cocoar/vue-ui/theme-editor';
@@ -105,11 +109,15 @@ A preset is a complete theme and a starting point. Pick the one closest to the p
 
 | Preset | Look | Fits |
 |--------|------|------|
-| `enterprise` | The default: precise, almost square corners (2 px controls, 3 px cards), Poppins with Inter titles, soft shadows, blue accent. | Business applications, admin tools, anything that should feel exact. |
-| `saas` | Enterprise with rounder corners: 4 px controls, 5 px cards and menus, 6 px dialogs. | Modern web products that want a softer first impression without changing density. |
-| `playful` | Pill buttons, very round cards and dialogs, more generous spacing and field padding, violet accent. | Consumer apps, onboarding, products for a broad audience. |
-| `minimal` | Every corner square, no shadows on cards, menus, popovers, dropdowns and toasts. | Tools where content matters and chrome should disappear; print-like, technical or editorial products. |
-| `compact` (Preview) | Smaller text in Inter, Slate accent and surfaces, 36 px controls and rows, 6 px control and 8 px panel radius. | Data-heavy screens: grids, calendars, dashboards. See [Compact presentation](../foundations/compact-presentation.md). |
+| `enterprise` | The library default: precise, almost square corners (2 px controls, 3 px cards), Poppins with Inter titles, soft shadows, blue accent. | Business applications, admin tools, anything that should feel exact. |
+| `saas` | Modern web product: Zinc surfaces, Geist, indigo accent, 8 px controls, 12 px cards, refined shadows, crisp `0.75×` motion. | Web apps, SaaS products, modern workspaces. |
+| `workbench` | Dense desktop tool built on [Compact presentation](../foundations/compact-presentation.md): Slate surfaces, Inter, 36 px controls and rows, flat cards separated by lines, fast `0.5×` motion. | Data-heavy screens: grids, calendars, dashboards, IDEs and back-office tools. |
+| `mobile-ios` | Grouped `#F2F2F7` / OLED `#000000` canvas, shadowless white/charcoal cards, `system-ui`, Apple HIG colours, 12 px radii, wide 48 px switch. | iOS-inspired web apps and PWAs — pair with [`.coar-mobile`](./mobile.md) for touch sizes and bottom sheets. |
+| `mobile` | Cross-platform mobile look: Onest, teal accent, pill buttons, 20 px cards, airy spacing, bouncy motion. | Consumer mobile apps and PWAs that share one look on iOS and Android — pair with [`.coar-mobile`](./mobile.md). |
+| `editorial` | Warm paper surfaces, Newsreader serif titles with DM Sans body, relaxed line height, terracotta accent, shadowless cards, calm `1.25×` motion. | Blogs, magazines, knowledge bases, long-form reading. |
+| `swiss` | Zero corners everywhere, no shadows, high-contrast neutral borders, Swiss signal red, linear `0.5×` motion. | Technical tools, Swiss-grid layouts, stark print-inspired products where chrome should disappear. |
+
+Migrating from the earlier `playful`, `minimal` or `compact` preset ids: see [Theme Editor presets](./migration-theme-presets.md).
 
 ## 2. Tune the controls
 
@@ -136,40 +144,40 @@ Each example is a preset plus a handful of values: what you would click in the e
 
 ### A public-service back office
 
-Sober, dense, nothing decorative. Square corners and no shadows come from `minimal`; a restrained blue, one neutral typeface, tighter controls and slightly smaller interface text do the rest.
+Sober, dense, nothing decorative. Square corners, Inter and no shadows come from `swiss`; a restrained blue and softer borders do the rest.
 
 ```ts
 editor.setState({
-  preset: 'minimal',
-  controls: { accent: '#1d4ed8', fontBody: 'Inter', fontTitle: 'Inter', density: 0.75 },
-  roleValues: { '--coar-ui-font-size': '13px' },
+  preset: 'swiss',
+  controls: { accent: '#1d4ed8' },
+  roleValues: { '--coar-border-neutral': 'light-dark(#cbd5e1, #334155)' },
 });
 ```
 
 ### A consumer app
 
-Friendly and soft. `playful` brings pill buttons, round cards and generous spacing; a warm accent, one rounded typeface for text and titles, deeper cards and slightly slower motion make it a product of its own.
+Friendly and soft. `mobile` brings pill buttons, round cards and generous spacing; a warm rose accent, Nunito for text and titles, and slightly deeper cards make it a product of its own.
 
 ```ts
 editor.setState({
-  preset: 'playful',
+  preset: 'mobile',
   controls: {
     accent: '#e11d48', fontBody: 'Nunito', fontTitle: 'Nunito',
-    cardShadow: 'var(--coar-shadow-l)', motionScale: 1.25,
+    cardShadow: 'var(--coar-shadow-m)', motionScale: 1.25,
   },
 });
 ```
 
-On phones, combine it with [`.coar-mobile`](./mobile.md): the theme decides the look, the mobile presentation the size of touch targets.
+On phones, combine it with [`.coar-mobile`](./mobile.md): the theme decides the look, the mobile presentation the size of touch targets and bottom-sheet behaviour.
 
 ### A data-heavy dashboard
 
-As much information per screen as stays readable. `compact` sets small type and 36 px rows; a teal accent, flat cards and still tighter rows suit a screen of grids and charts.
+As much information per screen as stays readable. `workbench` sets small Inter type, Slate surfaces, flat cards and 36 px rows; a teal accent and even tighter rows suit a screen of grids and charts.
 
 ```ts
 editor.setState({
-  preset: 'compact',
-  controls: { accent: '#0f766e', cardShadow: 'none' },
+  preset: 'workbench',
+  controls: { accent: '#0f766e' },
   roleValues: { '--coar-interactive-row-height': '32px' },
 });
 ```
@@ -190,7 +198,7 @@ The editor is a design tool, not a runtime dependency: its result is one CSS fil
    <html class="coar-theme--myapp">
    ```
 
-3. **Load the fonts** the theme names. The file starts with a comment that lists them. `@cocoar/vue-ui/fonts` ships Poppins and Inter, `@cocoar/vue-ui/fonts/compact` the Inter weights of Compact, `@cocoar/vue-ui/fonts/onest` Onest; any other family is yours to load.
+3. **Load the fonts** the theme names. The file starts with a comment that lists them. `@cocoar/vue-ui/fonts` ships Poppins and Inter, `@cocoar/vue-ui/fonts/compact` the Inter weights of Compact/Workbench, `@cocoar/vue-ui/fonts/onest` Onest; any other family (such as Geist, DM Sans or Newsreader) is yours to load.
 4. **Keep the state** (`editor.getState()`, plain JSON) next to the CSS if you want to continue in the editor later: `editor.setState(state)` loads it again.
 
 Details of the file, nested themes and `.coar-theme-none`: [Theme Editor, Exporting](../foundations/theming.md#exporting). For a brand colour alone, without a theme file, see [Theming](./theming.md).
