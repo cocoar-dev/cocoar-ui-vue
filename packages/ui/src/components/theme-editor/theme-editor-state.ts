@@ -77,7 +77,7 @@ export const editorMounted = ref(false);
 /** The parts of the panel, by the id a caller names to have one shown: its two tabs, then the sections of the controls. */
 export const PANEL_SECTIONS = [
   'presets', 'checkpoints',
-  'brand', 'surfaces', 'shape', 'space', 'type', 'depth', 'motion',
+  'brand', 'surfaces', 'shape', 'space', 'type', 'depth', 'motion', 'components',
 ] as const;
 export type PanelSection = (typeof PANEL_SECTIONS)[number];
 
@@ -728,9 +728,35 @@ export function applyPreset(preset: ThemePreset) {
 export interface RoleValueEntry {
   token: string;
   label: string;
-  /** `pair`: a `light-dark(<light>, <dark>)` colour. */
-  kind: 'length' | 'number' | 'pair';
+  /**
+   * `pair`: a `light-dark(<light>, <dark>)` colour. `choice`: one of `options`; any other CSS
+   * value is taken too, the options are what the panel offers.
+   */
+  kind: 'length' | 'number' | 'pair' | 'choice';
+  /** `length`: the pixels a slider of the panel reaches. */
+  range?: { min: number; max: number; step: number };
+  options?: { label: string; value: string }[];
 }
+
+const choice = (token: string, label: string, options: { label: string; value: string | number }[]): RoleValueEntry => ({
+  token, label, kind: 'choice', options: options.map((option) => ({ label: option.label, value: String(option.value) })),
+});
+const pixels = (token: string, label: string, min: number, max: number): RoleValueEntry =>
+  ({ token, label, kind: 'length', range: { min, max, step: 1 } });
+const weights = (...values: number[]) => values.map((value) => ({ label: String(value), value }));
+const WEIGHTS = weights(400, 500, 600, 700);
+const HEAVY_WEIGHTS = weights(400, 500, 600, 700, 800);
+const LINE_HEIGHT_OPTIONS = ['Tight', 'Snug', 'Normal', 'Relaxed', 'Loose']
+  .map((label) => ({ label, value: `var(--coar-line-height-${label.toLowerCase()})` }));
+const SPACING_STEP_OPTIONS = ['XXS', 'XS', 'S', 'M', 'L', 'XL']
+  .map((label) => ({ label, value: `var(--coar-spacing-${label.toLowerCase()})` }));
+/** What a transition can follow in place of the library's own curve. */
+const EASING_OPTIONS = [
+  { label: 'Standard', value: 'cubic-bezier(0, 0, 0.2, 1)' },
+  { label: 'Linear', value: 'var(--coar-ease-linear)' },
+  { label: 'In-out', value: 'var(--coar-ease-in-out)' },
+  { label: 'Bounce', value: 'var(--coar-ease-bounce)' },
+];
 
 /** The values of a role theme the editor offers, by what they change. */
 export const ROLE_VALUE_GROUPS: { label: string; entries: RoleValueEntry[] }[] = [
@@ -741,8 +767,17 @@ export const ROLE_VALUE_GROUPS: { label: string; entries: RoleValueEntry[] }[] =
       { token: '--coar-ui-font-size', label: 'Actions and labels', kind: 'length' },
       { token: '--coar-field-font-size', label: 'Field text', kind: 'length' },
       { token: '--coar-caption-font-size', label: 'Captions', kind: 'length' },
-      { token: '--coar-ui-font-weight', label: 'Action weight', kind: 'number' },
-      { token: '--coar-label-font-weight', label: 'Label weight', kind: 'number' },
+      choice('--coar-ui-font-weight', 'Action weight', WEIGHTS),
+      choice('--coar-label-font-weight', 'Label weight', WEIGHTS),
+      choice('--coar-body-bold-weight', 'Bold weight', HEAVY_WEIGHTS.slice(1)),
+      choice('--coar-body-base-line-height', 'Line height', LINE_HEIGHT_OPTIONS),
+      pixels('--coar-titles-display-size', 'Display', 24, 120),
+      pixels('--coar-titles-title-size', 'Title', 20, 96),
+      pixels('--coar-titles-subtitle-size', 'Subtitle', 16, 64),
+      pixels('--coar-headings-heading-size', 'Heading', 14, 48),
+      pixels('--coar-headings-subheading-size', 'Subheading', 12, 40),
+      choice('--coar-titles-title-weight', 'Title weight', HEAVY_WEIGHTS),
+      choice('--coar-headings-heading-weight', 'Heading weight', HEAVY_WEIGHTS),
     ],
   },
   {
@@ -757,6 +792,11 @@ export const ROLE_VALUE_GROUPS: { label: string; entries: RoleValueEntry[] }[] =
       { token: '--coar-content-gap', label: 'Content gap', kind: 'length' },
       { token: '--coar-control-radius', label: 'Control radius', kind: 'length' },
       { token: '--coar-panel-radius', label: 'Panel radius', kind: 'length' },
+      pixels('--coar-spacing-xxs', 'XXS', CONTROL_RANGES.spacing.min, CONTROL_RANGES.spacing.max),
+      choice('--coar-card-padding', 'Card padding', SPACING_STEP_OPTIONS),
+      choice('--coar-dialog-padding', 'Dialog padding', SPACING_STEP_OPTIONS),
+      choice('--coar-checkbox-radius', 'Checkboxes', RADIUS_OPTIONS),
+      choice('--coar-sidebar-item-radius', 'Sidebar items', RADIUS_OPTIONS),
     ],
   },
   {
@@ -767,11 +807,40 @@ export const ROLE_VALUE_GROUPS: { label: string; entries: RoleValueEntry[] }[] =
       { token: '--coar-background-neutral-tertiary', label: 'Surface, tertiary', kind: 'pair' },
       { token: '--coar-text-neutral-primary', label: 'Text', kind: 'pair' },
       { token: '--coar-text-neutral-secondary', label: 'Text, secondary', kind: 'pair' },
+      { token: '--coar-text-neutral-tertiary', label: 'Text, tertiary', kind: 'pair' },
+      { token: '--coar-text-neutral-disabled', label: 'Text, disabled', kind: 'pair' },
+      { token: '--coar-icon-neutral-primary', label: 'Icons', kind: 'pair' },
+      { token: '--coar-icon-neutral-secondary', label: 'Icons, secondary', kind: 'pair' },
       { token: '--coar-border-neutral-tertiary', label: 'Divider', kind: 'pair' },
+      { token: '--coar-border-neutral', label: 'Border', kind: 'pair' },
+      { token: '--coar-border-neutral-secondary', label: 'Border, strong', kind: 'pair' },
       { token: '--coar-border-input', label: 'Field outline', kind: 'pair' },
       { token: '--coar-focus-color', label: 'Focus ring', kind: 'pair' },
       { token: '--coar-surface-input-inline-hover', label: 'Inline field, hover', kind: 'pair' },
       { token: '--coar-surface-input-inline-active', label: 'Inline field, editing', kind: 'pair' },
+    ],
+  },
+  {
+    label: 'Focus and motion',
+    entries: [
+      pixels('--coar-focus-width', 'Focus ring width', 0, 6),
+      pixels('--coar-focus-offset', 'Focus ring offset', 0, 6),
+      choice('--coar-ease-out', 'Easing', EASING_OPTIONS),
+    ],
+  },
+  {
+    label: 'Components',
+    entries: [
+      pixels('--coar-menu-item-gap', 'Item gap', 0, 24),
+      { token: '--coar-menu-item-background-hover', label: 'Item, hover', kind: 'pair' },
+      { token: '--coar-menu-item-background-active', label: 'Item, active', kind: 'pair' },
+      { token: '--coar-sidebar-background', label: 'Background', kind: 'pair' },
+      pixels('--coar-sidebar-item-gap', 'Item gap', 0, 24),
+      choice('--coar-data-grid-header-font-weight', 'Header weight', WEIGHTS),
+      { token: '--coar-data-grid-header-text-color', label: 'Header text', kind: 'pair' },
+      pixels('--coar-switch-m-track-width', 'Switch track width', 24, 64),
+      pixels('--coar-navbar-height', 'Navbar height', 40, 96),
+      pixels('--coar-pagination-font-size', 'Pagination text', 10, 20),
     ],
   },
 ];

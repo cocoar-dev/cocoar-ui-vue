@@ -60,7 +60,7 @@ Changing a primitive ripples through semantic tokens, which ripple through every
 
 The panel is a tool around the design and not a part of it: it keeps its own type, sizes and colours whatever theme it edits. Only light or dark follows the page.
 
-From top to bottom: the head with the **Light / Dark** switch, a whole theme at once (Presets and Checkpoints), the search, then the controls in seven sections named after what you mean to change. Every control is one row: its name, the control, and a reset button that appears once the value differs from the preset. Hover a row to see the tokens it writes.
+From top to bottom: the head with the **Light / Dark** switch, a whole theme at once (Presets and Checkpoints), the search, then the controls in eight sections named after what you mean to change. Every control is one row: its name, the control, and a reset button that appears once the value differs from the preset. Hover a row to see the tokens it writes.
 
 ### Presets
 
@@ -139,15 +139,15 @@ This is the layer that connects intent to color: `--coar-background-semantic-err
 
 ### Surfaces & text
 
-The neutral colours of a theme as a light and a dark colour each: the three surfaces, the two text colours, the divider and the field outline. A preset names them by palette step; a colour you pick is written as a `light-dark()` pair. With **Advanced**, also the surface of an inline field on hover and while editing.
+The neutral colours of a theme as a light and a dark colour each: the three surfaces, primary, secondary and tertiary text, the divider, the border and the field outline. A preset names them by palette step; a colour you pick is written as a `light-dark()` pair. With **Advanced**, also disabled text, the two icon colours, the strong border, and the surface of an inline field on hover and while editing.
 
 ### Shape
 
-The radius scale (`xxs` → `xl`) as sliders, and the step of the scale each component takes: buttons, inputs, cards, tags and dialogs, and with **Advanced** badges, menus, popovers, dropdowns and toasts. The steps are chosen directly, `0` to `Full` (pill shape), so the choice of every component is seen at a glance.
+The radius scale (`xxs` → `xl`) as sliders, and the step of the scale each component takes: buttons, inputs, cards, tags and dialogs, and with **Advanced** badges, menus, popovers, dropdowns, toasts, checkboxes and sidebar items. The steps are chosen directly, `0` to `Full` (pill shape), so the choice of every component is seen at a glance.
 
 ### Space & size
 
-The spacing scale, the density (**Compact** 0.75×, **Default** 1×, **Comfortable** 1.33×: the horizontal padding of buttons and fields), the heights of the control sizes, the field padding, and the padding and gap of panels. A size the preset names by a step shows as that step (`Spacing M`); type a step, a number of pixels or any CSS length.
+The spacing scale, the density (**Compact** 0.75×, **Default** 1×, **Comfortable** 1.33×: the horizontal padding of buttons and fields), the heights of the control sizes, the field padding, the padding and gap of panels and the padding of cards, and with **Advanced** the smallest spacing step (`xxs`) and the padding of dialogs. A size the preset names by a step shows as that step (`Spacing M`); type a step, a number of pixels or any CSS length.
 
 ### Type
 
@@ -161,15 +161,19 @@ Font family for body text and headings. Choose Poppins, Inter, Onest, DM Sans, N
 
 The library self-hosts three font entries, none of which loads anything from a CDN: `@cocoar/vue-ui/fonts` (Poppins, Inter 400 and 700, Cascadia Code), `@cocoar/vue-ui/fonts/compact` (Inter 400 to 700) and `@cocoar/vue-ui/fonts/onest` (Onest 400 to 700). Load any other family yourself, self-hosted or from your font provider.
 
-Below the families: the sizes of body, action, field and caption text, and the weights of actions and labels.
+Below the families: the sizes of body, action, field and caption text, the weights of actions and labels, and the line height of body text. **Headings and titles** sets the size of title and heading and the weight of titles; with **Advanced** also display, subtitle and subheading, and the weights of bold text and of headings. For a theme on the document root the sizes are the ones of a wide window: below 1024 px and 768 px the library uses its smaller sizes for titles and headings.
 
 ### Depth
 
-The shadow of cards and dialogs, and with **Advanced** of menus, popovers, dropdowns and toasts (buttons never have shadows), and the colour of the focus ring.
+The shadow of cards and dialogs, and with **Advanced** of menus, popovers, dropdowns and toasts (buttons never have shadows). The focus ring: its colour and its width, and with **Advanced** its offset from the element.
 
 ### Motion
 
-A single duration multiplier that scales all `--coar-duration-*` tokens proportionally. Set to 0 for instant transitions, or push it above 2× to slow everything down for testing.
+A single duration multiplier that scales all `--coar-duration-*` tokens proportionally. Set to 0 for instant transitions, or push it above 2× to slow everything down for testing. With **Advanced**, the easing of transitions: the library's curve, linear, in-out or with a bounce.
+
+### Components
+
+Shown with **Advanced**: what belongs to one component and a theme of the library sets itself. The gap and the hover and active background of menu items, the background and item gap of the sidebar, the weight and colour of data grid headers, the track width of the switch, the height of the navbar and the text size of the pagination.
 
 ## Resetting a value
 
@@ -282,7 +286,8 @@ editor.controls.find((control) => control.id === 'buttonRadius');
 | Field | Says |
 |-------|------|
 | `source` | The part of the state that takes its value: `controls` (by `id`), `roleValues` or `semantic` (by token, which is the `id` there). |
-| `type` | The types of a control, `css` for a value of the theme (with `format`: `length`, `number`, or `color-pair` for `light-dark(#rrggbb, #rrggbb)`), `palette-step` for a semantic role (with `palettes` and `steps`). |
+| `type` | The types of a control, `css` for a value of the theme, `palette-step` for a semantic role (with `palettes` and `steps`). |
+| `format` | For `css`: `length` (with `min` and `max` where the panel offers a slider in pixels), `number`, `color-pair` for `light-dark(#rrggbb, #rrggbb)`, or `choice` with the `options` the panel offers. Any other CSS value is taken too. |
 | `section`, `group` | Where the panel shows it. |
 | `level` | `basic` for what changes many components at once, `advanced` for a step at the edge of a scale, one component or one colour role. |
 | `keywords` | Other words to find it by, such as the components it changes. |
@@ -350,7 +355,7 @@ editor.open('shape');   // opens the panel with the Shape section in view
 editor.close();
 ```
 
-`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`). Every control and every other input names its section. The ids the panel had before (`radius`, `spacing`, `typography`, `buttons`, `cards` and the others) still open the section their controls are in now.
+`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`, `components`). Every control and every other input names its section. The ids the panel had before (`radius`, `spacing`, `typography`, `buttons`, `cards` and the others) still open the section their controls are in now.
 
 ### Checkpoints
 

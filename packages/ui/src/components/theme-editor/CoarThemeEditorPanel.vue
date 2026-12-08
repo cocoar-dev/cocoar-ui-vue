@@ -160,22 +160,44 @@ watch([panelRequest, body], async ([request]) => {
 type Widget = 'base' | 'font' | 'slider' | 'steps' | 'select' | 'pair' | 'text' | 'role';
 function widget(input: CoarThemeInput): Widget {
   if (input.source === 'semantic') return 'role';
-  if (input.source === 'roleValues') return input.format === 'color-pair' && pairOf(input.id) ? 'pair' : 'text';
   if (input.type === 'color') return 'base';
   if (input.type === 'font') return 'font';
-  if (input.type === 'number') return 'slider';
+  if (input.format === 'color-pair') return pairOf(input.id) ? 'pair' : 'text';
   // A few steps are chosen at a glance; more of them need a list.
-  return input.options!.length <= 8 ? 'steps' : 'select';
+  if (input.options) return input.options.length <= 8 ? 'steps' : 'select';
+  if (input.type === 'number') return 'slider';
+  // A length the page shows in pixels is turned with a slider; one written another way (a step
+  // of a scale, rem) keeps its text.
+  return input.max !== undefined && PIXELS.test(pageValues.value[input.id] ?? '') ? 'slider' : 'text';
 }
 
 const control = (input: CoarThemeInput) => CONTROL_REFS[input.id as CoarThemeControlId] as Ref<string | number>;
-/** Eight steps share a row: "None" is written as the nought it is. */
-const stepText = (option: { label: string; value: string | number }) => (option.value === '0px' ? '0' : option.label);
+const PIXELS = /^-?\d+(\.\d+)?px$/;
+/**
+ * What the page resolves each value of the theme to: the pixels behind a step of a scale, and
+ * the value of what the loaded theme leaves to the library.
+ */
+const pageValues = ref<Record<string, string>>({});
+/** A value of the theme as it is now: what the theme says, or what the library has where the theme says nothing. */
+const themeValue = (input: CoarThemeInput) => roleValue(input.id) || (pageValues.value[input.id] ?? '');
+
+/** The value of an input that is turned with steps, a list or a slider. */
+function current(input: CoarThemeInput): string | number {
+  if (input.source === 'controls') return control(input).value;
+  return input.options ? themeValue(input) : parseFloat(pageValues.value[input.id]);
+}
+function choose(input: CoarThemeInput, value: string | number) {
+  if (input.source === 'controls') control(input).value = value;
+  else setRoleValue(input.id, String(value));
+}
 function setNumber(input: CoarThemeInput, raw: string) {
   const value = Number(raw);
   if (raw.trim() === '' || !Number.isFinite(value)) return;
-  control(input).value = Math.min(input.max!, Math.max(input.min!, value));
+  const within = Math.min(input.max!, Math.max(input.min!, value));
+  choose(input, input.source === 'controls' ? within : `${within}px`);
 }
+/** Eight steps share a row: "None" is written as the nought it is. */
+const stepText = (option: { label: string; value: string | number }) => (option.value === '0px' ? '0' : option.label);
 /** The option of a list as the text of its `<option>`, and back. */
 const optionOf = (input: CoarThemeInput, text: string) => input.options!.find((option) => String(option.value) === text)!.value;
 
@@ -188,6 +210,7 @@ function setText(input: CoarThemeInput, raw: string) {
 
 const PAIR = /^light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i;
 const PAIRS = THEME_INPUTS.filter((input) => input.format === 'color-pair');
+const VALUES = THEME_INPUTS.filter((input) => input.source === 'roleValues');
 /** What the page shows for the pairs a theme writes with tokens instead of two colours. */
 const shownPairs = ref<Record<string, [string, string]>>({});
 
@@ -223,11 +246,14 @@ type BaseColor = (typeof BASE_COLORS)[number];
 const previews = ref<Partial<Record<PaletteKey, ColorPreview>>>({});
 watch([previewRevision, scheme], () => {
   previews.value = readColorPreviews(editorTarget(), scheme.value, BASE_COLORS.map((color) => color.key));
-  // A colour that is mixed from the text around it has no value of its own to show.
+  // A colour that is mixed from the text around it has no value of its own to show; one the
+  // theme leaves to the library is read as the page has it.
   shownPairs.value = readColorPairs(editorTarget(), Object.fromEntries(PAIRS
-    .map((input): [string, string] => [input.id, roleValue(input.id)])
-    .filter(([, value]) => value !== '' && !PAIR.test(value) && !/currentcolor/i.test(value))
+    .map((input): [string, string] => [input.id, roleValue(input.id) || `var(${input.id})`])
+    .filter(([, value]) => !PAIR.test(value) && !/currentcolor/i.test(value))
     .map(([id, value]) => [id, schemePair(value)])));
+  const page = getComputedStyle(editorTarget());
+  pageValues.value = Object.fromEntries(VALUES.map((input) => [input.id, page.getPropertyValue(input.id).trim()]));
 }, { immediate: true, flush: 'post' });
 
 const baseToken = (color: BaseColor) => `--coar-theme-${color.key}`;
@@ -579,14 +605,14 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
                       />
                       <input
                         type="range" class="te-slider" :min="input.min" :max="input.max" :step="input.step"
-                        :value="control(input).value" :disabled="input.nullable && !fieldPaddingXEnabled" :aria-label="input.label"
+                        :value="current(input)" :disabled="input.nullable && !fieldPaddingXEnabled" :aria-label="input.label"
                         @input="setNumber(input, ($event.target as HTMLInputElement).value)"
                       />
                       <span v-if="input.nullable && !fieldPaddingXEnabled" class="te-auto">Auto</span>
                       <template v-else>
                         <input
                           type="number" class="te-num" :min="input.min" :max="input.max" :step="input.step"
-                          :value="control(input).value" :aria-label="`${input.label}, value`"
+                          :value="current(input)" :aria-label="`${input.label}, value`"
                           @change="setNumber(input, ($event.target as HTMLInputElement).value)"
                         />
                         <span class="te-unit">{{ input.unit === 'x' ? '×' : input.unit }}</span>
@@ -596,14 +622,14 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
                     <div v-else-if="widget(input) === 'steps'" class="te-steps" role="group" :aria-label="input.label">
                       <button
                         v-for="option in input.options" :key="String(option.value)" type="button" class="te-step"
-                        :aria-pressed="control(input).value === option.value" :aria-label="option.label" :title="option.label"
-                        @click="control(input).value = option.value"
+                        :aria-pressed="current(input) === option.value" :aria-label="option.label" :title="option.label"
+                        @click="choose(input, option.value)"
                       >{{ stepText(option) }}</button>
                     </div>
 
                     <select
-                      v-else-if="widget(input) === 'select'" class="te-select" :value="String(control(input).value)" :aria-label="input.label"
-                      @change="control(input).value = optionOf(input, ($event.target as HTMLSelectElement).value)"
+                      v-else-if="widget(input) === 'select'" class="te-select" :value="String(current(input))" :aria-label="input.label"
+                      @change="choose(input, optionOf(input, ($event.target as HTMLSelectElement).value))"
                     >
                       <option v-for="option in input.options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option>
                     </select>
@@ -621,7 +647,7 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
 
                     <input
                       v-else-if="widget(input) === 'text'"
-                      class="te-role-input" :value="editing === input.id ? roleValue(input.id) : readableValue(roleValue(input.id))"
+                      class="te-role-input" :value="editing === input.id ? themeValue(input) : readableValue(themeValue(input))"
                       :aria-label="input.label" placeholder="from the preset" spellcheck="false" autocomplete="off"
                       @focus="editing = input.id" @blur="editing = null"
                       @change="setText(input, ($event.target as HTMLInputElement).value)"
@@ -761,7 +787,8 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
 .te-step[aria-pressed="true"] { background: var(--te-accent); color: var(--te-on-accent); font-weight: 600; }
 .te-step:focus-visible { outline-offset: -2px; }
 .te-row .te-steps { width: 100%; }
-.te-row .te-step { padding: 0; }
+/* In a row the steps share its width by what each says: "Comfortable" needs more than "0". */
+.te-row .te-step { flex: 1 1 auto; padding: 0 3px; }
 
 /* ── Body ────────────────────────────────────────────── */
 /* position: relative makes te-body the containing block for any absolutely positioned
@@ -858,7 +885,7 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
 /* ── One row per input: name, control, back to the preset ── */
 .te-row { display: grid; grid-template-columns: 128px minmax(0, 1fr) 20px; align-items: center; gap: 6px; min-height: 28px; }
 /* The names beside steps are short, and eight steps need the room. */
-.te-row--steps { grid-template-columns: 88px minmax(0, 1fr) 20px; }
+.te-row--steps { grid-template-columns: 100px minmax(0, 1fr) 20px; }
 .te-row-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--te-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .te-row--changed .te-row-name, .te-row--changed .te-color-name { color: var(--te-text); font-weight: 600; }
 .te-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
@@ -954,7 +981,7 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
 .te-panel--touch .te-preset-card { height: 44px; }
 .te-panel--touch :is(.te-row, .te-color-row, .te-font-row) { min-height: 44px; }
 .te-panel--touch .te-row { grid-template-columns: 112px minmax(0, 1fr) 32px; }
-.te-panel--touch .te-row--steps { grid-template-columns: 72px minmax(0, 1fr) 32px; }
+.te-panel--touch .te-row--steps { grid-template-columns: 84px minmax(0, 1fr) 32px; }
 .te-panel--touch :is(.te-num, .te-role-input, .te-select, .te-find-input, .te-checkpoint-input, .te-font-input) { height: 36px; font-size: 16px; }
 .te-panel--touch .te-num { width: 64px; }
 .te-panel--touch .te-theme-name-row { font-size: 14px; }
