@@ -132,7 +132,7 @@ with the address the server listens on:
 
 ```sh
 curl -X POST "$URL/__cocoar-mockup/call" -H "x-cocoar-mockup-token: $TOKEN" \
-  -d '{ "method": "setState", "args": [{ "preset": "playful", "controls": { "accent": "#0f766e" } }] }'
+  -d '{ "method": "setState", "args": [{ "preset": "mobile", "controls": { "accent": "#0f766e" } }] }'
 ```
 
 The call is passed to the open page and answered with `{ "ok": true, "value": … }`, or with
@@ -144,7 +144,7 @@ The call is passed to the open page and answered with `{ "ok": true, "value": �
 | `describe` | – | Inputs (how a patch sets each, type, range, options or format, default, tokens, section), presets, sections, screens, devices, what is shown |
 | `getState` | – | `{ theme, presentation, saved, problem }` |
 | `setState` | a patch | Answers `{ theme, saved, problem }`. Changes the theme as [`setState` of the controller](https://docs.cocoar.dev/cocoar-ui-vue/foundations/theming#driving-the-editor-from-code): validated, applied as a whole or not at all |
-| `applyPreset` | preset id | Loads `enterprise`, `saas`, `playful`, `minimal` or `compact` |
+| `applyPreset` | preset id | Loads `enterprise`, `saas`, `workbench`, `mobile-ios`, `mobile`, `editorial` or `swiss` |
 | `reset` | – | Removes everything the editor changed |
 | `open`, `close` | section id | Opens the panel of the editor at a section, or closes it |
 | `getPresentation`, `setPresentation` | `{ screen?, device?, scheme? }` | Reads or changes what the page shows |

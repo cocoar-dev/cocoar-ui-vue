@@ -64,9 +64,9 @@ From top to bottom: the head with the **Light / Dark** switch, a whole theme at 
 
 ### Presets
 
-Five built-in starting points: **Enterprise** (default), **Modern SaaS** (rounded), **Playful** (pill buttons, vivid accent), **Minimal** (sharp corners, no shadows) and **Compact** <Badge type="warning" text="Preview" /> (smaller Inter text, Slate surfaces, 36 px controls). They stand as tiles in two columns, each with its accent on a shape with the radius of its buttons. Selecting a preset replaces every value with the preset's.
+Seven built-in starting points organized by product type: **Enterprise** (the library default, shown full width at the top) plus six product presets in a 2×3 grid — **Product / SaaS** (`saas`: Zinc surfaces, Geist, indigo accent, refined shadows), **Workbench** (`workbench`: dense 36 px desktop tool on top of the [compact presentation](./compact-presentation), Slate surfaces, Inter, lines over shadows), **Mobile (iOS)** (`mobile-ios`: grouped surfaces, shadowless cards, `system-ui`, Apple HIG colours — pair with [`.coar-mobile`](/guide/mobile)), **Mobile (App)** (`mobile`: cross-platform mobile look with Onest, teal accent, pill actions and bouncy motion — pair with [`.coar-mobile`](/guide/mobile)), **Editorial / Blog** (`editorial`: warm paper, Newsreader serif titles, DM Sans body, relaxed line height, terracotta accent) and **Swiss / Minimal** (`swiss`: 0 px corners, no shadows, high-contrast lines, Swiss signal red, linear motion).
 
-A preset is a complete set of values on the same token contract. Modern SaaS, Playful and Minimal start from Enterprise and supply their own differences; Compact supplies the [compact presentation](./compact-presentation). Selecting a tile loads its values without reloading the page, and every control works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, but applies nothing to the app until you make a change.
+A preset is a complete set of values on the same token contract — colours (light and dark), surfaces, corners, spacing, typography, depth and motion. Selecting a tile loads its values without reloading the page and previews any non-bundled font when `:font-preview="true"`, and every control works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, and applies nothing to the app until you make a change. Migrating from the earlier `playful`, `minimal` or `compact` preset ids: see [Theme Editor presets](/guide/migration-theme-presets).
 
 ### Checkpoints
 
@@ -151,12 +151,12 @@ The spacing scale, the density (**Compact** 0.75×, **Default** 1×, **Comfortab
 
 ### Type
 
-Font family for body text and headings. Choose Poppins, Inter, Onest, DM Sans, Nunito, Geist or the system font from the list, or **Other font…** to type any family name.
+Font family for body text and headings. Choose Poppins, Inter, Onest, DM Sans, Nunito, Geist or the system font from the list (plus Newsreader for titles), or **Other font…** to type any family name.
 
-**Trying a font without installing it.** When the page does not have the family you chose or typed, the editor fetches it from Google Fonts to show it, and says so under the field. This is a preview only:
+**Trying a font without installing it.** When the page does not have the family you chose or typed — or clicked via a preset tile — the editor fetches it from Google Fonts to show it, and says so under the field. This is a preview only:
 
 - The downloaded theme names the font and does not contain it. The file starts with a comment that lists each font and what your app has to load for it.
-- The request goes to Google and carries the IP address of whoever uses the editor. It happens only for a font chosen in the editor, never when the editor mounts. Switch it off with `:font-preview="false"`; a font the page lacks then shows its fallback.
+- The request goes to Google and carries the IP address of whoever uses the editor. It happens only for a font chosen in the editor (or a preset tile clicked in the panel), never when the editor mounts or when a preset is loaded from code. Switch it off with `:font-preview="false"`; a font the page lacks then shows its fallback.
 - A name Google Fonts does not know shows only where that font is installed on the device.
 
 The library self-hosts three font entries, none of which loads anything from a CDN: `@cocoar/vue-ui/fonts` (Poppins, Inter 400 and 700, Cascadia Code), `@cocoar/vue-ui/fonts/compact` (Inter 400 to 700) and `@cocoar/vue-ui/fonts/onest` (Onest 400 to 700). Load any other family yourself, self-hosted or from your font provider.
@@ -228,7 +228,7 @@ The calendar derives its `--coar-calendar-*` tokens on its outermost element, so
 
 The file is written into the cascade layer of the library's tokens, where `.coar-compact` is too. Your own unlayered styles therefore keep the last word, exactly as with the class: the theme sets body text to 14 px on its scope, and an app that declares `html { font-size: 16px }` itself keeps its 16 px (and the `rem` sizes that follow from it).
 
-The file names a font, it does not ship one, and it starts with a comment saying what to load. Load the font your theme uses yourself: `import '@cocoar/vue-ui/fonts/compact'` for the Inter weights of the Compact preset, `import '@cocoar/vue-ui/fonts/onest'` for Onest, or your own `@font-face` rules for another family.
+The file names a font, it does not ship one, and it starts with a comment saying what to load. Load the font your theme uses yourself: `import '@cocoar/vue-ui/fonts/compact'` for the Inter weights of the Workbench preset, `import '@cocoar/vue-ui/fonts/onest'` for Onest, or your own `@font-face` rules for another family.
 
 Because themes are classes, you can apply different themes to different subtrees:
 
@@ -272,7 +272,7 @@ There is one editor per document, so there is one controller; call `useThemeEdit
 
 ### What there is to set
 
-`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the five presets with the values their controls show. The panel is built from the same list, so the description cannot drift from what the user sees.
+`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the seven presets with the values their controls show. The panel is built from the same list, so the description cannot drift from what the user sees.
 
 ```ts
 editor.controls.find((control) => control.id === 'buttonRadius');

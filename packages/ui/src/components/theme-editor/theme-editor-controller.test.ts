@@ -137,7 +137,7 @@ describe('the controls as data', () => {
 
   it('lists the presets with the values their controls show', () => {
     expect(editor.presets.map((preset) => preset.id)).toEqual(PRESETS.map((preset) => preset.id));
-    expect(editor.presets.find((preset) => preset.id === 'playful')!.controls).toMatchObject({ accent: '#7C3AED', fieldPaddingX: 20 });
+    expect(editor.presets.find((preset) => preset.id === 'mobile')!.controls).toMatchObject({ accent: '#0d9488', fieldPaddingX: 16 });
     expect(editor.presets.find((preset) => preset.id === 'enterprise')!.controls.fieldPaddingX).toBeNull();
   });
 });
@@ -168,7 +168,7 @@ describe('reading and writing the state', () => {
 
   it('changes only what a patch names', () => {
     initThemeEditorState(false);
-    editor.applyPreset('playful');
+    editor.applyPreset('mobile');
     const before = editor.getState();
     const after = editor.setState({ controls: { cardRadius: 'var(--coar-radius-s)' } });
     expect(after).toEqual({ ...before, controls: { ...before.controls, cardRadius: 'var(--coar-radius-s)' } });
@@ -192,7 +192,7 @@ describe('reading and writing the state', () => {
   it('returns to the theme of the app with preset null', () => {
     initThemeEditorState(false);
     const app = editor.getState();
-    editor.setState({ preset: 'minimal', controls: { accent: '#0f766e' } });
+    editor.setState({ preset: 'swiss', controls: { accent: '#0f766e' } });
     expect(editor.setState({ preset: null })).toEqual(app);
     expect(document.getElementById('coar-theme-editor')).toBeNull();
   });
@@ -301,7 +301,7 @@ describe('without a mounted editor', () => {
   it('shows the defaults again once the editor is gone', () => {
     const defaults = editor.getState();
     initThemeEditorState(false);
-    editor.setState({ preset: 'playful', scheme: 'dark', controls: { spacingM: 24, fieldPaddingX: 20 } });
+    editor.setState({ preset: 'mobile', scheme: 'dark', controls: { spacingM: 24, fieldPaddingX: 20 } });
     cleanupThemeEditorState();
     expect(editor.getState()).toEqual(defaults);
     expect(defaults).toMatchObject({ preset: null, scheme: 'light', controls: { accent: DEFAULTS.accent, fieldPaddingX: null } });
@@ -343,10 +343,10 @@ describe('listening', () => {
     const changes: CoarThemeEditorChange[] = [];
     const stop = editor.onChange((change) => changes.push(change));
 
-    editor.setState({ preset: 'playful', controls: { spacingM: 24 } });
+    editor.setState({ preset: 'mobile', controls: { spacingM: 24 } });
     await nextTick();
     expect(changes.map((change) => change.source)).toEqual(['api']);
-    expect(changes[0].state).toMatchObject({ preset: 'playful', controls: { spacingM: 24 } });
+    expect(changes[0].state).toMatchObject({ preset: 'mobile', controls: { spacingM: 24 } });
 
     // What the panel does: it writes the refs.
     buttonRadius.value = 'var(--coar-radius-s)';
@@ -559,7 +559,7 @@ describe('the panel', () => {
     const look = () => (panel.element as HTMLElement).style.getPropertyValue('--te-bg');
     const light = look();
     expect(light).not.toBe('');
-    editor.setState({ preset: 'playful' });
+    editor.setState({ preset: 'mobile' });
     await nextTick();
     expect(look()).toBe(light);
     // Only light or dark follows the page.
@@ -579,17 +579,17 @@ describe('checkpoints', () => {
 
   it('sets a checkpoint of the theme and shows it again', async () => {
     initThemeEditorState(false);
-    editor.setState({ preset: 'playful', controls: { accent: '#e8590c' } });
+    editor.setState({ preset: 'mobile', controls: { accent: '#e8590c' } });
     const proposal = editor.checkpoints.add('Proposal', { by: 'agent' });
     expect(proposal).toMatchObject({ name: 'Proposal', by: 'agent', theme: editor.getTheme() });
     expect('scheme' in proposal.theme).toBe(false);
     expect(editor.checkpoints.current()?.id).toBe(proposal.id);
 
-    editor.setState({ preset: 'minimal', roleValues: {} });
+    editor.setState({ preset: 'swiss', roleValues: {} });
     expect(editor.checkpoints.current()).toBeNull();
     const changes: CoarThemeEditorChange[] = [];
     const stop = editor.onChange((change) => changes.push(change));
-    expect(editor.checkpoints.restore(proposal.id)).toMatchObject({ preset: 'playful' });
+    expect(editor.checkpoints.restore(proposal.id)).toMatchObject({ preset: 'mobile' });
     await nextTick();
     expect(editor.getTheme()).toEqual(proposal.theme);
     expect(accent.value).toBe('#e8590c');
@@ -608,7 +608,7 @@ describe('checkpoints', () => {
       roleValues: { [editor.roleValues[0].entries[0].token]: '3px' },
     });
     const whole = editor.checkpoints.add('Whole');
-    editor.setState({ preset: 'minimal', controls: { fieldPaddingX: null } });
+    editor.setState({ preset: 'swiss', controls: { fieldPaddingX: null } });
     expect(editor.getTheme()).not.toEqual(whole.theme);
     editor.checkpoints.restore(whole.id);
     expect(editor.getTheme()).toEqual(whole.theme);
@@ -629,7 +629,7 @@ describe('checkpoints', () => {
     document.documentElement.style.removeProperty('--coar-radius-xl');
     expect(editor.getState().controls.radiusXl).toBe(40);
     const own = editor.checkpoints.add('The page');
-    editor.applyPreset('playful');
+    editor.applyPreset('mobile');
     expect(editor.getState().controls.radiusXl).not.toBe(40);
     editor.checkpoints.restore(own.id);
     expect(editor.getTheme()).toEqual(own.theme);
@@ -664,7 +664,7 @@ describe('checkpoints', () => {
   it('a theme replaces the one before it, a patch adds to it', () => {
     initThemeEditorState(false);
     const plainTheme = editor.getTheme();
-    editor.setState({ preset: 'playful', palette: { light: { accent: { 500: { l: 0.5, c: 0.1 } } } } });
+    editor.setState({ preset: 'mobile', palette: { light: { accent: { 500: { l: 0.5, c: 0.1 } } } } });
     editor.setTheme(plainTheme);
     expect(editor.getTheme()).toEqual(plainTheme);
     expect(issuesOf(() => editor.setTheme({ ...plainTheme, preset: 'nothing' }))).toEqual(['preset']);

@@ -84,7 +84,7 @@ async function optionFont(page: Page) {
   return option.evaluate((element) => getComputedStyle(element).fontSize);
 }
 
-test('Compact loads as values, survives navigation and an open overlay, and its export stands alone', async ({ page, browser }) => {
+test('Workbench loads as values, survives navigation and an open overlay, and its export stands alone', async ({ page, browser }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/components/select');
@@ -94,7 +94,7 @@ test('Compact loads as values, survives navigation and an open overlay, and its 
   const origin = await page.evaluate(() => performance.timeOrigin);
 
   await openEditor(page);
-  await preset(page, 'Compact').click();
+  await preset(page, 'Workbench').click();
   await expect.poll(() => metrics(page)).toMatchObject({ bodyFamily: 'Inter', uiFont: '13px' });
   expect((await metrics(page)).text).not.toBe(app.text);
   // The documentation's own shell keeps the VitePress look: "Themed docs" is off
@@ -202,7 +202,7 @@ test('reset leaves colour scheme and touch mode alone; the other presets still a
   const before = { classes: await classes(), metrics: await metrics(page) };
 
   await openEditor(page);
-  await preset(page, 'Compact').click();
+  await preset(page, 'Workbench').click();
   await expect.poll(async () => (await metrics(page)).bodyFamily).toBe('Inter');
   // Touch sizes combine with the preset: a field never falls below the touch minimum.
   expect((await metrics(page)).frame).toBeGreaterThanOrEqual(44);
@@ -212,8 +212,8 @@ test('reset leaves colour scheme and touch mode alone; the other presets still a
   await expect.poll(() => metrics(page)).toEqual(before.metrics);
   expect(await classes()).toEqual(before.classes);
 
-  // A preset of the default look still changes only what it names.
-  await preset(page, 'Playful').click();
+  // Another preset still changes only what it names and keeps touch heights intact.
+  await preset(page, 'Swiss / Minimal').click();
   await expect.poll(async () => (await metrics(page)).accent).not.toBe(before.metrics.accent);
   expect((await metrics(page)).frame).toBe(before.metrics.frame);
   await expect(page.locator('.coar-compact')).toHaveCount(0);

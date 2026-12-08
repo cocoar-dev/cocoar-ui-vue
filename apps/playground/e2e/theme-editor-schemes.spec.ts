@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 const editorUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts')}`;
 
-for (const preset of ['Enterprise', 'Modern SaaS', 'Playful', 'Minimal', 'Compact']) {
+for (const preset of ['Enterprise', 'Product / SaaS', 'Workbench', 'Mobile (iOS)', 'Mobile (App)', 'Editorial / Blog', 'Swiss / Minimal']) {
   test(`${preset}: the panel unlocks dark base, text and palette step without touching light @touch`, async ({ page }) => {
     await page.goto('/visual.html#/visual/compact-interaction-theme-editor-open?mode=default&scheme=light');
     await expect(page.locator('[data-visual-state]')).toHaveAttribute('data-visual-state', 'ready');
@@ -127,7 +127,7 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-for (const preset of ['enterprise', 'saas', 'playful', 'minimal', 'compact']) {
+for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']) {
   for (const scheme of ['light', 'dark']) {
     test(`${preset} authors independent ${scheme} base, ink and curve channels @touch`, async ({ page }) => {
       await page.goto(`/design-review?frame=1&kind=fields&profile=legacy&mode=${scheme}&mobile=false`);

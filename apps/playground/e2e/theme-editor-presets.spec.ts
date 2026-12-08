@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 
 const editorUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts')}`;
 
-for (const [preset, padding] of [['playful', '20px'], ['compact', '10px']]) {
+for (const [preset, padding, normal] of [['mobile-ios', '14px', '12px'], ['workbench', '6px', '9px']]) {
   test(`${preset} field-padding override returns to normal when disabled @touch`, async ({ page }) => {
     await page.goto('/design-review?frame=1&kind=fields&profile=legacy&mode=light&mobile=false');
     const field = page.locator('.core-samples .coar-input-frame--m:not(.coar-input-frame--has-leading) > .coar-input-frame__field').first();
@@ -18,7 +18,7 @@ for (const [preset, padding] of [['playful', '20px'], ['compact', '10px']]) {
       const state = await import(/* @vite-ignore */ editorUrl);
       state.fieldPaddingXEnabled.value = false;
     }, editorUrl);
-    await expect(field).toHaveCSS('padding-left', '12px');
+    await expect(field).toHaveCSS('padding-left', normal);
     await page.evaluate(async editorUrl => {
       const state = await import(/* @vite-ignore */ editorUrl);
       const css = state.themeFileCss('padding');
@@ -28,11 +28,11 @@ for (const [preset, padding] of [['playful', '20px'], ['compact', '10px']]) {
       document.head.appendChild(style);
       document.documentElement.classList.add('coar-theme--padding');
     }, editorUrl);
-    await expect(field).toHaveCSS('padding-left', '12px');
+    await expect(field).toHaveCSS('padding-left', normal);
   });
 }
 
-for (const preset of ['enterprise', 'saas', 'playful', 'minimal', 'compact']) {
+for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']) {
   for (const scheme of ['light', 'dark']) {
     test(`${preset} live preview and standalone export render the same ${scheme} fields @touch`, async ({ page }, testInfo) => {
       await page.goto(`/design-review?frame=1&kind=fields&profile=legacy&mode=${scheme}&mobile=false`);
@@ -49,7 +49,7 @@ for (const preset of ['enterprise', 'saas', 'playful', 'minimal', 'compact']) {
         state.applyPreset(state.PRESETS.find((entry: { id: string }) => entry.id === preset));
       }, { editorUrl, preset });
       const radii: Record<string, string> = {
-        enterprise: '2px', saas: '4px', playful: '999px', minimal: '0px', compact: '6px',
+        enterprise: '2px', saas: '8px', workbench: '4px', 'mobile-ios': '12px', mobile: '999px', editorial: '4px', swiss: '0px',
       };
       await expect(page.locator('.coar-button').first()).toHaveCSS('border-radius', radii[preset]);
       await page.evaluate(() => document.fonts.ready);

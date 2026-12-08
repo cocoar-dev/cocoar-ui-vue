@@ -118,6 +118,9 @@ function previewFont(role: FontRole, family: string, fetchPreview: boolean) {
 
   const link = document.createElement('link');
   link.rel = 'stylesheet';
+  // Load without blocking style application in WebKit while Google Fonts responds;
+  // otherwise a pending <link> stalls the editor's live <style> tag appended after it.
+  link.media = 'print';
   link.setAttribute(LINK_ATTRIBUTE, family);
   // Whichever role asked: every role showing this family follows the request.
   const settle = (state: FontSource) => {
@@ -126,7 +129,10 @@ function previewFont(role: FontRole, family: string, fetchPreview: boolean) {
       if (waiting[key] === family) fontSources[key] = state;
     }
   };
-  link.addEventListener('load', () => settle('google'));
+  link.addEventListener('load', () => {
+    link.media = 'all';
+    settle('google');
+  });
   link.addEventListener('error', () => {
     // No such family, or not in the four weights: once more in its regular style.
     if (link.href === googleUrl(family, true)) link.href = googleUrl(family, false);

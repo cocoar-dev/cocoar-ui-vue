@@ -34,7 +34,9 @@ describe('font preview of the Theme Editor', () => {
     expect(links().map((link) => link.href)).toEqual([
       'https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;600;700&display=swap',
     ]);
+    expect(links()[0].media).toBe('print');
     links()[0].dispatchEvent(new Event('load'));
+    expect(links()[0].media).toBe('all');
     expect(fontSources.body).toBe('google');
     // The other role showing the same family shares the request.
     showFont('title', 'Fraunces');
@@ -108,13 +110,28 @@ describe('fonts in the editor state', () => {
     fontBody.value = 'Fraunces';
     await nextTick();
     removeFontPreviews();
-    applyPreset(PRESETS.find((preset) => preset.id === 'compact')!);
+    applyPreset(PRESETS.find((preset) => preset.id === 'workbench')!);
     await nextTick();
     expect(links()).toEqual([]);
     expect(fontSources.body).toBe('off');
     fontBody.value = 'Onest';
     await nextTick();
     expect(links().map((link) => link.getAttribute('data-coar-font-preview'))).toEqual(['Onest']);
+  });
+
+  it('previews preset fonts only when asked (panel click), and still honours fontPreview: false', async () => {
+    initThemeEditorState(true);
+    const editorial = PRESETS.find((preset) => preset.id === 'editorial')!;
+    applyPreset(editorial, { previewFonts: true });
+    await nextTick();
+    expect(links().map((link) => link.getAttribute('data-coar-font-preview'))).toEqual(['DM Sans', 'Newsreader']);
+
+    cleanupThemeEditorState();
+    initThemeEditorState(true, null, { fontPreview: false });
+    applyPreset(editorial, { previewFonts: true });
+    await nextTick();
+    expect(links()).toEqual([]);
+    expect(fontSources.title).toBe('off');
   });
 
   it('previews only what somebody chose: nothing on mount, a request on a change', async () => {

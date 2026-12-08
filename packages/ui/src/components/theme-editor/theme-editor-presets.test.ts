@@ -20,7 +20,7 @@ afterEach(() => {
   document.documentElement.className = '';
 });
 
-describe('five complete presets', () => {
+describe('seven complete presets', () => {
   it.each(PRESETS)('$label supplies a complete model and standalone export', (preset) => {
     expect(preset.roleTheme).toBeDefined();
     initThemeEditorState(true);
@@ -92,19 +92,27 @@ describe('five complete presets', () => {
   });
 
   it('puts the presets’ actual differences into their models', () => {
-    const saas = PRESETS.find(preset => preset.id === 'saas')!.roleTheme!;
-    expect(saas.roles?.['--coar-button-radius']).toBe('var(--coar-radius-m)');
-    const playful = PRESETS.find(preset => preset.id === 'playful')!.roleTheme!;
-    expect(playful.tokens['--coar-theme-accent']).toBe('#7C3AED');
-    expect(playful.tokens['--coar-spacing-m']).toBe('20px');
-    const minimal = PRESETS.find(preset => preset.id === 'minimal')!.roleTheme!;
-    expect(minimal.tokens['--coar-radius-m']).toBe('0px');
-    expect(minimal.tokens['--coar-card-shadow']).toBe('none');
+    const byId = (id: string) => PRESETS.find((preset) => preset.id === id)!.roleTheme!;
+    expect(PRESETS.map((preset) => preset.id)).toEqual([
+      'enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss',
+    ]);
+    expect(byId('saas').roles?.['--coar-button-radius']).toBe('var(--coar-radius-m)');
+    expect(byId('saas').tokens['--coar-theme-accent']).toBe('#4f46e5');
+    expect(byId('workbench').tokens['--coar-component-m-height']).toBe('36px');
+    expect(byId('workbench').tokens['--coar-card-shadow']).toBe('none');
+    expect(byId('mobile-ios').tokens['--coar-theme-accent']).toBe('#007aff');
+    expect(byId('mobile-ios').tokens['--coar-switch-m-track-width']).toBe('48px');
+    expect(byId('mobile').roles?.['--coar-button-radius']).toBe('var(--coar-radius-full)');
+    expect(byId('mobile').tokens['--coar-spacing-m']).toBe('18px');
+    expect(byId('editorial').tokens['--coar-font-family-title']).toContain('Newsreader, ui-serif, Georgia, serif');
+    expect(byId('editorial').tokens['--coar-body-base-line-height']).toBe('var(--coar-line-height-relaxed)');
+    expect(byId('swiss').tokens['--coar-radius-m']).toBe('0px');
+    expect(byId('swiss').tokens['--coar-card-shadow']).toBe('none');
   });
 
   it('reset restores the starting model and removes only the live editor changes', async () => {
     initThemeEditorState(true);
-    applyPreset(PRESETS.find(preset => preset.id === 'compact')!);
+    applyPreset(PRESETS.find((preset) => preset.id === 'workbench')!);
     await nextTick();
     expect(hasEditorChanges.value).toBe(true);
     reset();

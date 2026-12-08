@@ -1,12 +1,16 @@
 <template>
   <div style="display: flex; flex-direction: column; gap: 16px;">
-    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-      <CoarSegmentedControl
-        :model-value="preset"
-        :options="presets"
-        aria-label="Preset"
-        @update:model-value="apply"
-      />
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;" role="group" aria-label="Preset">
+      <CoarButton
+        v-for="item in presets"
+        :key="item.value"
+        :variant="preset === item.value ? 'primary' : 'secondary'"
+        size="s"
+        :aria-pressed="preset === item.value"
+        @click="apply(item.value)"
+      >
+        {{ item.label }}
+      </CoarButton>
       <CoarButton variant="ghost" size="s" @click="editor.open('brand')">Open the editor</CoarButton>
       <CoarButton variant="ghost" size="s" :disabled="preset === null" @click="reset">Reset</CoarButton>
     </div>
@@ -46,7 +50,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import {
-  CoarBadge, CoarButton, CoarCard, CoarCheckbox, CoarFormField, CoarNotice, CoarSegmentedControl,
+  CoarBadge, CoarButton, CoarCard, CoarCheckbox, CoarFormField, CoarNotice,
   CoarSelect, CoarSwitch, CoarTag, CoarTextInput,
 } from '@cocoar/vue-ui';
 import { useThemeEditorController } from '@cocoar/vue-ui/theme-editor';

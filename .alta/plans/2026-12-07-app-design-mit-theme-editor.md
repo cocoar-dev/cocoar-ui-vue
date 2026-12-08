@@ -171,7 +171,7 @@ Eigener Abschnitt mit eigener Durchsicht, bevor gebaut wird. Ziel des Maintainer
 
 - [x] Inventur (9.1).
 - [x] Vorschlag zur Durchsicht (9.2 bis 9.5), mit einer anklickbaren Skizze des Panels unter `tmp/editor-vorschlag/index.html` (nicht im Repository). Vom Maintainer am 2026-12-08 freigegeben: eigener Look, alle 34 Eingaben, Presets als Kacheln.
-- [ ] Umsetzung (9.6).
+- [x] Umsetzung (9.6).
 
 #### 9.1 Inventur
 
@@ -256,9 +256,9 @@ Drei Pull Requests, jeder für sich prüfbar:
 
 Nach Schritt 9, damit die Presets alles nutzen, was ein Theme setzen kann; vorher gestaltete müssten danach noch einmal angefasst werden.
 
-- [ ] Fünf bis sechs Presets nach Produkttyp, jedes vollständig durchgestaltet (Farbe, Form, Raum, Dichte, Tiefe, Schrift, Bewegung), sodass man sieht, was die Bibliothek kann.
-- [ ] Gemeinsam im Mockup: Kandidaten als Checkpoints, der Maintainer dreht nach; in die Bibliothek kommt, was er freigibt.
-- [ ] Die heutigen Ids (`enterprise`, `saas`, `playful`, `minimal`, `compact`) stehen in der Doku und in Tests: Umbenennen oder Entfernen ist ein Bruch und wird als solcher behandelt (`!`, Migrationshinweis). `enterprise` bleibt als „Library default“ der Standard-Look.
+- [x] Sieben Presets nach Produkttyp, jedes vollständig durchgestaltet (Farbe hell/dunkel, Flächen, Form, Raum, Dichte, Tiefe, Schrift, Bewegung): `enterprise` (Library default, unverändert, volle Breite oben) sowie `saas` (Product / SaaS), `workbench` (Workbench auf `COMPACT_THEME`), `mobile-ios` (Mobile (iOS)), `mobile` (Mobile (App)), `editorial` (Editorial / Blog) und `swiss` (Swiss / Minimal). Breaking Change (`feat(ui)!:`) mit Migrationshinweis `apps/docs/guide/migration-theme-presets.md`; `.coar-compact` und `COMPACT_THEME` bleiben unverändert.
+- [x] Gemeinsam im Mockup: Alle sechs neuen Kandidaten als Checkpoints in `tmp/abnahme-zeiterfassung` geprüft (inkl. Editorial-/Sheet-Screen `Artikel.vue`), vom Maintainer alle sechs freigegeben und in die Bibliothek übernommen.
+- [x] Die heutigen Ids (`enterprise`, `saas`, `playful`, `minimal`, `compact`) stehen in der Doku und in Tests: Umbenennen oder Entfernen ist ein Bruch und wird als solcher behandelt (`!`, Migrationshinweis `apps/docs/guide/migration-theme-presets.md`). `enterprise` bleibt als „Library default“ der Standard-Look.
 
 ## Reihenfolge und Abhängigkeiten
 

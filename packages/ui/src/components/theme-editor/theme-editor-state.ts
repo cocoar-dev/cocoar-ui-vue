@@ -9,6 +9,9 @@ import {
 import { ROLE_DERIVED_TOKENS } from '../overlay/compact-context';
 import { cssFontFamily, fontNotes, removeFontPreviews, setFontPreviewEnabled, showFont } from './font-preview';
 import { schemeColor, schemeCurve, schemePair, type SchemeValues, type ThemeScheme } from './scheme-values';
+import { COMPACT_MODEL_CONTROLS, DEFAULTS, PRESET_DEFINITIONS, type ThemeControls } from './theme-presets';
+
+export { DEFAULTS, type ThemeControls };
 
 // ── Types ─────────────────────────────────────────────────────
 export type PaletteKey = 'accent' | 'error' | 'success' | 'warning' | 'info';
@@ -94,55 +97,6 @@ export const panelView = reactive({ advanced: false, wholeThemesFolded: false })
 /** Asks the mounted editor to open or close its panel, and the panel to show a section. */
 export const panelRequest = shallowRef<{ open: boolean; section?: PanelSection } | null>(null);
 
-// ── Defaults ──────────────────────────────────────────────────
-export const DEFAULTS = {
-  // Brand
-  accent: '#1183CD',
-  success: '#1e8f48',
-  error: '#d63b3b',
-  warning: '#cc821f',
-  info: '#5e6b84',
-  // Radius primitive scale
-  radiusXxs: 1,
-  radiusXs: 2,
-  radiusS: 3,
-  radiusM: 4,
-  radiusL: 5,
-  radiusXl: 6,
-  // Spacing primitive scale
-  spacingXs: 4,
-  spacingS: 8,
-  spacingM: 16,
-  spacingL: 24,
-  spacingXl: 32,
-  // Density
-  density: 1,
-  // Radius per component (CSS token values, not px numbers)
-  buttonRadius: 'var(--coar-radius-xs)',
-  inputRadius: 'var(--coar-radius-xs)',
-  fieldPaddingX: 12,
-  tagRadius: 'var(--coar-radius-xs)',
-  badgeRadius: 'var(--coar-radius-full)',
-  cardRadius: 'var(--coar-radius-s)',
-  menuRadius: 'var(--coar-radius-s)',
-  popoverRadius: 'var(--coar-radius-s)',
-  dropdownRadius: 'var(--coar-input-radius)', // select dropdown follows the input radius by default
-  dialogRadius: 'var(--coar-radius-l)',
-  toastRadius: 'var(--coar-radius-m)',
-  // Shadow per component
-  cardShadow: 'var(--coar-elevation-medium)',
-  menuShadow: 'var(--coar-shadow-s)',
-  popoverShadow: 'var(--coar-shadow-m)',
-  dropdownShadow: 'var(--coar-shadow-m)',
-  dialogShadow: 'var(--coar-shadow-xl)',
-  toastShadow: 'var(--coar-shadow-l)',
-  // Typography
-  fontBody: 'Poppins',
-  fontTitle: 'Inter',
-  // Motion
-  motionScale: 1,
-};
-
 // ── Reactive refs ─────────────────────────────────────────────
 export const isDark = ref(false);
 export const themeName = ref('custom');
@@ -217,7 +171,7 @@ export const SHADOW_OPTIONS = [
 ];
 
 export const FONT_OPTIONS_BODY = ['Poppins', 'Inter', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'system-ui'];
-export const FONT_OPTIONS_TITLE = ['Inter', 'Poppins', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'system-ui'];
+export const FONT_OPTIONS_TITLE = ['Inter', 'Poppins', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'Newsreader', 'system-ui'];
 
 /** The ranges of the sliders, for the panel and for whoever sets a control from code. */
 export const CONTROL_RANGES = {
@@ -234,8 +188,6 @@ export const DENSITY_OPTIONS = [
 ];
 
 // ── Presets ───────────────────────────────────────────────────
-export type ThemeControls = typeof DEFAULTS;
-
 export interface ThemePreset {
   id: string;
   label: string;
@@ -245,82 +197,6 @@ export interface ThemePreset {
   /** The complete values behind the controls and shared role derivation. */
   roleTheme: CoarRoleTheme;
 }
-
-const PRESET_DEFINITIONS: (Omit<ThemePreset, 'roleTheme'> & { roleTheme?: CoarRoleTheme })[] = [
-  {
-    id: 'enterprise',
-    label: 'Enterprise',
-    description: 'Precise, professional — the default Cocoar look.',
-    values: { ...DEFAULTS },
-  },
-  {
-    id: 'saas',
-    label: 'Modern SaaS',
-    description: 'Rounder corners, slightly softer feel.',
-    values: {
-      ...DEFAULTS,
-      buttonRadius: 'var(--coar-radius-m)',
-      inputRadius: 'var(--coar-radius-m)',
-      tagRadius: 'var(--coar-radius-m)',
-      cardRadius: 'var(--coar-radius-l)',
-      menuRadius: 'var(--coar-radius-l)',
-      popoverRadius: 'var(--coar-radius-l)',
-      dropdownRadius: 'var(--coar-input-radius)', // follows the (rounder) input
-      dialogRadius: 'var(--coar-radius-xl)',
-      toastRadius: 'var(--coar-radius-l)',
-    },
-  },
-  {
-    id: 'playful',
-    label: 'Playful',
-    description: 'Pill buttons, vivid accent, very rounded — for consumer apps.',
-    values: {
-      ...DEFAULTS,
-      accent: '#7C3AED',
-      spacingXs: 6,
-      spacingS: 12,
-      spacingM: 20,
-      spacingL: 28,
-      fieldPaddingX: 20,
-      buttonRadius: 'var(--coar-radius-full)',
-      inputRadius: 'var(--coar-radius-l)',
-      tagRadius: 'var(--coar-radius-full)',
-      badgeRadius: 'var(--coar-radius-full)',
-      cardRadius: 'var(--coar-radius-xl)',
-      menuRadius: 'var(--coar-radius-xl)',
-      popoverRadius: 'var(--coar-radius-xl)',
-      dropdownRadius: 'var(--coar-input-radius)', // follows the (rounder) input
-      dialogRadius: 'var(--coar-radius-xl)',
-      toastRadius: 'var(--coar-radius-xl)',
-    },
-  },
-  {
-    id: 'minimal',
-    label: 'Minimal',
-    description: 'Sharp corners, no shadows, maximum density.',
-    values: {
-      ...DEFAULTS,
-      radiusXxs: 0,
-      radiusXs: 0,
-      radiusS: 0,
-      radiusM: 0,
-      radiusL: 0,
-      radiusXl: 0,
-      cardShadow: 'none',
-      menuShadow: 'none',
-      popoverShadow: 'none',
-      dropdownShadow: 'none',
-      toastShadow: 'none',
-    },
-  },
-  {
-    id: 'compact',
-    label: 'Compact',
-    description: 'Smaller text in Inter, Slate surfaces, 36px controls. Preview.',
-    values: { ...DEFAULTS, accent: '#334155', fontBody: 'Inter', fontTitle: 'Inter', fieldPaddingX: 10 },
-    roleTheme: COMPACT_THEME,
-  },
-];
 
 // ── Palette editor ────────────────────────────────────────────
 export const activePalette = ref<PaletteKey | null>(null);
@@ -609,16 +485,17 @@ export function readControls(): ThemeControls {
 
 let writingControls = false;
 
-function writeControls(values: ThemeControls) {
+function writeControls(values: ThemeControls, previewFonts = false) {
   writingControls = true;
   try {
     for (const key of CONTROL_KEYS) (CONTROL_REFS[key] as Ref<string | number>).value = values[key];
   } finally {
     writingControls = false;
   }
-  // Presets and resets restore values; they do not ask a font provider for a preview.
-  showFont('body', fontBody.value, false);
-  showFont('title', fontTitle.value, false);
+  // Programmatic preset loads and resets do not ask a font provider for a preview;
+  // clicking a preset in the panel opts in with `previewFonts: true`.
+  showFont('body', fontBody.value, previewFonts);
+  showFont('title', fontTitle.value, previewFonts);
 }
 
 /**
@@ -711,9 +588,9 @@ export const hasEditorChanges = computed(
 );
 
 // ── applyPreset ───────────────────────────────────────────────
-export function applyPreset(preset: ThemePreset) {
+export function applyPreset(preset: ThemePreset, options: { previewFonts?: boolean } = {}) {
   const values = preset.values;
-  writeControls(values);
+  writeControls(values, options.previewFonts === true);
   fieldPaddingXEnabled.value = values.fieldPaddingX !== DEFAULTS.fieldPaddingX;
   baseline.value = { ...values };
   clearOverrides();
@@ -862,6 +739,8 @@ export function resetRoleValue(token: string) {
 
 // ── One list of declarations for live and download ────────────
 const FONT_FALLBACK = 'ui-sans-serif, system-ui, sans-serif';
+const SERIF_FALLBACK = 'ui-serif, Georgia, serif';
+const SERIF_FAMILIES = new Set(['Newsreader', 'Lora', 'Merriweather', 'Playfair Display', 'Source Serif 4', 'Georgia']);
 const px = (value: string | number) => `${value}px`;
 
 /** Controls that are one token each, in the order they are written. */
@@ -913,7 +792,8 @@ function controlDeclarations(
   // Every preset derives its text roles from these two family inputs.
   const family = (role: 'body' | 'title', name: string, tokens: string[]) => {
     const quoted = cssFontFamily(name);
-    add(tokens[0], `var(--coar-appearance-font-${role}, ${quoted}, ${FONT_FALLBACK})`);
+    const fallback = SERIF_FAMILIES.has(name) ? SERIF_FALLBACK : FONT_FALLBACK;
+    add(tokens[0], `var(--coar-appearance-font-${role}, ${quoted}, ${fallback})`);
   };
   if (changed('fontBody')) family('body', values.fontBody, BODY_FAMILY_TOKENS);
   if (changed('fontTitle')) family('title', values.fontTitle, TITLE_FAMILY_TOKENS);
@@ -975,11 +855,36 @@ function editedTheme(theme: CoarRoleTheme, edited: [string, string][]): CoarRole
   return { tokens, mobileTokens: theme.mobileTokens, roles };
 }
 
-export const PRESETS: ThemePreset[] = PRESET_DEFINITIONS.map(preset => {
-  const changes = controlDeclarations(preset.values, DEFAULTS, preset.values.fieldPaddingX !== DEFAULTS.fieldPaddingX, ENTERPRISE_THEME);
+export const PRESETS: ThemePreset[] = PRESET_DEFINITIONS.map((preset) => {
+  if (preset.id === 'enterprise') {
+    return {
+      id: preset.id,
+      label: preset.label,
+      description: preset.description,
+      values: preset.values,
+      roleTheme: ENTERPRISE_THEME,
+    };
+  }
+  const baseTheme = preset.base ?? ENTERPRISE_THEME;
+  const baseControls = preset.base === COMPACT_THEME ? COMPACT_MODEL_CONTROLS : DEFAULTS;
+  let model = editedTheme(
+    baseTheme,
+    controlDeclarations(
+      preset.values,
+      baseControls,
+      preset.values.fieldPaddingX !== DEFAULTS.fieldPaddingX,
+      baseTheme,
+    ),
+  );
+  if (preset.roleValues) {
+    model = editedTheme(model, Object.entries(preset.roleValues));
+  }
   return {
-    ...preset,
-    roleTheme: preset.roleTheme ?? (changes.length ? editedTheme(ENTERPRISE_THEME, changes) : ENTERPRISE_THEME),
+    id: preset.id,
+    label: preset.label,
+    description: preset.description,
+    values: preset.values,
+    roleTheme: model,
   };
 });
 
@@ -1060,7 +965,7 @@ function signalLiveChange() {
  */
 export function reset() {
   roleTheme.value = _compactTarget ? COMPACT_THEME : ENTERPRISE_THEME;
-  modelControls = PRESETS.find(preset => preset.id === (_compactTarget ? 'compact' : 'enterprise'))!.values;
+  modelControls = _compactTarget ? COMPACT_MODEL_CONTROLS : DEFAULTS;
   presetApplied.value = false;
   presetId.value = null;
   clearOverrides();
@@ -1252,7 +1157,7 @@ function readApp(
   appFieldPaddingX = fieldPaddingXEnabled.value;
   baseline.value = { ...appControls };
   roleTheme.value = _compactTarget ? COMPACT_THEME : ENTERPRISE_THEME;
-  modelControls = PRESETS.find(preset => preset.id === (_compactTarget ? 'compact' : 'enterprise'))!.values;
+  modelControls = _compactTarget ? COMPACT_MODEL_CONTROLS : DEFAULTS;
   presetApplied.value = false;
   presetId.value = null;
   clearOverrides();

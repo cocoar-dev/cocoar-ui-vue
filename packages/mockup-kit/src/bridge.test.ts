@@ -47,7 +47,7 @@ describe('the theme files', () => {
 
   it('brings the CSS in step without touching the theme a page only loaded', () => {
     const b = bridge();
-    const byHand = '{ "preset": "minimal" }';
+    const byHand = '{ "preset": "swiss" }';
     writeFileSync(themeFile(), byHand);
     expect(b.changed({ source: 'api', css: CSS })).toBe(true);
     expect(readFileSync(themeFile(), 'utf8')).toBe(byHand);
@@ -97,10 +97,10 @@ describe('the theme files', () => {
     b.themeFileChanged();
     expect(open.sent).toEqual([]);
 
-    writeFileSync(themeFile(), '{ "preset": "minimal" }');
+    writeFileSync(themeFile(), '{ "preset": "swiss" }');
     b.themeFileChanged();
     b.themeFileChanged();
-    expect(open.sent).toEqual([{ event: MOCKUP_EVENTS.themeFile, data: { theme: { preset: 'minimal' }, problem: null, origin: 'file' } }]);
+    expect(open.sent).toEqual([{ event: MOCKUP_EVENTS.themeFile, data: { theme: { preset: 'swiss' }, problem: null, origin: 'file' } }]);
   });
 
   it('says so when the file somebody edited cannot be used', () => {
@@ -196,18 +196,18 @@ describe('calls to the page', () => {
     const b = bridge();
     const older = page();
     const latest = page();
-    const answer = b.call('applyPreset', ['playful']);
+    const answer = b.call('applyPreset', ['mobile']);
     expect(older.sent).toEqual([]);
     const call = latest.sent[0].data as MockupCall;
     expect(latest.sent[0].event).toBe(MOCKUP_EVENTS.call);
-    expect(call).toMatchObject({ method: 'applyPreset', args: ['playful'] });
+    expect(call).toMatchObject({ method: 'applyPreset', args: ['mobile'] });
     expect(call.id).toMatch(/^[0-9a-f-]{36}$/);
 
     // Another page cannot answer for the one that was asked.
     b.result({ id: call.id, ok: true, value: 'forged' }, older);
-    b.result({ id: call.id, ok: true, value: { preset: 'playful' } }, latest);
+    b.result({ id: call.id, ok: true, value: { preset: 'mobile' } }, latest);
     b.result({ id: call.id, ok: false, error: { message: 'late' } }, latest);
-    await expect(answer).resolves.toEqual({ preset: 'playful' });
+    await expect(answer).resolves.toEqual({ preset: 'mobile' });
   });
 
   it('rejects with what the page refused, faults included', async () => {
