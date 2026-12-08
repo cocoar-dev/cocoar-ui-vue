@@ -19,7 +19,9 @@ pnpm install
 pnpm dev
 ```
 
-The folder is a small Vite app that links to the packages of the checkout. Inside the
+The folder is a small Vite app that links to the packages of the checkout. A mockup that lies
+inside another pnpm workspace is installed on its own, with `pnpm install --ignore-workspace`;
+`init` says so when it sees one. Inside the
 repository, `packages/mockup-kit/template` itself runs the same way
 (`pnpm --filter @cocoar/mockup-template dev`).
 
@@ -59,6 +61,14 @@ createMockup({ title: 'Acme', screens: import.meta.glob('./screens/*.vue', { eag
   A `theme.json` that is not valid JSON, or that the editor refuses, is reported in the page
   and left as it is: nothing is saved over it until it is fixed or removed.
   With several pages open, a change in one reaches the others.
+- **Checkpoints** (the tab beside the presets in the editor) are named themes to return to.
+  In a mockup they are kept in `checkpoints.json` beside the theme, not in the browser; commit
+  it to keep the directions you tried. When the page opens with a saved theme, the kit sets the
+  checkpoint **On opening** (one, renewed when the theme was another): *Starting point* in that
+  tab is the look without any theme, which the page then saves as the theme, and *On opening*
+  brings back what you came with. A `checkpoints.json` that is not a list of checkpoints is
+  reported in the page and left as it is, like a `theme.json` that cannot be used. A static
+  build (`pnpm export`) has no folder to write to: checkpoints set there stay in the browser.
 - `pnpm export` (`vite build`) writes the mockup as static files with the saved theme.
 
 Use `<CoarMockupShell :screens :title />` directly, with `:standalone="false"`, inside an app
@@ -78,6 +88,14 @@ pnpm exec cocoar-mockup mcp                       # in the folder of the mockup
 node <checkout>/packages/mockup-kit/bin/cli.mjs mcp --project <folder of the mockup>
 ```
 
+An agent with a shell needs no registration: `tool` runs one tool of the server and prints
+its answer, and without a name lists them.
+
+```sh
+node <checkout>/packages/mockup-kit/bin/cli.mjs tool --project <folder>
+node <checkout>/packages/mockup-kit/bin/cli.mjs tool set_theme '{ "patch": { "preset": "saas" } }' --project <folder>
+```
+
 The server needs the dev server running (`pnpm dev`) and the page open in a browser; its
 tools say so when something is missing.
 
@@ -90,11 +108,13 @@ How an agent goes about it, from the first question to the files it hands over, 
 | `describe_theme_controls` | Presets, every control with type, range or options and default, sections, screens, devices |
 | `get_theme` | The theme and what the page shows; from `theme.json` when no page is open |
 | `set_theme` | Applies a patch to the theme (validated, whole or not at all) and says whether it was saved; `show` opens the section of the editor it concerns |
-| `apply_preset`, `reset_theme` | Loads a preset; removes every change |
+| `apply_preset`, `reset_theme` | Loads a preset; removes every change (the look without any theme) |
 | `show` | Chooses the screen, the device and light or dark |
 | `open_editor` | Opens the panel at a section, or closes it |
-| `mark_proposal` | Remembers the theme as the agent's proposal (`.cocoar-mockup/proposal.json`); what the agent changes afterwards is added to it |
-| `get_user_changes` | What the user changed since the proposal: `{ path, proposed, now }` per value |
+| `list_checkpoints` | The checkpoints of the editor, newest first, with who set each, which one is shown and which is the proposal |
+| `save_checkpoint`, `restore_checkpoint` | Sets a checkpoint of the theme under a name; shows the theme of one again |
+| `mark_proposal` | Remembers the theme as the agent's proposal (`.cocoar-mockup/proposal.json`) and sets a checkpoint of it; what the agent changes afterwards is added to the proposal, the checkpoint stays |
+| `get_user_changes` | What the user changed since the proposal, or since a checkpoint that is named: `{ path, proposed, now }` per value |
 | `export_css` | Where the CSS file of the theme is and how an app uses it |
 
 Changing the theme always goes through the open page, where the editor validates it; the
@@ -107,7 +127,7 @@ While the dev server runs, `.cocoar-mockup/bridge.json` (never commit it) says h
 with the address the server listens on:
 
 ```json
-{ "url": "http://[::1]:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css" }
+{ "url": "http://[::1]:5173", "token": "…", "name": "acme", "theme": "theme.json", "css": "coar-theme--acme.css", "checkpoints": "checkpoints.json" }
 ```
 
 ```sh
@@ -128,6 +148,9 @@ The call is passed to the open page and answered with `{ "ok": true, "value": �
 | `reset` | – | Removes everything the editor changed |
 | `open`, `close` | section id | Opens the panel of the editor at a section, or closes it |
 | `getPresentation`, `setPresentation` | `{ screen?, device?, scheme? }` | Reads or changes what the page shows |
+| `listCheckpoints` | – | `{ checkpoints, current }`: the checkpoints with their themes, and the id of the one shown |
+| `saveCheckpoint` | name, `by` (`agent` unless given) | Sets a checkpoint of the theme now and answers with it |
+| `restoreCheckpoint` | checkpoint id | Shows its theme; answers as `setState` |
 
 A call goes to the page that opened last. Only these methods exist, and the page checks
 every value again.
@@ -142,7 +165,8 @@ every value again.
   server, for pages of this computer only: `theme.json` (an object, at most 256 kB) and the
   CSS file (it must be the theme of this mockup, at most 4 MB). The editor validates a theme
   when it loads it; the CSS file is written as the page sent it. Another program on this
-  computer that connects to the dev server's socket can therefore change these two files.
+  computer that connects to the dev server's socket can therefore change these two files,
+  and `checkpoints.json` (a list of checkpoints, at most 8 MB) the same way.
   Nothing outside the folder of the mockup is written.
 - With `vite --host` the plugin warns: the page is then reachable from the network, tools
   still have to call from this computer.

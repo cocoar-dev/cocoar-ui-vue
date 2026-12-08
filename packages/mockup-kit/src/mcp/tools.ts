@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { BRIDGE_FILE, STATE_DIR, THEME_FILE } from '../bridge';
-import { HTTP_PREFIX, TOKEN_HEADER, type MockupMethod } from '../protocol';
+import { BRIDGE_FILE, CHECKPOINTS_FILE, STATE_DIR, THEME_FILE } from '../bridge';
+import { HTTP_PREFIX, TOKEN_HEADER, type MockupCheckpoint, type MockupMethod } from '../protocol';
 import { applyDelta, themeChanges, themeDelta } from './diff';
 import type { McpTool } from './rpc';
 
@@ -100,10 +100,45 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
       return null;
     }
   };
-  const proposal = () => readJson(statePath(PROPOSAL_FILE));
-  function writeProposal(theme: unknown) {
+  /** Whether nobody can be asked: no dev server, or no page open. */
+  const offline = (error: unknown) => error instanceof MockupToolError && (error.reason === 'down' || error.reason === 'closed');
+
+  /** The checkpoints of the Theme Editor, newest first: from the open page, or from the file when none can be asked. */
+  async function checkpointsNow(): Promise<{ checkpoints: MockupCheckpoint[]; current: string | null; from: 'page' | 'file' }> {
+    try {
+      return { ...(await call('listCheckpoints') as { checkpoints: MockupCheckpoint[]; current: string | null }), from: 'page' };
+    } catch (error) {
+      if (!offline(error)) throw error;
+      const kept = readJson(path.join(dir, CHECKPOINTS_FILE));
+      return { checkpoints: Array.isArray(kept) ? kept as MockupCheckpoint[] : [], current: null, from: 'file' };
+    }
+  }
+  /** What the page answers to `saveCheckpoint`. */
+  type SavedCheckpoint = MockupCheckpoint & { saved?: boolean };
+  /** A checkpoint that was set, and in plain words when it will not outlive the page. */
+  const kept = (checkpoint: SavedCheckpoint) => ({
+    checkpoint: brief(checkpoint),
+    ...(checkpoint.saved === false
+      ? { warning: 'The checkpoint is in the page, but it is NOT saved: checkpoints.json cannot be used. Tell the user; it is gone with the next reload.' }
+      : {}),
+  });
+  /** A checkpoint without its theme, for a list an agent reads. */
+  const brief = ({ id, name, by, createdAt }: MockupCheckpoint) => ({ id, name, by, createdAt });
+  /**
+   * The proposal: the checkpoint `mark_proposal` set, and the theme `get_user_changes` compares
+   * with. The two are the same at first. The checkpoint stays as it was set, for the user to
+   * return to; the theme follows what the agent changes afterwards.
+   */
+  interface Proposal { checkpoint: ReturnType<typeof brief> | null; theme: unknown }
+  function proposal(): Proposal | null {
+    const kept = readJson(statePath(PROPOSAL_FILE));
+    if (!isObject(kept)) return null;
+    // Before there were checkpoints the file held the theme alone.
+    return isObject(kept.theme) && 'checkpoint' in kept ? kept as unknown as Proposal : { checkpoint: null, theme: kept };
+  }
+  function writeProposal(next: Proposal) {
     mkdirSync(path.join(dir, STATE_DIR), { recursive: true });
-    writeFileSync(statePath(PROPOSAL_FILE), `${JSON.stringify(theme, null, 2)}\n`);
+    writeFileSync(statePath(PROPOSAL_FILE), `${JSON.stringify(next, null, 2)}\n`);
   }
 
   /**
@@ -114,8 +149,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
     try {
       return { ...(await call('getState') as PageTheme), from: 'page' };
     } catch (error) {
-      const offline = error instanceof MockupToolError && (error.reason === 'down' || error.reason === 'closed');
-      const theme = offline ? readJson(path.join(dir, THEME_FILE)) : null;
+      const theme = offline(error) ? readJson(path.join(dir, THEME_FILE)) : null;
       if (theme === null) throw error;
       return { theme, from: 'file' };
     }
@@ -139,7 +173,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
     const marked = proposal();
     const before = marked === null ? null : (await call('getState') as PageTheme).theme;
     const page = await call(method, args) as PageTheme;
-    if (marked !== null) writeProposal(applyDelta(marked, themeDelta(before, page.theme)));
+    if (marked !== null) writeProposal({ ...marked, theme: applyDelta(marked.theme, themeDelta(before, page.theme)) });
     return page;
   }
 
@@ -151,7 +185,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
       description: 'Whether the mockup can be driven: is its dev server running, is its page open, are changes of the theme being saved, which files hold the theme. Call this first.',
       inputSchema: noArguments,
       async run() {
-        const files = { theme: path.join(dir, THEME_FILE), hasTheme: existsSync(path.join(dir, THEME_FILE)), hasProposal: existsSync(statePath(PROPOSAL_FILE)) };
+        const files = { theme: path.join(dir, THEME_FILE), hasTheme: existsSync(path.join(dir, THEME_FILE)), checkpoints: path.join(dir, CHECKPOINTS_FILE), hasProposal: proposal() !== null };
         let bridge: Announced;
         try {
           bridge = announced();
@@ -218,7 +252,7 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
     },
     {
       name: 'reset_theme',
-      description: 'Removes everything the Theme Editor changed: the look the app has without a theme shows again. The answer says whether it was saved.',
+      description: 'Removes everything the Theme Editor changed: the look the app has without any theme shows again (the "Starting point" of the editor). In a mockup that is rarely what somebody wants back: to return to an earlier theme use restore_checkpoint. The answer says whether it was saved.',
       inputSchema: noArguments,
       run: async () => changed(await change('reset', [])),
     },
@@ -247,25 +281,67 @@ export function mockupTools(dir: string, fetcher: Fetch = fetch as unknown as Fe
       run: ({ section, close }) => (close ? call('close') : call('open', section === undefined ? [] : [section])),
     },
     {
-      name: 'mark_proposal',
-      description: 'Remembers the theme as it is now as your proposal. Call it when you have set the theme and hand over to the user; get_user_changes then tells you what they changed. What you change yourself afterwards (set_theme, apply_preset, reset_theme) is added to the proposal.',
+      name: 'list_checkpoints',
+      description: 'The checkpoints of the Theme Editor, newest first: named themes to return to, which the user sees in the Checkpoints tab of the editor. "by" says who set one: user, agent (you), or auto (the kit sets "On opening" when the page opens with a saved theme). "current" is the checkpoint whose theme is shown now, "proposal" the one mark_proposal set last.',
       inputSchema: noArguments,
       async run() {
-        const { theme, from } = await themeNow();
-        writeProposal(theme);
-        return { marked: true, from };
+        const { checkpoints, current, from } = await checkpointsNow();
+        return { checkpoints: checkpoints.map(brief), current, proposal: proposal()?.checkpoint?.id ?? null, from };
+      },
+    },
+    {
+      name: 'save_checkpoint',
+      description: 'Sets a checkpoint of the theme as it is now, under a name the user will read in the editor ("Warmer, rounder"). Use it before you try something else, so both the user and you can return. It is marked as set by you. A checkpoint never changes afterwards. A "warning" in the answer means it was not saved.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'At most 80 characters.' } }, required: ['name'], additionalProperties: false },
+      run: async ({ name }) => kept(await call('saveCheckpoint', [name, 'agent']) as SavedCheckpoint),
+    },
+    {
+      name: 'restore_checkpoint',
+      description: 'Shows the theme of a checkpoint again (an "id" of list_checkpoints); the user sees it at once. The answer says whether it was saved.',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+      run: async ({ id }) => changed(await change('restoreCheckpoint', [id])),
+    },
+    {
+      name: 'mark_proposal',
+      description: 'Remembers the theme as it is now as your proposal, and sets a checkpoint of it (named "Proposal" unless you name it) that the user can return to in the Checkpoints tab. Call it when you have set the theme and hand over to the user; get_user_changes then tells you what they changed. Marking again without a change in between sets no second checkpoint. What you change yourself afterwards (set_theme, apply_preset, reset_theme, restore_checkpoint) is added to what get_user_changes compares with; the checkpoint stays as it was set.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string' } }, additionalProperties: false },
+      async run({ name }) {
+        const { checkpoints, current } = await call('listCheckpoints') as { checkpoints: MockupCheckpoint[]; current: string | null };
+        // Marked again without a change in between: the checkpoint that has this theme is the proposal.
+        const same = checkpoints.find((entry) => entry.id === current && entry.by === 'agent');
+        if (same && (typeof name !== 'string' || name.trim() === same.name)) {
+          writeProposal({ checkpoint: brief(same), theme: same.theme });
+          return { marked: true, checkpoint: brief(same) };
+        }
+        const proposals = checkpoints.filter((entry) => entry.by === 'agent' && /^Proposal( \d+)?$/.test(entry.name)).length;
+        const wanted = typeof name === 'string' && name.trim() ? name : proposals ? `Proposal ${proposals + 1}` : 'Proposal';
+        const checkpoint = await call('saveCheckpoint', [wanted, 'agent']) as SavedCheckpoint;
+        writeProposal({ checkpoint: brief(checkpoint), theme: checkpoint.theme });
+        return { marked: true, ...kept(checkpoint) };
       },
     },
     {
       name: 'get_user_changes',
-      description: 'What the user changed since your proposal (mark_proposal): one entry per value with its place, the proposed value and the value now. Your own changes through these tools are not in it. Read the intent from it (rounder, denser, another hue) and carry it over to what they did not touch.',
-      inputSchema: noArguments,
-      async run() {
-        const marked = proposal();
-        if (marked === null) throw new Error('There is no proposal yet. Set the theme, then call mark_proposal.');
+      description: 'What the user changed since your proposal (mark_proposal): one entry per value with its place, the proposed value and the value now. Your own changes through these tools are not in it. With "checkpoint" it is instead the plain difference between that checkpoint and the theme now, whoever made it. Read the intent from it (rounder, denser, another hue) and carry it over to what they did not touch.',
+      inputSchema: {
+        type: 'object',
+        properties: { checkpoint: { type: 'string', description: 'The id of a checkpoint of list_checkpoints to compare with instead of your proposal, for example the one "On opening".' } },
+        additionalProperties: false,
+      },
+      async run({ checkpoint }) {
+        let base: { theme: unknown; since: ReturnType<typeof brief> | null };
+        if (checkpoint === undefined) {
+          const marked = proposal();
+          if (marked === null) throw new Error('There is no proposal yet. Set the theme, then call mark_proposal.');
+          base = { theme: marked.theme, since: marked.checkpoint };
+        } else {
+          const named = (await checkpointsNow()).checkpoints.find((entry) => entry.id === checkpoint);
+          if (!named) throw new Error(`There is no checkpoint "${String(checkpoint)}"; list_checkpoints names them.`);
+          base = { theme: named.theme, since: brief(named) };
+        }
         const { theme, from } = await themeNow();
-        const changes = themeChanges(marked, theme);
-        return { changed: changes.length > 0, changes, from };
+        const changes = themeChanges(base.theme, theme);
+        return { changed: changes.length > 0, since: base.since, changes, from };
       },
     },
     {

@@ -82,11 +82,13 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
     load(id) {
       if (id !== RESOLVED_ID) return null;
       // A static build has no server: it shows the theme it was built with.
-      const saved = (bridge ?? new MockupBridge({ dir, name }, { pages: () => [] })).readTheme();
+      const files = bridge ?? new MockupBridge({ dir, name }, { pages: () => [] });
+      const saved = files.readTheme();
       return [
         `export const name = ${JSON.stringify(name)};`,
         `export const theme = ${JSON.stringify(saved.theme)};`,
         `export const problem = ${JSON.stringify(saved.problem)};`,
+        `export const checkpoints = ${JSON.stringify(files.readCheckpoints())};`,
         // The socket of this module: the shell is a dependency and has none of its own.
         'export const hot = import.meta.hot;',
         'if (import.meta.hot) import.meta.hot.accept(() => {});',
@@ -120,18 +122,27 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
       server.ws.on(MOCKUP_EVENTS.changed, heard<MockupChanged>((data, page) => {
         if (current.changed(data, page)) forget();
       }));
+      server.ws.on(MOCKUP_EVENTS.checkpoints, heard<unknown>((data, page) => {
+        if (current.checkpointsChanged(data, page)) forget();
+        // Not saved: the page is told why, so it can say so.
+        else current.greet(page);
+      }));
       server.ws.on(MOCKUP_EVENTS.result, heard<MockupResult>((data, page) => current.result(data, page)));
 
-      server.watcher.add(current.themePath);
+      server.watcher.add([current.themePath, current.checkpointsPath]);
       const onFile = (file: string) => {
-        if (path.resolve(file) !== current.themePath) return;
-        current.themeFileChanged();
+        const changed = path.resolve(file);
+        if (changed === current.themePath) current.themeFileChanged();
+        else if (changed === current.checkpointsPath) current.checkpointsFileChanged();
+        else return;
         forget();
       };
       server.watcher.on('change', onFile);
       server.watcher.on('add', onFile);
       server.watcher.on('unlink', (file) => {
-        if (path.resolve(file) === current.themePath) forget();
+        const removed = path.resolve(file);
+        if (removed === current.checkpointsPath) current.checkpointsFileChanged();
+        if (removed === current.themePath || removed === current.checkpointsPath) forget();
       });
 
       server.httpServer?.once('listening', () => {
@@ -188,7 +199,7 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
 
 export type { MockupBridgeOptions } from './bridge';
 export type {
-  MockupCall, MockupChanged, MockupDevice, MockupError, MockupMethod, MockupPresentation, MockupResult, MockupSaved,
+  MockupCall, MockupChanged, MockupCheckpoint, MockupCheckpointsFile, MockupDevice, MockupError, MockupMethod, MockupPresentation, MockupResult, MockupSaved,
   MockupTheme, MockupThemeFile,
 } from './protocol';
 export { HTTP_PREFIX, MOCKUP_METHODS, TOKEN_HEADER } from './protocol';

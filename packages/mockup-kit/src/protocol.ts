@@ -9,6 +9,8 @@ export const MOCKUP_EVENTS = {
   result: 'cocoar-mockup:result',
   /** Server to page: the saved theme is another one now (another page changed it, or the file was edited). */
   themeFile: 'cocoar-mockup:theme-file',
+  /** Page to server: the list of checkpoints changed. Server to page: the saved list is another one now (`MockupCheckpointsFile`). */
+  checkpoints: 'cocoar-mockup:checkpoints',
 } as const;
 
 /** The module the plugin serves to the page. */
@@ -22,6 +24,7 @@ export const TOKEN_HEADER = 'x-cocoar-mockup-token';
 export const MOCKUP_METHODS = [
   'describe', 'getState', 'setState', 'applyPreset', 'reset', 'open', 'close',
   'getPresentation', 'setPresentation',
+  'listCheckpoints', 'saveCheckpoint', 'restoreCheckpoint',
 ] as const;
 export type MockupMethod = (typeof MOCKUP_METHODS)[number];
 
@@ -36,6 +39,22 @@ export interface MockupPresentation {
 
 /** The theme as the kit keeps it in `theme.json`: the state of the editor without the scheme it shows. */
 export type MockupTheme = Record<string, unknown>;
+
+/** A named theme to return to, as the Theme Editor keeps it; the kit keeps the list in `checkpoints.json`. */
+export interface MockupCheckpoint {
+  id: string;
+  name: string;
+  createdAt: string;
+  by: 'user' | 'agent' | 'auto';
+  theme: MockupTheme;
+}
+
+export interface MockupCheckpointsFile {
+  /** The saved checkpoints; empty when there are none or the file cannot be used. */
+  checkpoints: MockupCheckpoint[];
+  /** Why the file cannot be used, or null. */
+  problem: string | null;
+}
 
 export interface MockupChanged {
   source: 'user' | 'api';

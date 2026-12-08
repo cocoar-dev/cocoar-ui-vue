@@ -47,6 +47,9 @@ node <checkout>/packages/mockup-kit/bin/cli.mjs init <folder> [--name <theme>]
 cd <folder> && pnpm install
 ```
 
+Inside another pnpm workspace (a folder of a repository that has `pnpm-workspace.yaml`, this repository
+included) install it on its own: `pnpm install --ignore-workspace`. `init` says so when it sees one.
+
 `<folder>` must be empty or new; put it beside or inside the project of the app (`mockup/`). The theme
 name becomes the class `coar-theme--<name>` and the CSS file of the same name.
 
@@ -74,15 +77,17 @@ page reloads as you save.
 
 ## 4. Shape the look, in front of the user
 
-The mockup brings `.mcp.json`, which registers the MCP server `cocoar-mockup` (`cocoar-mockup mcp`). In
-CodeAlta activate it with `alta mcp activate cocoar-mockup` when the folder of the mockup is the project;
-for a mockup in a subfolder, add the server to the project's own `.mcp.json` with the folder:
+The tools below are the tools of the MCP server `cocoar-mockup`, which the mockup's `.mcp.json` registers.
+In CodeAlta activate it with `alta mcp activate cocoar-mockup` when the folder of the mockup is the project.
+For a mockup in a subfolder, do not add a server to the project's files: run each tool from the shell
+instead, which needs no registration and answers with the same JSON:
 
-```json
-{ "mcpServers": { "cocoar-mockup": { "command": "node", "args": ["<checkout>/packages/mockup-kit/bin/cli.mjs", "mcp", "--project", "<folder>"] } } }
+```sh
+node <checkout>/packages/mockup-kit/bin/cli.mjs tool --project <folder>                      # lists the tools
+node <checkout>/packages/mockup-kit/bin/cli.mjs tool set_theme '{ "patch": { "preset": "saas" } }' --project <folder>
 ```
 
-Its tools, in the order you use them:
+The tools, in the order you use them:
 
 1. `mockup_status`: must say `ready: true` and `saving: true`. When it does not, it says why; fix that first.
 2. `describe_theme_controls`: the presets, every control with its range or options, the sections of the
@@ -93,14 +98,17 @@ Its tools, in the order you use them:
 4. `show` to walk through the screens, the devices and dark: `{ "screen": "Orders", "device": "phone", "scheme": "dark" }`.
    Look at each (a screenshot of the browser) and fix what breaks: a table that does not fit a phone is a
    screen to change, not a theme to change.
-5. `mark_proposal` when the look is your proposal.
+5. `mark_proposal` when the look is your proposal. It becomes a checkpoint named "Proposal" in the
+   Checkpoints tab of the editor, marked as yours, which the user can return to at any time.
 
 Every changing tool answers with `saved`. When it is `false`, stop and tell the user what the warning
 says: the change is on the page but will be lost with the next reload.
 
-**Without the MCP server** the same works over HTTP: `<folder>/.cocoar-mockup/bridge.json` holds `url` and
-`token`; `POST <url>/__cocoar-mockup/call` with the header `x-cocoar-mockup-token` and a body such as
-`{ "method": "setState", "args": [{ "preset": "saas" }] }`. The methods are in the README of the kit.
+**Checkpoints** are how the user and you go back. The editor has a Checkpoints tab beside the presets;
+the list is kept in `<folder>/checkpoints.json`. `list_checkpoints` shows it, `save_checkpoint` sets one
+under a name the user will read ("Warmer, rounder") before you try another direction, and
+`restore_checkpoint` shows one again. The kit sets "On opening" by itself. Never use `reset_theme` to go
+back: it removes the theme altogether, and the bare default look is then what is saved.
 
 A theme is more than its accent. Decide these together, they carry the character:
 
@@ -130,7 +138,9 @@ Then end your turn. Do not wait or poll.
 
 When they answer:
 
-1. `get_user_changes`: what they changed since `mark_proposal`, value by value.
+1. `get_user_changes`: what they changed since `mark_proposal`, value by value. When they say they went
+   back to an earlier state or set a checkpoint of their own, `list_checkpoints` first: `current` is the
+   checkpoint on screen, and `get_user_changes` takes the id of any checkpoint to compare with.
 2. Read the **intent**, not only the values. Buttons made round: probably inputs, tags and cards too.
    A smaller control height: probably tighter spacing and smaller text as well. A warmer accent: check the
    status colours against it.
@@ -145,6 +155,7 @@ Repeat until they are content. Changes of yours through the tools are added to t
 
 - `<folder>/src/screens/*.vue`: the screens, written as the app will write them.
 - `<folder>/theme.json`: the state of the editor. With it the look can be continued later.
+- `<folder>/checkpoints.json`: the directions that were tried, by name.
 - `<folder>/coar-theme--<name>.css`: the theme for the app (`export_css` says where it is). In the app:
   import it after `@cocoar/vue-ui/styles`, put `class="coar-theme--<name>"` on `<html>`, and load the
   fonts its first comment names.

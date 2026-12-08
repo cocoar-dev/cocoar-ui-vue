@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error The command is plain JavaScript without declarations.
-import { createMockup, mcpProject, themeName } from '../bin/cli.mjs';
+import { createMockup, mcpProject, themeName, toolCall, workspaceAbove } from '../bin/cli.mjs';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'cocoar-mockup-init-')); });
@@ -70,5 +70,29 @@ describe('cocoar-mockup init', () => {
     expect(themeName('My App')).toBe('my-app');
     expect(themeName('acme_2')).toBe('acme-2');
     expect(themeName('---')).toBe('mockup');
+  });
+});
+
+describe('cocoar-mockup tool', () => {
+  it('reads the tool, its arguments and the folder in any order', () => {
+    expect(toolCall([])).toEqual({ project: undefined, tool: undefined, args: {} });
+    expect(toolCall(['get_theme', '--project', 'shop'])).toEqual({ project: 'shop', tool: 'get_theme', args: {} });
+    expect(toolCall(['--project=shop', 'set_theme', '{ "patch": { "preset": "saas" } }']))
+      .toEqual({ project: 'shop', tool: 'set_theme', args: { patch: { preset: 'saas' } } });
+  });
+
+  it('says what it does not understand', () => {
+    expect(() => toolCall(['set_theme', '{ preset }'])).toThrow(/must be JSON/);
+    expect(() => toolCall(['set_theme', '[1]'])).toThrow(/JSON object/);
+    expect(() => toolCall(['set_theme', '{}', 'more'])).toThrow(/Unknown option "more"/);
+    expect(() => toolCall(['get_theme', '--project'])).toThrow(/needs a folder/);
+  });
+});
+
+describe('a mockup inside a pnpm workspace', () => {
+  it('is told from one on its own', () => {
+    expect(workspaceAbove(path.join(dir, 'acme'))).toBeNull();
+    writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'packages: []\n');
+    expect(workspaceAbove(path.join(dir, 'tmp', 'acme'))).toBe(dir);
   });
 });
