@@ -117,17 +117,15 @@ watch(panelRequest, (request) => {
 </style>
 
 <style>
-/* ── Global panel container — applied via panelClass ── */
+/* ── Global panel container — applied via panelClass ──
+   The panel inside brings its own look (CoarThemeEditorPanel.vue): nothing here reads the theme. */
 .te-overlay-panel {
   position: fixed;
   top: 0; right: 0; bottom: 0;
   width: 360px;
   overflow-y: auto;
-  background: var(--coar-background-neutral-primary, #fff);
-  border-left: 1px solid var(--coar-border-neutral-tertiary, #e8e8e8);
-  box-shadow: -4px 0 24px rgba(0,0,0,.07);
+  border-left: 1px solid rgb(0 0 0 / .14);
+  box-shadow: -4px 0 24px rgb(0 0 0 / .1);
   display: flex; flex-direction: column;
-  font-family: var(--coar-body-base-family, Poppins, sans-serif);
-  font-size: var(--coar-ui-font-size, 13px); color: var(--coar-text-neutral-primary, #1a1a1a);
 }
 </style>

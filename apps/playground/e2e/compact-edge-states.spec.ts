@@ -57,33 +57,32 @@ for (const scheme of ['light', 'dark']) {
       await expect(handle).toHaveCSS('background-color', await color('--coar-scrollbar-handle-bg-hover'));
     });
 
-    test(`theme accordions, scale editor and downloaded compact theme (${variant})`, async ({ page }) => {
+    test(`theme editor sections, a step of the scale and the downloaded compact theme (${variant})`, async ({ page }) => {
       await page.goto(`/visual.html#/visual/compact-interaction-theme-editor-open?mode=${mobile ? 'mobile' : 'default'}&scheme=${scheme}`);
       await page.locator('.te-fab').click();
       const panel = page.locator('.te-panel');
-      for (const title of [
-        'Semantic colors', 'Typography', 'Radius scale', 'Spacing scale', 'Motion',
-        'Inputs', 'Buttons', 'Tags & Badges', 'Cards', 'Overlays', 'Dialogs & Toasts',
-      ]) {
-        const details = panel.locator('details').filter({ has: page.locator('summary', { hasText: title }) });
+      // The panel is a tool with a look of its own: the profile it edits changes neither its
+      // typeface nor its sizes. Only touch gives it larger ones.
+      for (const id of ['surfaces', 'shape', 'space', 'type', 'depth', 'motion']) {
+        const details = panel.locator(`[data-te-section="${id}"]`);
         const summary = details.locator('summary');
         await summary.click();
         await expect(details).toHaveAttribute('open', '');
-        await expect(summary.locator('.te-acc-title')).toHaveCSS('font-family', /Inter/);
-        await expect(summary.locator('.te-acc-title')).toHaveCSS('font-size', mobile ? '14px' : '13px');
-        if (title === 'Inputs') {
-          const scale = details.locator('.tse');
-          await scale.getByRole('button', { name: 'Fixed', exact: true }).click();
-          await scale.locator('input').fill('12px');
-          // TokenScaleEditor uses size="s", not the medium field text role.
-          await expect(scale.locator('input')).toHaveCSS('font-size', mobile ? '16px' : '13px');
-          await expect(page.locator('[data-interaction=theme-editor] .coar-input-frame').first())
-            .toHaveCSS('border-top-left-radius', '12px');
-          await scale.getByRole('button', { name: 'Scale', exact: true }).click();
-          await scale.getByRole('combobox').click();
-          const options = page.locator('.coar-select-dropdown').getByRole('option');
-          expect(await options.count()).toBeGreaterThan(4);
-          await options.filter({ hasText: /^S$/ }).click();
+        await expect(summary.locator('.te-acc-title')).not.toHaveCSS('font-family', /Inter|Poppins/);
+        await expect(summary.locator('.te-acc-title')).toHaveCSS('font-size', mobile ? '14px' : '12.5px');
+        if (id === 'shape') {
+          // A component names a step of the radius scale; the page follows the choice.
+          const steps = details.locator('[data-te-input="inputRadius"]').getByRole('button');
+          expect(await steps.count()).toBe(8);
+          const frame = page.locator('[data-interaction=theme-editor] .coar-input-frame').first();
+          await steps.filter({ hasText: /^Full$/ }).click();
+          await expect(frame).not.toHaveCSS('border-top-left-radius', '0px');
+          await steps.filter({ hasText: /^0$/ }).click();
+          await expect(frame).toHaveCSS('border-top-left-radius', '0px');
+          await expect(steps.filter({ hasText: /^0$/ })).toHaveAttribute('aria-pressed', 'true');
+          if (mobile) expect((await steps.first().boundingBox())!.height).toBeGreaterThanOrEqual(36);
+          await details.locator('[data-te-input="inputRadius"] .te-icon-btn--reset').click();
+          await expect(frame).not.toHaveCSS('border-top-left-radius', '0px');
         }
         await summary.click();
       }

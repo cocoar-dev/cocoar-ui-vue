@@ -113,23 +113,21 @@ A preset is a complete theme and a starting point. Pick the one closest to the p
 
 ## 2. Tune the controls
 
-Every control of the editor is one decision about the look. The table groups them as the panel does and names the section to open.
+Every control of the editor is one decision about the look. The table follows the sections of the panel. Its search finds a control by name, component or token; **Changed** shows what differs from the preset.
 
-| Group | Controls | What it changes | Reach for it when |
-|-------|----------|-----------------|-------------------|
+| Section | Controls | What it changes | Reach for it when |
+|---------|----------|-----------------|-------------------|
 | **Brand** | `accent`, `success`, `error`, `warning`, `info` | Five base colours. Each one generates a ten-step palette for light and for dark; fills, borders, text and hover states are taken from it, and the text on a fill is chosen black or white for contrast. | Always: the accent is the first thing to set. Change the status colours when they clash with the brand (a red brand needs a darker error). |
-| **Radius scale** | `radiusXxs` … `radiusXl` (0–32 px) | The six steps every corner in the library names. | The whole product should be rounder or squarer in proportion. |
-| **Component corners** | `buttonRadius`, `inputRadius`, `tagRadius`, `badgeRadius`, `cardRadius`, `menuRadius`, `popoverRadius`, `dropdownRadius`, `dialogRadius`, `toastRadius` | Which step of the scale each component uses, from `0px` to `var(--coar-radius-full)` (a pill). | One kind of component should stand out: pill buttons on square cards, or the reverse. |
-| **Spacing scale** | `spacingXs` … `spacingXl` (0–96 px) | Padding and gaps of every component. | The app should breathe more, or fit more on a screen. |
-| **Density** | `density` (0.75, 1, 1.33), `fieldPaddingX` | Horizontal padding of buttons and fields; `fieldPaddingX` sets the padding of fields alone. | Toolbars and forms feel cramped or loose while the vertical rhythm is right. |
-| **Depth** | `cardShadow`, `menuShadow`, `popoverShadow`, `dropdownShadow`, `dialogShadow`, `toastShadow` | The shadow of each floating or raised surface, from `none` to `var(--coar-shadow-xl)`. | A flat look (none), or more separation of overlays on busy screens. |
-| **Type** | `fontBody`, `fontTitle` | The family of text and controls, and of display and title text. The theme names a font; the app loads it. | The brand has a typeface, or the default pairing is too characterful or too neutral. |
+| **Surfaces & text** | Surface, text, divider and field-outline colours, each for light and dark | The neutral colours of the loaded preset. | The preset is close but its surfaces are too cool, or its text too hard. |
+| **Shape** | `radiusXxs` … `radiusXl` (0–32 px); `buttonRadius`, `inputRadius`, `cardRadius`, `tagRadius`, `dialogRadius`, and with Advanced `badgeRadius`, `menuRadius`, `popoverRadius`, `dropdownRadius`, `toastRadius` | The six steps every corner in the library names, and which step each component uses, from `0px` to `var(--coar-radius-full)` (a pill). | The whole product should be rounder or squarer in proportion (the scale), or one kind of component should stand out: pill buttons on square cards, or the reverse. |
+| **Space & size** | `spacingXs` … `spacingXl` (0–96 px); `density` (0.75, 1, 1.33), `fieldPaddingX`; control heights, row height, panel padding, content gap | Padding and gaps of every component; the horizontal padding of buttons and fields (`fieldPaddingX` for fields alone); how tall controls are. | The app should breathe more or fit more on a screen; toolbars and forms feel cramped or loose; the controls are a few pixels too tall. |
+| **Type** | `fontBody`, `fontTitle`; sizes of body, action, field and caption text, weights of actions and labels | The family of text and controls, and of display and title text; the size and weight of the text of components. The theme names a font; the app loads it. | The brand has a typeface, or the default pairing is too characterful or too neutral; the text is a size too small. |
+| **Depth** | `cardShadow`, `dialogShadow`, and with Advanced `menuShadow`, `popoverShadow`, `dropdownShadow`, `toastShadow`; the colour of the focus ring | The shadow of each floating or raised surface, from `none` to `var(--coar-shadow-xl)`. | A flat look (none), or more separation of overlays on busy screens. |
 | **Motion** | `motionScale` (0–3) | Multiplies every transition duration; 0 turns motion off. | A calmer or a livelier product. |
-| **Values of this theme** | Text sizes and weights, control heights, row height, panel padding, content gap, control and panel radius, surface, text, divider, field-outline and focus colours for light and dark | Sizes and neutral colours of the loaded preset, one value each. | The preset is close but its controls are a few pixels too tall, its text a size too small, or its surfaces too cool. |
-| **Semantic colours** (Advanced) | Which palette step a role uses (primary background, hover, subtle fills, bold text …) | The mapping from palette to role, per scheme. | A single role is too strong or too weak; rarely needed. |
-| **Palette steps** (Advanced) | Lightness and chroma of single steps | The curve a palette is drawn on. | A generated shade is off for one brand colour; rarely needed. |
+| **Semantic roles** (Advanced) | In Brand: which palette step a role uses (primary background, hover, subtle fills, bold text …) | The mapping from palette to role, per scheme. | A single role is too strong or too weak; rarely needed. |
+| **Palette steps** (Advanced) | In Brand, the palette editor of a base colour: lightness and chroma of single steps | The curve a palette is drawn on. | A generated shade is off for one brand colour; rarely needed. |
 
-`useThemeEditorController().controls` has the same list as data, with the type, the range or options, the default and the tokens of every control ([Driving the editor from code](../foundations/theming.md#driving-the-editor-from-code)).
+`useThemeEditorController().inputs` has the same list as data, with the section, the type, the range or options, the default and the tokens of every one ([Driving the editor from code](../foundations/theming.md#driving-the-editor-from-code)).
 
 ## 3. Three looks, worked through
 

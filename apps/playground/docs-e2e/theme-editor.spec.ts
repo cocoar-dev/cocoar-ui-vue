@@ -31,14 +31,14 @@ function preset(page: Page, name: string) {
 }
 
 async function setRole(page: Page, token: string, value: string) {
-  const values = page.locator('[data-te-role-values]');
-  if (!await values.evaluate((details: HTMLDetailsElement) => details.open)) {
-    await values.locator('summary').click();
-  }
+  // Found by its token: the search shows the value, whichever section it stands in.
+  const search = page.locator('.te-find-input');
+  await search.fill(token);
   const input = page.locator(`[data-te-role="${token}"] input`).first();
   await input.fill(value);
   await input.press('Enter');
   await input.blur();
+  await search.fill('');
 }
 
 /** What a visitor sees: the first select of the page and resolved roles at the page root. */
@@ -243,12 +243,9 @@ test('a typed font is previewed from Google Fonts; the download names it and say
   const before = await family();
   await openEditor(page);
   expect(requested, 'nothing is fetched before somebody chooses a font').toEqual([]);
-  await page.locator('.te-acc-summary', { hasText: 'Typography' }).click();
+  await page.locator('[data-te-section=type] > summary').click();
   const body = page.locator('[data-te-font=body]');
-  const choose = async (name: string) => {
-    await body.locator('.coar-select-trigger').click();
-    await page.locator('.coar-overlay-host [role=option]', { hasText: new RegExp(`^${name}$`) }).click();
-  };
+  const choose = (name: string) => body.locator('select').selectOption({ label: name });
   const type = async (name: string) => {
     if (!await body.locator('.te-font-input').isVisible()) await choose('Other font…');
     await body.locator('.te-font-input').fill(name);
@@ -256,11 +253,9 @@ test('a typed font is previewed from Google Fonts; the download names it and say
     await body.locator('.te-font-input').blur();
   };
   // The list offers the fonts as before; "Other font…" opens a field for any name.
-  await body.locator('.coar-select-trigger').click();
-  await expect(page.locator('.coar-overlay-host [role=option]')).toHaveText(
+  await expect(body.locator('select option')).toHaveText(
     ['Poppins', 'Inter', 'Onest', 'DM Sans', 'Nunito', 'Geist', 'system-ui', 'Other font…'],
   );
-  await page.keyboard.press('Escape');
   await expect(body.locator('.te-font-input')).toHaveCount(0);
 
   // A font the page does not have: previewed, and the components show it.

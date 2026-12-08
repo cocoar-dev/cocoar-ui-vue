@@ -106,9 +106,9 @@ for (const scheme of ['light', 'dark']) {
     await expect(row.locator('.cpe-val').first()).toHaveText('0.345');
     expect((await paint()).curve).not.toBe(before.curve);
     await palette.getByRole('button', { name: 'Close', exact: true }).click();
-    await panel.getByText('Semantic colors', { exact: true }).click();
-    await panel.locator('.te-sem-row').first().getByRole('combobox').first().click();
-    await page.getByRole('option', { name: 'Green', exact: true }).click();
+    // The semantic roles stand under the base colours, for whoever asks for the advanced controls.
+    await panel.getByRole('button', { name: 'Advanced', exact: true }).click();
+    await panel.locator('.te-sem-row').first().getByRole('combobox').first().selectOption({ label: 'Green' });
     expect((await paint()).fill).not.toBe(before.fill);
     const authored = await page.evaluate(async ({ editorUrl, scheme }) => {
       const state = await import(/* @vite-ignore */ editorUrl);

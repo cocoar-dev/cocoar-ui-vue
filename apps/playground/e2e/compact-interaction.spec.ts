@@ -289,7 +289,7 @@ test.describe('compact interaction scenes', () => {
       expect(problems).toEqual([]);
     });
 
-    test(`field actions and the theme editor take the profile: ${v.name}`, async ({ page }) => {
+    test(`field actions take the profile, the theme editor keeps its own look: ${v.name}`, async ({ page }) => {
       const problems = guard(page);
       const root = await scene(page, 'compact-interaction-field-actions', v);
       const field = page.locator('[data-field=stepper]');
@@ -313,13 +313,18 @@ test.describe('compact interaction scenes', () => {
       const panel = host(page).locator('.te-panel');
       await expect(panel).toBeVisible();
       await settled(page);
+      // It opens in the host of the area it edits, in that area's scheme; its type and its sizes
+      // are its own, a tool around the design. Only touch makes it larger.
       await expectProfileHost(panel, v.scheme);
-      expect(await textStyle(panel)).toMatchObject({ family: 'Inter', size: roles.ui });
-      await expectInter(panel);
+      const text = await textStyle(panel);
+      expect(text.family).not.toBe('Inter');
+      expect(text.size).toBe(v.mode === 'mobile' ? 14 : 12.5);
+      const close = await box(panel.getByRole('button', { name: 'Close', exact: true }));
+      expect(Math.min(close.width, close.height)).toBe(v.mode === 'mobile' ? 40 : 26);
       expect(problems).toEqual([]);
     });
 
-    test(`the palette editor opened from the theme editor takes the profile: ${v.name}`, async ({ page }) => {
+    test(`the palette editor opened from the theme editor shows the profile's palette in the editor's look: ${v.name}`, async ({ page }) => {
       const problems = guard(page);
       await scene(page, 'compact-interaction-palette-editor-open', v);
       await page.locator('.te-fab').click();
@@ -327,9 +332,9 @@ test.describe('compact interaction scenes', () => {
       const palette = page.getByRole('dialog', { name: 'Accent palette editor' });
       await expect(palette).toBeVisible();
       // It is teleported to <body> by itself, not through the overlay host: it must still
-      // carry the profile of the editor that opened it.
+      // carry the profile of the editor that opened it, whose palette it shows. Its type is the editor's.
       expect(await palette.evaluate((el) => !!el.closest('.coar-compact'))).toBe(true);
-      await expectInter(palette);
+      expect((await textStyle(palette)).family).not.toBe('Inter');
       const row600 = palette.locator('.cpe-row').filter({ has: page.locator('.cpe-row-step', { hasText: /^600$/ }) });
       await expect(row600.locator('.cpe-val').first()).toHaveText(v.scheme === 'dark' ? '0.680' : '0.530');
       const swatch = palette.locator('.cpe-strip-swatch[title="600"]');
@@ -342,7 +347,7 @@ test.describe('compact interaction scenes', () => {
         return { actual: getComputedStyle(el).backgroundColor, expected };
       });
       expect(colors.actual).toBe(colors.expected);
-      await expect(swatch.locator('.cpe-strip-label')).toHaveCSS('font-size', '12px');
+      await expect(swatch.locator('.cpe-strip-label')).toHaveCSS('font-size', '11px');
       expect(problems).toEqual([]);
     });
   }

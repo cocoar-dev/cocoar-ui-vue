@@ -31,8 +31,8 @@ const CoarThemeEditor = defineAsyncComponent(() => import('@cocoar/vue-ui/theme-
 
 Mounted inside a `.coar-compact` area (the compatibility entry of the Preview
 [compact presentation](./compact-presentation)), the editor targets that area rather than a
-neighboring default area. Its teleported tools keep that area's presentation. The editor remains a
-single live editor per document.
+neighboring default area. Its panel and its palette editor open in that area's light or dark and edit
+that area; their look is the editor's own. The editor remains a single live editor per document.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
@@ -56,25 +56,31 @@ Layer 3 — Component
 
 Changing a primitive ripples through semantic tokens, which ripple through every component that uses them. The Theme Editor exposes all three layers.
 
-## Tabs
+## The panel
+
+The panel is a tool around the design and not a part of it: it keeps its own type, sizes and colours whatever theme it edits. Only light or dark follows the page.
+
+From top to bottom: the head with the **Light / Dark** switch, a whole theme at once (Presets and Checkpoints), the search, then the controls in seven sections named after what you mean to change. Every control is one row: its name, the control, and a reset button that appears once the value differs from the preset. Hover a row to see the tokens it writes.
 
 ### Presets
 
-Five built-in starting points: **Enterprise** (default), **Modern SaaS** (rounded), **Playful** (pill buttons, vivid accent), **Minimal** (sharp corners, no shadows) and **Compact** <Badge type="warning" text="Preview" /> (smaller Inter text, Slate surfaces, 36 px controls). Selecting a preset resets all other tabs to the preset's values.
+Five built-in starting points: **Enterprise** (default), **Modern SaaS** (rounded), **Playful** (pill buttons, vivid accent), **Minimal** (sharp corners, no shadows) and **Compact** <Badge type="warning" text="Preview" /> (smaller Inter text, Slate surfaces, 36 px controls). They stand as tiles in two columns, each with its accent on a shape with the radius of its buttons. Selecting a preset replaces every value with the preset's.
 
-A preset is a complete set of values on the same token contract. Modern SaaS, Playful and Minimal start from Enterprise and supply their own differences; Compact supplies the [compact presentation](./compact-presentation). Selecting a card loads its values without reloading the page, and every tab works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, but applies nothing to the app until you make a change.
+A preset is a complete set of values on the same token contract. Modern SaaS, Playful and Minimal start from Enterprise and supply their own differences; Compact supplies the [compact presentation](./compact-presentation). Selecting a tile loads its values without reloading the page, and every control works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, but applies nothing to the app until you make a change.
 
 ### Checkpoints
 
-Presets and Checkpoints share the top of the panel as two tabs: both show a whole theme at once. A checkpoint is the theme as it is at the moment you set it, under a name of your choice, so you can try something and come back. **Set checkpoint** adds one; a click on an entry shows its theme again, and the entry whose theme is on screen is marked. Entries can be renamed and deleted, and they are kept in the browser between visits.
+Presets and Checkpoints share the top of the panel as two tabs: both show a whole theme at once. The arrow beside the tabs folds them away, so the controls start at the top. A checkpoint is the theme as it is at the moment you set it, under a name of your choice, so you can try something and come back. **Set checkpoint** adds one; a click on an entry shows its theme again, and the entry whose theme is on screen is marked. Entries can be renamed and deleted, and they are kept in the browser between visits.
 
 **Starting point** is always the first entry. It is not a stored theme: it removes everything the editor changed, in light and in dark, so the page shows its own tokens again. Light or dark mode, `.coar-mobile`, other theme scopes and the state of your app are left as they are.
 
 A tool that drives the editor [from code](#checkpoints-1) can set checkpoints too, a proposal to return to for example; the list marks those.
 
-### Values of this theme
+### Finding a control
 
-Available for **every preset**. It lists the model's values in three groups: typography (body, action, field and caption text), sizes (control heights, row height, paddings, radii) and surfaces and text as a light and a dark colour each. Change any of them independently; the reset button of a row restores the value of the loaded preset. Every preset can be exported as a standalone stylesheet, including before any edit.
+- **Search** finds a control by its name, by its section, by its token (`--coar-focus`) and by keywords such as the component it changes: `button` lists the radius, the heights, the weight and the colour of buttons. Sections without a hit disappear, the others open.
+- **Changed** shows only what differs from the preset, with the number on the button and on every section.
+- **Advanced** adds what a first look does not need: a step at the edge of a scale, a single overlay, a colour role. Without it a section says how many more it has. The search and **Changed** always look through everything.
 
 ### Brand
 
@@ -88,7 +94,7 @@ Sets the five base hue values that anchor the entire palette:
 | `--coar-warning` | `#cc821f` | Caution |
 | `--coar-info` | `#5e6b84` | Neutral informational |
 
-**Light and dark** <Badge type="warning" text="Preview" />. The Appearance switch at the top of the tab chooses the scheme you see and the one you edit. Every colour of the editor is calculated until you set it:
+**Light and dark** <Badge type="warning" text="Preview" />. The **Light / Dark** switch in the head of the panel chooses the scheme you see and the one you edit. Every colour of the editor is calculated until you set it:
 
 - A base colour is set in light. In dark it is locked and follows the light colour (or the dark half the preset gives it); unlock it to choose another dark colour, lock it again to follow light.
 - Under each base colour, **Aa** shows the text on its solid fill (a primary button, a status badge) with its APCA contrast (Lc). The text colour is calculated for the best contrast in both schemes; unlock it to choose one. Below Lc 60 the editor warns that the text is hard to read; it never refuses the colour.
@@ -115,9 +121,9 @@ Each palette step has its own `-lc` and `-lc-dark` input, including step 500
 (`l c` preserves the base colour). The four status palettes use `green`, `red`,
 `amber` and `slate` in their token names. Existing base and palette overrides
 keep working; `CoarThemeScope` inputs still take precedence over preset values.
-The Brand tab writes exactly these inputs, and only those you set.
+The Brand section writes exactly these inputs, and only those you set.
 
-### Semantic
+#### Semantic roles
 
 Text on a solid accent or status fill uses its own computed role:
 `--coar-text-on-accent`, `--coar-text-on-success`, `--coar-text-on-error`,
@@ -127,13 +133,21 @@ colour or a `light-dark()` pair; text on neutral or tinted surfaces remains
 palette-derived. See [text on saturated fills](/foundations/colors#text-on-saturated-fills-preview)
 and the [migration note](/guide/migration-color-roles).
 
-Maps semantic roles to palette entries, for the scheme you edit. Each row shows the resolved color, lets you pick a palette (Accent / Red / Green / Amber / Slate) and a step (50–900), and has a reset button that turns accent-colored when changed. A role you set in one scheme keeps its default in the other; set in both, it is exported as a `light-dark()` pair.
+With **Advanced**, the section lists the semantic roles under the base colours and maps each to a palette entry, for the scheme you edit. Each row shows the resolved color, lets you pick a palette (Accent / Red / Green / Amber / Slate) and a step (50–900), and gets a reset button once it is changed. A role you set in one scheme keeps its default in the other; set in both, it is exported as a `light-dark()` pair.
 
 This is the layer that connects intent to color: `--coar-background-semantic-error-bold` points at `Red / 600` by default. Reassigning it to `Amber / 600` would make all error surfaces amber — including form field borders, toast backgrounds, and the danger button — without touching any component code.
 
-### Corners
+### Surfaces & text
 
-Controls the global radius scale (`xxs` → `xl`) plus per-component-group overrides for buttons, inputs, cards, menus, popovers, dialogs, and toasts. Select from named scale steps or `Full` (pill shape).
+The neutral colours of a theme as a light and a dark colour each: the three surfaces, the two text colours, the divider and the field outline. A preset names them by palette step; a colour you pick is written as a `light-dark()` pair. With **Advanced**, also the surface of an inline field on hover and while editing.
+
+### Shape
+
+The radius scale (`xxs` → `xl`) as sliders, and the step of the scale each component takes: buttons, inputs, cards, tags and dialogs, and with **Advanced** badges, menus, popovers, dropdowns and toasts. The steps are chosen directly, `0` to `Full` (pill shape), so the choice of every component is seen at a glance.
+
+### Space & size
+
+The spacing scale, the density (**Compact** 0.75×, **Default** 1×, **Comfortable** 1.33×: the horizontal padding of buttons and fields), the heights of the control sizes, the field padding, and the padding and gap of panels. A size the preset names by a step shows as that step (`Spacing M`); type a step, a number of pixels or any CSS length.
 
 ### Type
 
@@ -147,13 +161,11 @@ Font family for body text and headings. Choose Poppins, Inter, Onest, DM Sans, N
 
 The library self-hosts three font entries, none of which loads anything from a CDN: `@cocoar/vue-ui/fonts` (Poppins, Inter 400 and 700, Cascadia Code), `@cocoar/vue-ui/fonts/compact` (Inter 400 to 700) and `@cocoar/vue-ui/fonts/onest` (Onest 400 to 700). Load any other family yourself, self-hosted or from your font provider.
 
-### Spacing
-
-Component density slider: **Compact** (0.75×), **Default** (1×), or **Comfortable** (1.33×). Scales horizontal padding on all interactive components.
+Below the families: the sizes of body, action, field and caption text, and the weights of actions and labels.
 
 ### Depth
 
-Box shadow per component group (buttons never have shadows; cards, menus, dialogs, and toasts do).
+The shadow of cards and dialogs, and with **Advanced** of menus, popovers, dropdowns and toasts (buttons never have shadows), and the colour of the focus ring.
 
 ### Motion
 
@@ -256,16 +268,16 @@ There is one editor per document, so there is one controller; call `useThemeEdit
 
 ### What there is to set
 
-`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the five presets with the values their controls show. The panel reads its options and ranges from the same constants, so the description cannot drift from what the user sees.
+`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the five presets with the values their controls show. The panel is built from the same list, so the description cannot drift from what the user sees.
 
 ```ts
 editor.controls.find((control) => control.id === 'buttonRadius');
-// { id: 'buttonRadius', section: 'buttons', type: 'select', default: 'var(--coar-radius-xs)',
+// { id: 'buttonRadius', label: 'Buttons', section: 'shape', type: 'select', default: 'var(--coar-radius-xs)',
 //   options: [{ label: 'None', value: '0px' }, … { label: 'Full', value: 'var(--coar-radius-full)' }],
 //   tokens: ['--coar-button-radius'], … }
 ```
 
-`editor.inputs` is everything of a theme that is set by name, as one list: the controls, the entries of "Values of this theme" and the semantic roles. An input has what a control has, and says how a patch sets it:
+`editor.inputs` is everything of a theme that is set by name, as one list in the order of the panel: the controls, the single values of the loaded theme (sizes, weights, neutral colours) and the semantic roles. An input has what a control has, and says how a patch sets it:
 
 | Field | Says |
 |-------|------|
@@ -303,7 +315,7 @@ editor.setState(state);            // … and load it again later
 | `palette` | Lightness and chroma of single palette steps: `{ dark: { accent: { 300: { l: 0.5, c: 0.1 } } } }`. |
 | `semantic` | Semantic roles moved to another step: `{ light: { '--coar-background-accent-hover': { palette: 'accent', step: 700 } } }`. |
 | `schemeColors` | Colours set for one scheme, as `#rrggbb`: a dark base, `{ '--coar-theme-accent': { dark: '#14b8a6' } }` (the light base is the control), and the text on a fill, `{ '--coar-text-on-accent': { light: '#000000' } }`. |
-| `roleValues` | Changed entries of "Values of this theme": `{ '--coar-ui-font-size': '15px' }`. |
+| `roleValues` | Changed values of the loaded theme (sizes, weights, neutral colours): `{ '--coar-ui-font-size': '15px' }`. |
 
 `setState(patch)` changes only what the patch names. `controls` is merged control by control; each of the other parts replaces what the editor held for it (per scheme for `palette` and `semantic`). A `preset` in the patch is loaded first and the rest is applied on top; `preset: null` removes everything the editor changed, as `reset()` does.
 
@@ -334,11 +346,11 @@ The listener is called once per tick after a change, with the new state. `source
 ### Showing the user where
 
 ```ts
-editor.open('cards');   // opens the panel with the Cards section in view
+editor.open('shape');   // opens the panel with the Shape section in view
 editor.close();
 ```
 
-`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls. Every control and every other input names its section.
+`editor.sections` lists the ids: the two tabs `presets` and `checkpoints`, then the sections of the controls (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`). Every control and every other input names its section. The ids the panel had before (`radius`, `spacing`, `typography`, `buttons`, `cards` and the others) still open the section their controls are in now.
 
 ### Checkpoints
 
