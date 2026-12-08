@@ -10,19 +10,19 @@ import {
   type CoarThemeCheckpoint as Checkpoint, type CoarThemeCheckpointAuthor, type CoarThemeCheckpointStore,
 } from './theme-editor-checkpoints';
 import {
-  appControlState, CONTROL_KEYS, CONTROL_REFS, DEFAULTS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_PALETTES,
+  appControlState, CONTROL_KEYS, CONTROL_REFS, DEFAULTS, FORMER_SECTIONS, PANEL_SECTIONS, PRESETS, ROLE_VALUE_GROUPS, SEMANTIC_PALETTES,
   SEMANTIC_STEPS, appOwnsScheme, appWrites, applyPreset as loadPreset, applyTokens, darkPaletteOverrides, darkSemanticOverrides, editedRoleTheme,
   editorMounted, fieldPaddingXEnabled, isDark, isOpen, paletteOverrides, panelRequest, presetId, readControls,
   reset as resetEditor, roleOverrides, schemeColorOverrides, semanticOverrides, themeFileCss,
-  type PaletteKey, type PanelSection, type SemanticOverride, type ThemeControls,
+  type FormerPanelSection, type PaletteKey, type PanelSection, type SemanticOverride, type ThemeControls,
 } from './theme-editor-state';
 import type { StepOverride } from './CoarPaletteEditor.vue';
 import type { SchemeValues, ThemeScheme } from './scheme-values';
 import { cleanFontFamily } from './font-preview';
 
 export type {
-  CoarThemeControl, CoarThemeControlId, CoarThemeInput, CoarThemeInputLevel, PaletteKey, PanelSection, SemanticOverride, StepOverride,
-  ThemeScheme,
+  CoarThemeControl, CoarThemeControlId, CoarThemeInput, CoarThemeInputLevel, FormerPanelSection, PaletteKey, PanelSection,
+  SemanticOverride, StepOverride, ThemeScheme,
 };
 export type { CoarThemeCheckpointAuthor, CoarThemeCheckpointStore };
 
@@ -45,7 +45,7 @@ export interface CoarThemeEditorState {
    * light base is the control) and the text on a fill (`--coar-text-on-accent`: `{ light, dark }`).
    */
   schemeColors: Record<string, SchemeValues<string>>;
-  /** Values of the loaded theme that were changed ("Values of this theme"), by token. */
+  /** Single values of the loaded theme that were changed (sizes, weights, neutral colours), by token. */
   roleValues: Record<string, string>;
 }
 
@@ -139,7 +139,7 @@ export interface CoarThemeEditorController {
    */
   readonly inputs: readonly CoarThemeInput[];
   readonly presets: readonly CoarThemeEditorPresetInfo[];
-  /** The values of the loaded theme the panel offers under "Values of this theme". */
+  /** The single values of the loaded theme that can be set; `inputs` has them too, with where the panel shows each. */
   readonly roleValues: typeof ROLE_VALUE_GROUPS;
   readonly sections: readonly PanelSection[];
   /** Whether a CoarThemeEditor is mounted. Without one, only the reading members work. */
@@ -163,8 +163,8 @@ export interface CoarThemeEditorController {
   toCss(name?: string): string;
   /** Calls the listener after every change, once per tick. Returns the function that stops it. */
   onChange(listener: (change: CoarThemeEditorChange) => void): () => void;
-  /** Opens the panel, at a section when one is named. */
-  open(section?: PanelSection): void;
+  /** Opens the panel, at a section when one is named. A section the panel had before leads to where its controls are now. */
+  open(section?: PanelSection | FormerPanelSection): void;
   close(): void;
   isOpen(): boolean;
 }
@@ -539,10 +539,13 @@ const controller: CoarThemeEditorController = {
   },
   open(section) {
     requireEditor();
-    if (section !== undefined && !PANEL_SECTIONS.includes(section)) {
+    const shown = section !== undefined && Object.hasOwn(FORMER_SECTIONS, section)
+      ? FORMER_SECTIONS[section as FormerPanelSection]
+      : section as PanelSection | undefined;
+    if (shown !== undefined && !PANEL_SECTIONS.includes(shown)) {
       throw new CoarThemeEditorError(`Unknown section; expected one of ${PANEL_SECTIONS.join(', ')}`);
     }
-    panelRequest.value = { open: true, section };
+    panelRequest.value = { open: true, section: shown };
   },
   close() {
     requireEditor();

@@ -16,6 +16,8 @@ export type CoarThemeInputLevel = 'basic' | 'advanced';
 /** One control of the Theme Editor as data: what it is, what it accepts, what it writes. */
 export interface CoarThemeControl {
   id: CoarThemeControlId;
+  /** The part of the state and of a patch that takes its value: for a control always `controls`. */
+  source: 'controls';
   label: string;
   /** The section of the panel that shows it. */
   section: PanelSection;
@@ -42,117 +44,11 @@ export interface CoarThemeControl {
   description: string;
 }
 
-const tokenOf = new Map<CoarThemeControlId, string>([
-  ['accent', '--coar-theme-accent'],
-  ['fieldPaddingX', '--coar-field-padding-x'],
-  ['fontBody', '--coar-font-family-body'],
-  ['fontTitle', '--coar-font-family-title'],
-  ...SCALE_TOKENS.map(([id, token]): [CoarThemeControlId, string] => [id, token]),
-  ...COMPONENT_TOKENS,
-]);
-
-type Details = Omit<CoarThemeControl, 'id' | 'default' | 'tokens' | 'group' | 'level' | 'keywords'> & { group?: string; keywords?: string[] };
-
-const color = (label: string, description: string, keywords: string[] = []): Details =>
-  ({ label, section: 'brand', group: label === 'Accent' ? 'Brand color' : 'Status colors', type: 'color', keywords, description });
-const radiusStep = (label: string): Details => ({
-  label, section: 'radius', type: 'number', unit: 'px', ...CONTROL_RANGES.radius,
-  description: `The ${label} step of the radius scale; component radii name a step.`,
-});
-const spacingStep = (label: string): Details => ({
-  label, section: 'spacing', type: 'number', unit: 'px', ...CONTROL_RANGES.spacing,
-  description: `The ${label} step of the spacing scale: padding and gaps of every component.`,
-});
-const radius = (label: string, section: PanelSection, keywords: string[], options = RADIUS_OPTIONS): Details => ({
-  label, section, group: 'Corner radius', type: 'select', options, keywords,
-  description: `Corner radius of ${label}, as a step of the radius scale.`,
-});
-const shadow = (label: string, section: PanelSection, keywords: string[]): Details => ({
-  label, section, group: 'Shadow', type: 'select', options: SHADOW_OPTIONS, keywords: [...keywords, 'elevation', 'depth'],
-  description: `Shadow of ${label}.`,
-});
-const font = (label: string, suggestions: string[], description: string): Details =>
-  ({ label, section: 'typography', group: 'Font families', type: 'font', suggestions, keywords: ['typeface', 'family'], description });
-
-const DETAILS: Record<CoarThemeControlId, Details> = {
-  accent: color('Accent', 'The brand colour: primary actions, selection, links. Its palette (50-900) is derived from it.', ['brand', 'primary', 'button', 'link', 'selection']),
-  success: color('Success', 'Base colour of the success palette.', ['green', 'status']),
-  error: color('Error', 'Base colour of the error palette, and of danger actions.', ['danger', 'red', 'status']),
-  warning: color('Warning', 'Base colour of the warning palette.', ['amber', 'status']),
-  info: color('Info', 'Base colour of the info palette (slate by default).', ['slate', 'neutral', 'status']),
-  radiusXxs: radiusStep('XXS'),
-  radiusXs: radiusStep('XS'),
-  radiusS: radiusStep('S'),
-  radiusM: radiusStep('M'),
-  radiusL: radiusStep('L'),
-  radiusXl: radiusStep('XL'),
-  spacingXs: spacingStep('XS'),
-  spacingS: spacingStep('S'),
-  spacingM: spacingStep('M'),
-  spacingL: spacingStep('L'),
-  spacingXl: spacingStep('XL'),
-  density: {
-    label: 'Component density', section: 'spacing', group: 'Component density', type: 'select', options: DENSITY_OPTIONS,
-    keywords: ['padding', 'button', 'field', 'compact', 'comfortable'],
-    description: 'Scales the horizontal padding of buttons and fields.',
-  },
-  buttonRadius: radius('buttons, segmented controls and pagination', 'buttons', ['button', 'segmented control', 'pagination']),
-  inputRadius: radius('text, number, select and date inputs', 'inputs', ['input', 'field', 'select', 'date picker']),
-  fieldPaddingX: {
-    label: 'Field padding', section: 'inputs', group: 'Field padding', type: 'number', unit: 'px', nullable: true,
-    ...CONTROL_RANGES.fieldPaddingX, keywords: ['input', 'field', 'select'],
-    description: 'Horizontal padding inside fields. null: every field keeps its own padding.',
-  },
-  tagRadius: radius('tags', 'tags', ['tag', 'chip']),
-  badgeRadius: radius('badges', 'tags', ['badge']),
-  cardRadius: radius('cards', 'cards', ['card', 'panel']),
-  menuRadius: radius('menus', 'overlays', ['menu']),
-  popoverRadius: radius('popovers and popconfirms', 'overlays', ['popover', 'popconfirm']),
-  dropdownRadius: radius('select dropdown panels', 'overlays', ['select', 'dropdown'], DROPDOWN_RADIUS_OPTIONS),
-  dialogRadius: radius('dialogs', 'dialogs', ['dialog', 'modal']),
-  toastRadius: radius('toasts', 'dialogs', ['toast', 'notification']),
-  cardShadow: shadow('elevated cards', 'cards', ['card']),
-  menuShadow: shadow('menus', 'overlays', ['menu']),
-  popoverShadow: shadow('popovers', 'overlays', ['popover']),
-  dropdownShadow: shadow('select dropdown panels', 'overlays', ['select', 'dropdown']),
-  dialogShadow: shadow('dialogs', 'dialogs', ['dialog', 'modal']),
-  toastShadow: shadow('toasts', 'dialogs', ['toast', 'notification']),
-  fontBody: font('Body font', FONT_OPTIONS_BODY, 'Family of body text, controls and headings. The theme names it; the app loads it.'),
-  fontTitle: font('Title font', FONT_OPTIONS_TITLE, 'Family of display, title and subtitle text. The theme names it; the app loads it.'),
-  motionScale: {
-    label: 'Motion speed', section: 'motion', group: 'Animation speed', type: 'number', unit: 'x', ...CONTROL_RANGES.motionScale,
-    keywords: ['animation', 'transition', 'duration'],
-    description: 'Multiplies every transition duration. 0: no motion.',
-  },
-};
-
-/** Steps at the edge of a scale and single overlays: not what a first look is made of. */
-const ADVANCED_CONTROLS = new Set<CoarThemeControlId>([
-  'radiusXxs', 'radiusXs', 'radiusXl', 'spacingXl', 'badgeRadius', 'menuRadius', 'popoverRadius', 'dropdownRadius', 'toastRadius',
-  'menuShadow', 'popoverShadow', 'dropdownShadow', 'toastShadow',
-]);
-
-/**
- * Every control of the Theme Editor, in the order of the panel. The panel and this list
- * read their options and ranges from the same constants.
- */
-export const THEME_CONTROLS: readonly CoarThemeControl[] = CONTROL_KEYS.map((id) => ({
-  id,
-  group: '',
-  keywords: [],
-  ...DETAILS[id],
-  level: ADVANCED_CONTROLS.has(id) ? 'advanced' : 'basic',
-  default: DEFAULTS[id],
-  tokens: id === 'motionScale'
-    ? Object.keys(BASE_DURATIONS).map((name) => `--coar-duration-${name}`)
-    : [tokenOf.get(id)!],
-}));
-
 /**
  * One thing of a theme that is set by name, whichever part of the state holds its value:
  * a control, a single value of the loaded theme, or the palette step of a colour role.
  */
-export interface CoarThemeInput extends Omit<CoarThemeControl, 'id' | 'type' | 'default'> {
+export interface CoarThemeInput extends Omit<CoarThemeControl, 'id' | 'source' | 'type' | 'default'> {
   /** The id of a control; for the other two the token. */
   id: string;
   /** The part of the state and of a patch that takes its value: `controls[id]`, `roleValues[id]` or `semantic.<scheme>[id]`. */
@@ -171,6 +67,101 @@ export interface CoarThemeInput extends Omit<CoarThemeControl, 'id' | 'type' | '
   steps?: readonly number[];
 }
 
+/** A section of the panel: what it is called and what it is about. */
+export interface CoarThemeSection {
+  id: PanelSection;
+  label: string;
+  hint: string;
+}
+
+// ── What each input is ────────────────────────────────────────
+
+type Placed = 'section' | 'group' | 'level';
+type Details = Omit<CoarThemeControl, 'id' | 'source' | 'default' | 'tokens' | 'keywords' | Placed> & { keywords?: string[] };
+
+const tokenOf = new Map<CoarThemeControlId, string>([
+  ['accent', '--coar-theme-accent'],
+  ['fieldPaddingX', '--coar-field-padding-x'],
+  ['fontBody', '--coar-font-family-body'],
+  ['fontTitle', '--coar-font-family-title'],
+  ...SCALE_TOKENS.map(([id, token]): [CoarThemeControlId, string] => [id, token]),
+  ...COMPONENT_TOKENS,
+]);
+
+const color = (label: string, description: string, keywords: string[]): Details =>
+  ({ label, type: 'color', keywords, description });
+const radiusStep = (label: string): Details => ({
+  label, type: 'number', unit: 'px', ...CONTROL_RANGES.radius, keywords: ['corner'],
+  description: `The ${label} step of the radius scale; component radii name a step.`,
+});
+const spacingStep = (label: string): Details => ({
+  label, type: 'number', unit: 'px', ...CONTROL_RANGES.spacing, keywords: ['padding', 'gap'],
+  description: `The ${label} step of the spacing scale: padding and gaps of every component.`,
+});
+/** `of` names what it rounds, for the description. */
+const radius = (label: string, of: string, keywords: string[], options = RADIUS_OPTIONS): Details => ({
+  label, type: 'select', options, keywords: [...keywords, 'corner', 'radius'],
+  description: `Corner radius of ${of}, as a step of the radius scale.`,
+});
+const shadow = (label: string, of: string, keywords: string[]): Details => ({
+  label, type: 'select', options: SHADOW_OPTIONS, keywords: [...keywords, 'shadow', 'elevation'],
+  description: `Shadow of ${of}.`,
+});
+const font = (label: string, suggestions: string[], description: string): Details =>
+  ({ label, type: 'font', suggestions, keywords: ['typeface', 'family'], description });
+
+const CONTROL_DETAILS: Record<CoarThemeControlId, Details> = {
+  accent: color('Accent', 'The brand colour: primary actions, selection, links. Its palette (50-900) is derived from it.', ['brand', 'primary', 'button', 'link', 'selection']),
+  success: color('Success', 'Base colour of the success palette.', ['green', 'status']),
+  error: color('Error', 'Base colour of the error palette, and of danger actions.', ['danger', 'red', 'status']),
+  warning: color('Warning', 'Base colour of the warning palette.', ['amber', 'status']),
+  info: color('Info', 'Base colour of the info palette (slate by default).', ['slate', 'neutral', 'status']),
+  radiusXxs: radiusStep('XXS'),
+  radiusXs: radiusStep('XS'),
+  radiusS: radiusStep('S'),
+  radiusM: radiusStep('M'),
+  radiusL: radiusStep('L'),
+  radiusXl: radiusStep('XL'),
+  spacingXs: spacingStep('XS'),
+  spacingS: spacingStep('S'),
+  spacingM: spacingStep('M'),
+  spacingL: spacingStep('L'),
+  spacingXl: spacingStep('XL'),
+  density: {
+    label: 'Density', type: 'select', options: DENSITY_OPTIONS,
+    keywords: ['padding', 'button', 'field', 'compact', 'comfortable'],
+    description: 'Scales the horizontal padding of buttons and fields.',
+  },
+  buttonRadius: radius('Buttons', 'buttons, segmented controls and pagination', ['button', 'segmented control', 'pagination']),
+  inputRadius: radius('Inputs', 'text, number, select and date inputs', ['input', 'field', 'select', 'date picker']),
+  fieldPaddingX: {
+    label: 'Field padding', type: 'number', unit: 'px', nullable: true, ...CONTROL_RANGES.fieldPaddingX,
+    keywords: ['input', 'field', 'select'],
+    description: 'Horizontal padding inside fields. null: every field keeps its own padding.',
+  },
+  tagRadius: radius('Tags', 'tags', ['tag', 'chip']),
+  badgeRadius: radius('Badges', 'badges', ['badge']),
+  cardRadius: radius('Cards', 'cards', ['card', 'panel']),
+  menuRadius: radius('Menus', 'menus', ['menu']),
+  popoverRadius: radius('Popovers', 'popovers and popconfirms', ['popover', 'popconfirm']),
+  dropdownRadius: radius('Dropdowns', 'select dropdown panels', ['select', 'dropdown'], DROPDOWN_RADIUS_OPTIONS),
+  dialogRadius: radius('Dialogs', 'dialogs', ['dialog', 'modal']),
+  toastRadius: radius('Toasts', 'toasts', ['toast', 'notification']),
+  cardShadow: shadow('Cards', 'elevated cards', ['card']),
+  menuShadow: shadow('Menus', 'menus', ['menu']),
+  popoverShadow: shadow('Popovers', 'popovers', ['popover']),
+  dropdownShadow: shadow('Dropdowns', 'select dropdown panels', ['select', 'dropdown']),
+  dialogShadow: shadow('Dialogs', 'dialogs', ['dialog', 'modal']),
+  toastShadow: shadow('Toasts', 'toasts', ['toast', 'notification']),
+  fontBody: font('Body font', FONT_OPTIONS_BODY, 'Family of body text, controls and headings. The theme names it; the app loads it.'),
+  fontTitle: font('Title font', FONT_OPTIONS_TITLE, 'Family of display, title and subtitle text. The theme names it; the app loads it.'),
+  motionScale: {
+    label: 'Speed', type: 'number', unit: 'x', ...CONTROL_RANGES.motionScale,
+    keywords: ['animation', 'transition', 'duration'],
+    description: 'Multiplies every transition duration. 0: no motion.',
+  },
+};
+
 const FORMAT: Record<RoleValueEntry['kind'], NonNullable<CoarThemeInput['format']>> =
   { length: 'length', number: 'number', pair: 'color-pair' };
 const FORMAT_TEXT: Record<NonNullable<CoarThemeInput['format']>, string> = {
@@ -178,11 +169,6 @@ const FORMAT_TEXT: Record<NonNullable<CoarThemeInput['format']>, string> = {
   number: 'A number as text, such as 500.',
   'color-pair': 'The colour of light and of dark as text: light-dark(#rrggbb, #rrggbb).',
 };
-/** Values of a theme somebody rarely turns: a single size, and what follows from others by default. */
-const ADVANCED_VALUES = new Set([
-  '--coar-component-xs-height', '--coar-interactive-row-height', '--coar-control-radius', '--coar-panel-radius',
-  '--coar-surface-input-inline-hover', '--coar-surface-input-inline-active',
-]);
 const VALUE_KEYWORDS: Record<string, string[]> = {
   '--coar-body-base-size': ['font size', 'paragraph'],
   '--coar-ui-font-size': ['font size', 'button', 'label'],
@@ -190,10 +176,10 @@ const VALUE_KEYWORDS: Record<string, string[]> = {
   '--coar-caption-font-size': ['font size', 'hint', 'help text'],
   '--coar-ui-font-weight': ['font weight', 'button', 'bold'],
   '--coar-label-font-weight': ['font weight', 'form field', 'bold'],
-  '--coar-component-xs-height': ['height', 'button', 'input', 'size'],
-  '--coar-component-s-height': ['height', 'button', 'input', 'size'],
-  '--coar-component-m-height': ['height', 'button', 'input', 'size'],
-  '--coar-component-l-height': ['height', 'button', 'input', 'size'],
+  '--coar-component-xs-height': ['button', 'input', 'size'],
+  '--coar-component-s-height': ['button', 'input', 'size'],
+  '--coar-component-m-height': ['button', 'input', 'size'],
+  '--coar-component-l-height': ['button', 'input', 'size'],
   '--coar-interactive-row-height': ['height', 'list', 'menu', 'option'],
   '--coar-panel-padding': ['card', 'dialog', 'spacing'],
   '--coar-content-gap': ['card', 'dialog', 'spacing'],
@@ -211,33 +197,34 @@ const VALUE_KEYWORDS: Record<string, string[]> = {
   '--coar-surface-input-inline-active': ['background', 'input', 'table cell'],
 };
 
-/**
- * Everything of a theme that is set by name, as one list: the controls, the values of the loaded
- * theme and the colour roles. The curve of a palette step and the colours of one scheme
- * (`palette`, `schemeColors`) are set per palette, not by name.
- */
-export const THEME_INPUTS: readonly CoarThemeInput[] = [
-  ...THEME_CONTROLS.map((control): CoarThemeInput => ({ ...control, source: 'controls' })),
-  ...ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry): CoarThemeInput => ({
+type Unplaced = Omit<CoarThemeInput, Placed>;
+
+/** Every input by its id, before the panel gives it a place. */
+const DEFINED = new Map<string, Unplaced>([
+  ...CONTROL_KEYS.map((id): Unplaced => ({
+    id,
+    source: 'controls',
+    keywords: [],
+    ...CONTROL_DETAILS[id],
+    default: DEFAULTS[id],
+    tokens: id === 'motionScale'
+      ? Object.keys(BASE_DURATIONS).map((name) => `--coar-duration-${name}`)
+      : [tokenOf.get(id)!],
+  })),
+  ...ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry): Unplaced => ({
     id: entry.token,
     source: 'roleValues',
     label: entry.label,
-    section: 'theme-values',
-    group: group.label,
-    level: ADVANCED_VALUES.has(entry.token) ? 'advanced' : 'basic',
     type: 'css',
     format: FORMAT[entry.kind],
     tokens: [entry.token],
     keywords: VALUE_KEYWORDS[entry.token] ?? [],
     description: `${FORMAT_TEXT[FORMAT[entry.kind]]} Any other CSS value is taken too; without a value the preset decides.`,
   }))),
-  ...SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry): CoarThemeInput => ({
+  ...SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry): Unplaced => ({
     id: entry.token,
     source: 'semantic',
     label: entry.label,
-    section: 'semantic',
-    group: group.label,
-    level: 'advanced',
     type: 'palette-step',
     default: { palette: entry.defaultPalette, step: entry.defaultStep },
     palettes: SEMANTIC_PALETTES,
@@ -246,4 +233,99 @@ export const THEME_INPUTS: readonly CoarThemeInput[] = [
     keywords: [group.label.toLowerCase(), 'colour role'],
     description: `The palette step of "${entry.label}" among the ${group.label.toLowerCase()} colours, set for light and for dark.`,
   }))),
+].map((input) => [input.id, input]));
+
+// ── Where the panel shows it ──────────────────────────────────
+
+/** Not what a first look is made of: a step at the edge of a scale, one overlay, a value that follows from others. */
+const ADVANCED = new Set<string>([
+  'radiusXxs', 'radiusXs', 'radiusXl', 'spacingXl', 'badgeRadius', 'menuRadius', 'popoverRadius', 'dropdownRadius', 'toastRadius',
+  'menuShadow', 'popoverShadow', 'dropdownShadow', 'toastShadow',
+  '--coar-component-xs-height', '--coar-interactive-row-height', '--coar-control-radius', '--coar-panel-radius',
+  '--coar-surface-input-inline-hover', '--coar-surface-input-inline-active',
+]);
+
+/** The panel from top to bottom: its sections by what somebody means to change, their groups, the inputs in each. */
+const LAYOUT: (CoarThemeSection & { groups: [label: string, ids: string[]][] })[] = [
+  {
+    id: 'brand', label: 'Brand', hint: 'accent and status colours',
+    groups: [
+      ['Brand color', ['accent']],
+      ['Status colors', ['success', 'error', 'warning', 'info']],
+      ...SEMANTIC_GROUPS.map((group): [string, string[]] => [`${group.label} roles`, group.entries.map((entry) => entry.token)]),
+    ],
+  },
+  {
+    id: 'surfaces', label: 'Surfaces & text', hint: 'grounds, text and lines, light and dark',
+    groups: [
+      ['Surfaces', [
+        '--coar-background-neutral-primary', '--coar-background-neutral-secondary', '--coar-background-neutral-tertiary',
+        '--coar-surface-input-inline-hover', '--coar-surface-input-inline-active',
+      ]],
+      ['Text', ['--coar-text-neutral-primary', '--coar-text-neutral-secondary']],
+      ['Lines', ['--coar-border-neutral-tertiary', '--coar-border-input']],
+    ],
+  },
+  {
+    id: 'shape', label: 'Shape', hint: 'corner radii',
+    groups: [
+      ['Radius scale', ['radiusXxs', 'radiusXs', 'radiusS', 'radiusM', 'radiusL', 'radiusXl']],
+      ['Step of each component', [
+        'buttonRadius', 'inputRadius', 'cardRadius', 'tagRadius', 'badgeRadius', 'menuRadius', 'popoverRadius', 'dropdownRadius',
+        'dialogRadius', 'toastRadius', '--coar-control-radius', '--coar-panel-radius',
+      ]],
+    ],
+  },
+  {
+    id: 'space', label: 'Space & size', hint: 'spacing, density, control heights',
+    groups: [
+      ['Spacing scale', ['spacingXs', 'spacingS', 'spacingM', 'spacingL', 'spacingXl']],
+      ['Controls', [
+        'density', '--coar-component-xs-height', '--coar-component-s-height', '--coar-component-m-height', '--coar-component-l-height',
+        '--coar-interactive-row-height', 'fieldPaddingX',
+      ]],
+      ['Containers', ['--coar-panel-padding', '--coar-content-gap']],
+    ],
+  },
+  {
+    id: 'type', label: 'Type', hint: 'fonts, sizes, weights',
+    groups: [
+      ['Font families', ['fontBody', 'fontTitle']],
+      ['Text', [
+        '--coar-body-base-size', '--coar-ui-font-size', '--coar-field-font-size', '--coar-caption-font-size',
+        '--coar-ui-font-weight', '--coar-label-font-weight',
+      ]],
+    ],
+  },
+  {
+    id: 'depth', label: 'Depth', hint: 'shadows and the focus ring',
+    groups: [
+      ['Shadows', ['cardShadow', 'menuShadow', 'popoverShadow', 'dropdownShadow', 'dialogShadow', 'toastShadow']],
+      ['Focus ring', ['--coar-focus-color']],
+    ],
+  },
+  {
+    id: 'motion', label: 'Motion', hint: 'speed of transitions',
+    groups: [['', ['motionScale']]],
+  },
 ];
+
+/** The sections of the controls, in the order of the panel. */
+export const THEME_SECTIONS: readonly CoarThemeSection[] = LAYOUT.map(({ id, label, hint }) => ({ id, label, hint }));
+
+/**
+ * Everything of a theme that is set by name, as one list in the order of the panel: the controls,
+ * the values of the loaded theme and the colour roles. The panel is built from it. The curve of a
+ * palette step and the colours of one scheme (`palette`, `schemeColors`) are set per palette, not by name.
+ */
+export const THEME_INPUTS: readonly CoarThemeInput[] = LAYOUT.flatMap((section) =>
+  section.groups.flatMap(([group, ids]) => ids.map((id): CoarThemeInput => ({
+    ...DEFINED.get(id)!,
+    section: section.id,
+    group,
+    level: DEFINED.get(id)!.source === 'semantic' || ADVANCED.has(id) ? 'advanced' : 'basic',
+  }))));
+
+/** The controls among the inputs, in the order of the state's `controls`. */
+export const THEME_CONTROLS: readonly CoarThemeControl[] = CONTROL_KEYS.map((id) =>
+  THEME_INPUTS.find((input) => input.id === id) as CoarThemeControl);

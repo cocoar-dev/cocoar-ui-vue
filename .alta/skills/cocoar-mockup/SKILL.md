@@ -96,7 +96,7 @@ The tools, in the order you use them:
    `level: "basic"`. Read it once.
 3. `set_theme` with a `preset` and the controls you change, in **one** patch, so the user sees one step:
    `{ "patch": { "preset": "saas", "controls": { "accent": "#0f766e", "fontBody": "Inter", "cardShadow": "none" } }, "show": "brand" }`.
-   `show` opens the editor at the section, so the user sees where you were.
+   `show` opens the editor at the section (`brand`, `surfaces`, `shape`, `space`, `type`, `depth`, `motion`), so the user sees where you were.
 4. `show` to walk through the screens, the devices and dark: `{ "screen": "Orders", "device": "phone", "scheme": "dark" }`.
    Look at each (a screenshot of the browser) and fix what breaks: a table that does not fit a phone is a
    screen to change, not a theme to change.

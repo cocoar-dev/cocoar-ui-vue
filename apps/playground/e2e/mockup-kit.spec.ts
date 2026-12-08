@@ -109,8 +109,9 @@ test('a tool chooses the screen, the device and the scheme', async ({ page }) =>
 
 test('what somebody changes in the panel is saved, and is there again after a reload', async ({ page }) => {
   await open(page);
+  // A section the panel had before leads to where its controls are now.
   await call(page.request, 'open', ['buttons']);
-  await expect(page.locator('[data-te-section="buttons"]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-te-section="shape"]')).toHaveAttribute('open', '');
   await page.locator('.te-preset-card', { hasText: 'Minimal' }).click();
 
   await expect.poll(async () => (await savedTheme())?.preset).toBe('minimal');

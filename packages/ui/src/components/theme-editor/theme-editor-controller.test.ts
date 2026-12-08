@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import CoarThemeEditorPanel from './CoarThemeEditorPanel.vue';
 import { serializeRoleTheme } from '../../theme/role-theme';
-import { THEME_CONTROLS, THEME_INPUTS } from './theme-controls';
+import { THEME_CONTROLS, THEME_INPUTS, THEME_SECTIONS } from './theme-controls';
 import {
   CoarThemeEditorError, useThemeEditorController, type CoarThemeEditorChange,
 } from './theme-editor-controller';
@@ -77,11 +77,14 @@ describe('the controls as data', () => {
 
   it('lists everything that is set by name once: the controls, the values of a theme, the colour roles', () => {
     expect(editor.inputs).toBe(THEME_INPUTS);
-    const ids = (source: string) => THEME_INPUTS.filter((input) => input.source === source).map((input) => input.id);
-    expect(ids('controls')).toEqual(Object.keys(DEFAULTS));
-    expect(ids('roleValues')).toEqual(ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
-    expect(ids('semantic')).toEqual(SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)));
+    // The list is in the order of the panel; each part of the state is in it whole, and nothing twice.
+    const ids = (source: string) => THEME_INPUTS.filter((input) => input.source === source).map((input) => input.id).sort();
+    expect(ids('controls')).toEqual(Object.keys(DEFAULTS).sort());
+    expect(ids('roleValues')).toEqual(ROLE_VALUE_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)).sort());
+    expect(ids('semantic')).toEqual(SEMANTIC_GROUPS.flatMap((group) => group.entries.map((entry) => entry.token)).sort());
     expect(new Set(THEME_INPUTS.map((input) => input.id)).size).toBe(THEME_INPUTS.length);
+    expect([...new Set(THEME_INPUTS.map((input) => input.section))]).toEqual(THEME_SECTIONS.map((section) => section.id));
+    expect(THEME_SECTIONS.map((section) => section.id)).toEqual(editor.sections.slice(2));
 
     for (const input of THEME_INPUTS) {
       expect(editor.sections, input.id).toContain(input.section);
@@ -93,11 +96,12 @@ describe('the controls as data', () => {
     expect(THEME_INPUTS.find((input) => input.id === 'buttonRadius')).toEqual({ ...THEME_CONTROLS.find((control) => control.id === 'buttonRadius'), source: 'controls' });
     expect(THEME_INPUTS.find((input) => input.id === 'radiusXxs')!.level).toBe('advanced');
     expect(THEME_INPUTS.find((input) => input.id === 'accent')).toMatchObject({ level: 'basic', group: 'Brand color', keywords: expect.arrayContaining(['button']) });
+    expect(THEME_INPUTS.find((input) => input.id === 'buttonRadius')).toMatchObject({ label: 'Buttons', section: 'shape', group: 'Step of each component' });
     expect(THEME_INPUTS.find((input) => input.id === '--coar-text-neutral-primary')).toMatchObject({
-      source: 'roleValues', section: 'theme-values', type: 'css', format: 'color-pair', level: 'basic',
+      source: 'roleValues', section: 'surfaces', group: 'Text', type: 'css', format: 'color-pair', level: 'basic',
     });
     expect(THEME_INPUTS.find((input) => input.id === '--coar-background-accent-hover')).toMatchObject({
-      source: 'semantic', section: 'semantic', group: 'Accent', type: 'palette-step', level: 'advanced', default: { palette: 'accent', step: 600 },
+      source: 'semantic', section: 'brand', group: 'Accent roles', type: 'palette-step', level: 'advanced', default: { palette: 'accent', step: 600 },
     });
   });
 
@@ -389,20 +393,26 @@ describe('listening', () => {
 describe('the panel', () => {
   it('is asked to open at a section and to close', () => {
     initThemeEditorState(false);
+    editor.open('shape');
+    expect(panelRequest.value).toEqual({ open: true, section: 'shape' });
+    // A section the panel had before leads to where its controls are now.
     editor.open('cards');
-    expect(panelRequest.value).toEqual({ open: true, section: 'cards' });
+    expect(panelRequest.value).toEqual({ open: true, section: 'shape' });
+    editor.open('theme-values');
+    expect(panelRequest.value).toEqual({ open: true, section: 'surfaces' });
+    expect(() => editor.open('colours' as never)).toThrow(/Unknown section/);
     editor.close();
     expect(panelRequest.value).toEqual({ open: false });
   });
 
   it('shows the section once: a panel opened later starts as usual', async () => {
     initThemeEditorState(false);
-    editor.open('cards');
+    editor.open('depth');
     const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
     await nextTick();
     await nextTick();
     const section = (id: string) => (panel.element as HTMLElement).querySelector<HTMLDetailsElement>(`[data-te-section="${id}"]`)!;
-    expect(section('cards').open).toBe(true);
+    expect(section('depth').open).toBe(true);
     expect(section('motion').open).toBe(false);
     expect(panelRequest.value).toBeNull();
 
@@ -412,6 +422,129 @@ describe('the panel', () => {
     await nextTick();
     expect(section('motion').open).toBe(true);
     expect(editor.sections.slice(2).every((id) => section(id) !== null)).toBe(true);
+    panel.unmount();
+  });
+
+  it('is built from the list: the basic inputs, and every one with Advanced', async () => {
+    initThemeEditorState(false);
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const shown = () => panel.findAll('[data-te-input]').map((row) => row.attributes('data-te-input'));
+    const chip = (name: string) => panel.findAll('.te-chip').find((button) => button.text().startsWith(name))!;
+    const basic = THEME_INPUTS.filter((input) => input.level === 'basic').map((input) => input.id);
+    expect(shown()).toEqual(basic);
+    expect(panel.find('[data-te-section="brand"] .te-more').text()).toBe('+ 27 advanced');
+
+    await chip('Advanced').trigger('click');
+    expect(shown()).toEqual(THEME_INPUTS.map((input) => input.id));
+    expect(panel.find('.te-more').exists()).toBe(false);
+    // The headings of a section are the groups of its inputs, in their order.
+    expect(panel.findAll('[data-te-section="shape"] .te-section-label').map((label) => label.text())).toEqual(['Radius scale', 'Step of each component']);
+    await chip('Advanced').trigger('click');
+    panel.unmount();
+  });
+
+  it('finds an input by its name, its component or its token, whatever Advanced says', async () => {
+    initThemeEditorState(false);
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const shown = () => panel.findAll('[data-te-input]').map((row) => row.attributes('data-te-input'));
+    const sections = () => panel.findAll('[data-te-section]').map((section) => section.attributes('data-te-section'));
+    const search = panel.find('.te-find-input');
+
+    await search.setValue('popover');
+    // Both are advanced, and found all the same; the sections without a hit are gone, the others open.
+    expect(shown()).toEqual(['popoverRadius', 'popoverShadow']);
+    expect(sections()).toEqual(['shape', 'depth']);
+    expect(panel.findAll('[data-te-section]').every((section) => (section.element as HTMLDetailsElement).open)).toBe(true);
+    expect(panel.find('.te-found').text()).toBe(`2 of ${THEME_INPUTS.length} controls match “popover”`);
+
+    await search.setValue('--coar-focus');
+    expect(shown()).toEqual(['--coar-focus-color']);
+    // Every word must be found, in any case and order.
+    await search.setValue('SIZE  caption');
+    expect(shown()).toEqual(['--coar-caption-font-size']);
+    await search.setValue('no such thing');
+    expect(shown()).toEqual([]);
+    expect(panel.find('.te-empty').text()).toContain('No control is found');
+
+    await search.setValue('');
+    expect(sections()).toEqual(editor.sections.slice(2));
+    expect((panel.find('[data-te-section="shape"]').element as HTMLDetailsElement).open).toBe(false);
+    panel.unmount();
+  });
+
+  it('shows what differs from the preset, and brings it back', async () => {
+    initThemeEditorState(false);
+    editor.setState({ preset: 'saas' });
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const shown = () => panel.findAll('[data-te-input]').map((row) => row.attributes('data-te-input'));
+    const changedChip = panel.findAll('.te-chip').find((button) => button.text().startsWith('Changed'))!;
+    expect(changedChip.text()).toBe('Changed 0');
+
+    editor.setState({ controls: { toastRadius: 'var(--coar-radius-full)', spacingM: 22 }, roleValues: { '--coar-ui-font-size': '15px' } });
+    await nextTick();
+    expect(changedChip.text()).toBe('Changed 3');
+    expect(panel.find('[data-te-section="shape"] .te-acc-changed').text()).toBe('1 changed');
+    expect(panel.find('[data-te-section="motion"] .te-acc-changed').exists()).toBe(false);
+
+    await changedChip.trigger('click');
+    // An advanced input that was changed is there too: toastRadius.
+    expect(shown()).toEqual(['toastRadius', 'spacingM', '--coar-ui-font-size']);
+    expect(panel.find('.te-found').text()).toBe(`3 of ${THEME_INPUTS.length} controls differ from the preset`);
+
+    for (const id of ['toastRadius', 'spacingM', '--coar-ui-font-size']) {
+      await panel.find(`[data-te-input="${id}"] .te-icon-btn--reset`).trigger('click');
+    }
+    expect(shown()).toEqual([]);
+    expect(panel.find('.te-empty').text()).toBe('Nothing differs from the preset.');
+    expect(editor.getState()).toMatchObject({ preset: 'saas', roleValues: {}, controls: editor.presets.find((preset) => preset.id === 'saas')!.controls });
+    panel.unmount();
+  });
+
+  it('turns a control the way its kind is turned: steps, a slider with its number, a value as text', async () => {
+    initThemeEditorState(false);
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const row = (id: string) => panel.find(`[data-te-input="${id}"]`);
+
+    // Steps: the options of the control as buttons, the chosen one pressed.
+    const steps = row('buttonRadius').findAll('.te-step');
+    expect(steps.map((step) => step.attributes('aria-label'))).toEqual(RADIUS_OPTIONS.map((option) => option.label));
+    await steps[7].trigger('click');
+    expect(buttonRadius.value).toBe('var(--coar-radius-full)');
+    expect(row('buttonRadius').findAll('.te-step').map((step) => step.attributes('aria-pressed')).indexOf('true')).toBe(7);
+
+    // A number is kept inside the range of its control.
+    const number = row('radiusM').find('input[type="number"]');
+    await number.setValue('99');
+    await number.trigger('change');
+    expect(editor.getState().controls.radiusM).toBe(CONTROL_RANGES.radius.max);
+    await row('radiusM').find('input[type="range"]').setValue('7');
+    expect(editor.getState().controls.radiusM).toBe(7);
+
+    // A value of the theme: a bare number is pixels, the name of a step is its token, nothing is the preset again.
+    const text = row('--coar-ui-font-size').find('input');
+    await text.setValue('15');
+    await text.trigger('change');
+    expect(editor.getState().roleValues).toEqual({ '--coar-ui-font-size': '15px' });
+    await text.setValue('');
+    await text.trigger('change');
+    expect(editor.getState().roleValues).toEqual({});
+    panel.unmount();
+  });
+
+  it('keeps a look of its own, whatever theme it edits', async () => {
+    initThemeEditorState(false);
+    const panel = mount(CoarThemeEditorPanel, { attachTo: document.body });
+    const look = () => (panel.element as HTMLElement).style.getPropertyValue('--te-bg');
+    const light = look();
+    expect(light).not.toBe('');
+    editor.setState({ preset: 'playful' });
+    await nextTick();
+    expect(look()).toBe(light);
+    // Only light or dark follows the page.
+    editor.setScheme('dark');
+    await nextTick();
+    expect(look()).not.toBe(light);
+    expect((panel.element as HTMLElement).style.colorScheme).toBe('dark');
     panel.unmount();
   });
 });

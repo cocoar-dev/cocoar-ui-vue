@@ -35,12 +35,15 @@ export interface ColorPreview {
   contrast: number;
 }
 
-/** Resolve the real role fill, not the raw brand colour, in the chosen scheme. */
-export function readColorPreviews(
-  target: HTMLElement, scheme: ThemeScheme, keys: readonly PaletteKey[],
-): Partial<Record<PaletteKey, ColorPreview>> {
+const hex = (rgb: CoarRgb) => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * Reads CSS colours as the edited scope resolves them in a scheme, over a background when
+ * one is named. Null where there is no canvas to read them with.
+ */
+function colorReader(target: HTMLElement, scheme: ThemeScheme) {
   const context = document.createElement('canvas').getContext('2d');
-  if (!context) return {};
+  if (!context) return null;
   const probe = document.createElement('span');
   probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;color-scheme:${scheme}`;
   probe.setAttribute('aria-hidden', 'true');
@@ -58,7 +61,36 @@ export function readColorPreviews(
     const data = context.getImageData(0, 0, 1, 1).data;
     return [data[0], data[1], data[2]];
   };
-  const hex = (rgb: CoarRgb) => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+  return { read, close: () => probe.remove() };
+}
+
+/**
+ * The colour of light and of dark for each value, as `#rrggbb`: what a theme writes as
+ * `light-dark(var(--coar-color-gray-50), …)` is a pair of colours to whoever edits it.
+ */
+export function readColorPairs(
+  target: HTMLElement, values: Readonly<Record<string, readonly [light: string, dark: string]>>,
+): Record<string, [string, string]> {
+  const light = colorReader(target, 'light');
+  const dark = colorReader(target, 'dark');
+  try {
+    if (!light || !dark) return {};
+    const ground = { light: hex(light.read('var(--coar-background-neutral-primary)')), dark: hex(dark.read('var(--coar-background-neutral-primary)')) };
+    return Object.fromEntries(Object.entries(values).map(([name, pair]) =>
+      [name, [hex(light.read(pair[0], ground.light)), hex(dark.read(pair[1], ground.dark))]]));
+  } finally {
+    light?.close();
+    dark?.close();
+  }
+}
+
+/** Resolve the real role fill, not the raw brand colour, in the chosen scheme. */
+export function readColorPreviews(
+  target: HTMLElement, scheme: ThemeScheme, keys: readonly PaletteKey[],
+): Partial<Record<PaletteKey, ColorPreview>> {
+  const reader = colorReader(target, scheme);
+  if (!reader) return {};
+  const { read } = reader;
   try {
     const surface = hex(read('var(--coar-background-neutral-primary)'));
     return Object.fromEntries(keys.map(key => {
@@ -69,6 +101,6 @@ export function readColorPreviews(
       return [key, { base: hex(base), fill: hex(fill), ink: hex(ink), contrast: apcaContrast(ink, fill) }];
     }));
   } finally {
-    probe.remove();
+    reader.close();
   }
 }

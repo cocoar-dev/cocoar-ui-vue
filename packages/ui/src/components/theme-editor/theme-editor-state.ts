@@ -1,6 +1,5 @@
 import { ref, shallowRef, watch, computed, reactive, type Ref } from 'vue';
 import type { StepDef, StepOverride } from './CoarPaletteEditor.vue';
-import type { CoarSelectOption } from '../select';
 import { COMPACT_THEME } from '../../theme/compact-theme';
 import { ENTERPRISE_THEME } from '../../theme/enterprise-theme';
 import { COLOR_STEPS, DEFAULT_PALETTE_INPUTS } from '../../theme/palette-inputs';
@@ -75,13 +74,22 @@ export const isOpen = ref(false);
 /** Whether a CoarThemeEditor is mounted: only then is there a live preview to drive. */
 export const editorMounted = ref(false);
 
-/** The parts of the panel, by the id a caller names to have one shown: its two tabs, then the accordion sections. */
+/** The parts of the panel, by the id a caller names to have one shown: its two tabs, then the sections of the controls. */
 export const PANEL_SECTIONS = [
   'presets', 'checkpoints',
-  'theme-values', 'brand', 'semantic', 'typography', 'radius', 'spacing', 'motion',
-  'inputs', 'buttons', 'tags', 'cards', 'overlays', 'dialogs',
+  'brand', 'surfaces', 'shape', 'space', 'type', 'depth', 'motion',
 ] as const;
 export type PanelSection = (typeof PANEL_SECTIONS)[number];
+
+/** The sections the panel had before it was ordered by intent, and where their controls are now. */
+export const FORMER_SECTIONS = {
+  'theme-values': 'surfaces', semantic: 'brand', typography: 'type', radius: 'shape', spacing: 'space',
+  inputs: 'shape', buttons: 'shape', tags: 'shape', cards: 'shape', overlays: 'shape', dialogs: 'shape',
+} as const satisfies Record<string, PanelSection>;
+export type FormerPanelSection = keyof typeof FORMER_SECTIONS;
+
+/** How somebody left the panel: kept while the page lives, so it opens the same way again. */
+export const panelView = reactive({ advanced: false, wholeThemesFolded: false });
 
 /** Asks the mounted editor to open or close its panel, and the panel to show a section. */
 export const panelRequest = shallowRef<{ open: boolean; section?: PanelSection } | null>(null);
@@ -570,14 +578,6 @@ export const SEMANTIC_GROUPS: SemanticGroup[] = [
 
 export const semanticOverrides = reactive<Record<string, SemanticOverride>>({});
 
-// ── Computed select options ───────────────────────────────────
-export const SEMANTIC_PAL_OPTIONS = computed<CoarSelectOption<string>[]>(() =>
-  SEMANTIC_PALETTES.map((p) => ({ value: p, label: SEMANTIC_PALETTE_LABELS[p] })),
-);
-export const SEMANTIC_STEP_OPTIONS = computed<CoarSelectOption<number>[]>(() =>
-  SEMANTIC_STEPS.map((s) => ({ value: s, label: String(s) })),
-);
-
 // ── Motion ────────────────────────────────────────────────────
 export const BASE_DURATIONS: Record<string, number> = {
   instant: 0,
@@ -748,10 +748,10 @@ export const ROLE_VALUE_GROUPS: { label: string; entries: RoleValueEntry[] }[] =
   {
     label: 'Sizes',
     entries: [
-      { token: '--coar-component-xs-height', label: 'Control XS', kind: 'length' },
-      { token: '--coar-component-s-height', label: 'Control S', kind: 'length' },
-      { token: '--coar-component-m-height', label: 'Control M', kind: 'length' },
-      { token: '--coar-component-l-height', label: 'Control L', kind: 'length' },
+      { token: '--coar-component-xs-height', label: 'Control height XS', kind: 'length' },
+      { token: '--coar-component-s-height', label: 'Control height S', kind: 'length' },
+      { token: '--coar-component-m-height', label: 'Control height M', kind: 'length' },
+      { token: '--coar-component-l-height', label: 'Control height L', kind: 'length' },
       { token: '--coar-interactive-row-height', label: 'List and menu row', kind: 'length' },
       { token: '--coar-panel-padding', label: 'Panel padding', kind: 'length' },
       { token: '--coar-content-gap', label: 'Content gap', kind: 'length' },

@@ -141,7 +141,7 @@ The call is passed to the open page and answered with `{ "ok": true, "value": �
 
 | Method | Arguments | Does |
 |--------|-----------|------|
-| `describe` | – | Controls (type, range or options, default, tokens, section), presets, sections, screens, devices, what is shown |
+| `describe` | – | Inputs (how a patch sets each, type, range, options or format, default, tokens, section), presets, sections, screens, devices, what is shown |
 | `getState` | – | `{ theme, presentation, saved, problem }` |
 | `setState` | a patch | Answers `{ theme, saved, problem }`. Changes the theme as [`setState` of the controller](https://docs.cocoar.dev/cocoar-ui-vue/foundations/theming#driving-the-editor-from-code): validated, applied as a whole or not at all |
 | `applyPreset` | preset id | Loads `enterprise`, `saas`, `playful`, `minimal` or `compact` |
