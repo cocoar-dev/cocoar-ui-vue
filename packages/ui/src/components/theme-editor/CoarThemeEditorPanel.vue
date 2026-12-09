@@ -581,7 +581,7 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
                     <input
                       v-if="fontChoice(font) === OTHER_FONT"
                       class="te-font-input" :value="font.options.includes(font.model.value) ? '' : font.model.value"
-                      :aria-label="`${font.label} font, by name`" placeholder="Font family, e.g. Fraunces"
+                      :aria-label="`${font.label} font, by name`" placeholder="e.g. Fraunces"
                       spellcheck="false" autocomplete="off" @change="setFont(font.model, $event)"
                     />
                     <p v-if="FONT_SOURCE_NOTES[fontSources[font.role]]" class="te-font-note" :data-te-font-source="fontSources[font.role]">
@@ -951,10 +951,11 @@ const RESET_ICON = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8';
 .te-font-field { margin-bottom: 6px; }
 .te-font-row { display: flex; align-items: center; gap: 6px; }
 .te-font-label { width: 128px; flex-shrink: 0; color: var(--te-text-2); }
-.te-font-input {
+.te-font-field .te-font-input {
   display: block; width: calc(100% - 160px); height: 26px; margin: 4px 0 0 134px; padding: 0 8px;
   border: 1px solid var(--te-line-strong); border-radius: 4px; background: var(--te-bg); color: var(--te-text);
 }
+.te-font-input::placeholder { color: var(--te-muted); }
 .te-font-note { margin: 4px 0 0 134px; font-size: 11px; line-height: 1.4; color: var(--te-text-2); }
 .te-font-preview { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--te-text-2); }
 .te-font-preview--title { margin-top: 2px; font-size: 15px; font-weight: 700; color: var(--te-text); }
