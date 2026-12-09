@@ -259,6 +259,17 @@ test('a typed font is previewed from Google Fonts; the download names it and say
   await expect(body.locator('.te-font-input')).toHaveCount(0);
 
   // A font the page does not have: previewed, and the components show it.
+  // The custom font field aligns cleanly beneath the select (not reset to margin: 0).
+  await choose('Other font…');
+  const [selectBox, inputBox] = await Promise.all([
+    body.locator('select').boundingBox(),
+    body.locator('.te-font-input').boundingBox(),
+  ]);
+  expect(selectBox).not.toBeNull();
+  expect(inputBox).not.toBeNull();
+  expect(Math.abs(inputBox!.x - selectBox!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(inputBox!.width - selectBox!.width)).toBeLessThanOrEqual(1);
+  expect(inputBox!.y).toBeGreaterThanOrEqual(selectBox!.y + selectBox!.height + 3);
   await type('Fraunces');
   await expect(body.locator('[data-te-font-source]')).toHaveAttribute('data-te-font-source', 'google');
   await expect(body.locator('.te-font-note')).toContainText('load it in your app');
