@@ -26,6 +26,17 @@ branch feat/… ──PR (Conventional Commit title, CI green)──> develop �
 | Check a title | `node scripts/check-conventional.mjs --title "…"` |
 | Compare or update the visual baselines | `node apps/playground/scripts/visual.mjs [--update] [story…]` (Docker) |
 
+## Building components
+
+Follow [Reuse, extend, specialize](apps/docs/foundations/design-principles.md#consistency) in the UI library
+and its companion packages. Keep base components usable on their own.
+
+1. **Reuse** existing controls for familiar interactions. A text field in an inspector is still a text field.
+2. **Extend** only after checking props, slots, theme tokens and composables. If something is missing, first
+   consider a backwards-compatible extension to the shared component rather than a local copy.
+3. **Specialize** only the part that needs a genuinely different interaction. Explain what the existing
+   component cannot do and test the new behaviour, including keyboard and focus handling.
+
 ## Conventional Commits
 
 ```

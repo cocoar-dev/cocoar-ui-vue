@@ -24,7 +24,12 @@ Use the same patterns, tokens, and components everywhere. Predictability reduces
 - Shared token vocabulary across colors, spacing, radius, and motion
 - Uniform component API patterns — props, events, and slots follow conventions
 - Consistent interaction models — similar controls behave identically
-- One way to do things, not many — fewer choices lead to better outcomes
+
+**Reuse, extend, specialize.** Keep base components usable on their own. Build specialized components around them.
+
+1. **Reuse** the control that matches the task. For a three-line note in an inspector, use [`<CoarTextInput :rows="3" />`](../components/text-input.md#multiline-textarea). Moving a field from a form to a sidebar is no reason to recreate its border, focus indicator, or error state.
+2. **Extend** by composing existing props, slots, and composables first. For example, put a search icon in the text input’s `prefix` slot. Use theme tokens for visual differences. If the API falls short, consider whether the shared control can support the requirement without changing its defaults.
+3. **Specialize** when the interaction itself differs. A workflow editor may need its own way to connect nodes. Its inspector can still use the same text inputs, selects, and buttons as the rest of the app.
 
 ---
 
