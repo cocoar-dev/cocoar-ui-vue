@@ -79,7 +79,7 @@ function rendersContent(nodes: VNode[]): boolean {
 // page process crashed (SelectorChecker::matchHasArgumentSelector) when the label next to an
 // icon changed while that rule applied. Called in the render function, so a new label updates it.
 function isIconOnly(): boolean {
-  return Boolean(props.iconStart || props.iconEnd) && !rendersContent(slots.default?.() ?? []);
+  return Boolean(props.iconStart || props.iconEnd) && !rendersContent(slots.default?.({}) ?? []);
 }
 
 const { t } = useI18n();
