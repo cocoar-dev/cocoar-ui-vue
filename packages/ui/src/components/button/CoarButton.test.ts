@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import CoarButton from './CoarButton.vue';
 
@@ -105,5 +106,37 @@ describe('CoarButton', () => {
   it('does not set aria-disabled when not disabled', () => {
     const wrapper = mount(CoarButton);
     expect(wrapper.attributes('aria-disabled')).toBeUndefined();
+  });
+  // Icon-only (a class, not `:has(... :empty)`: WebKit crashed on that when the label changed)
+  it('is icon-only with an icon and no label', () => {
+    const wrapper = mount(CoarButton, { props: { iconStart: 'plus', ariaLabel: 'Add' } });
+    expect(wrapper.classes()).toContain('coar-button--icon-only');
+  });
+
+  it('stays icon-only with a spinner in place of the icon', () => {
+    const wrapper = mount(CoarButton, { props: { iconEnd: 'plus', loading: true } });
+    expect(wrapper.classes()).toContain('coar-button--icon-only');
+  });
+
+  it('is not icon-only with a label or without an icon', () => {
+    const labelled = mount(CoarButton, { props: { iconStart: 'check' }, slots: { default: 'Save' } });
+    expect(labelled.classes()).not.toContain('coar-button--icon-only');
+    expect(mount(CoarButton).classes()).not.toContain('coar-button--icon-only');
+  });
+
+  it('follows a label that a v-if adds and removes', async () => {
+    const shown = ref(false);
+    const Host = defineComponent(() => () =>
+      h(CoarButton, { iconStart: 'check' }, { default: () => (shown.value ? 'Done' : null) }),
+    );
+    const wrapper = mount(Host);
+    const button = () => wrapper.find('.coar-button');
+    expect(button().classes()).toContain('coar-button--icon-only');
+    shown.value = true;
+    await nextTick();
+    expect(button().classes()).not.toContain('coar-button--icon-only');
+    shown.value = false;
+    await nextTick();
+    expect(button().classes()).toContain('coar-button--icon-only');
   });
 });

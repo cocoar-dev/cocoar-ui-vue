@@ -21,6 +21,14 @@ grid, calendar, markdown, page builder, document viewer, map, file explorer and 
 This skill is the documentation, page by page, under `references/`, with every live demo inlined
 as a `vue` code block. The index at the bottom says which page answers what.
 
+## Choosing components
+
+**Reuse, extend, specialize** (see [Design Principles](references/foundations/design-principles.md#consistency)).
+Start with a public Cocoar control, even inside a specialized component. For multiline text, use
+`<CoarTextInput :rows="3" />`, not a separately styled `<textarea>`. Check the documented props, slots,
+theme tokens and composables before writing a custom control. If they fall short, consider extending
+the existing control first. Implement only genuinely different interactions from scratch.
+
 ## Packages
 
 | Package | Purpose |

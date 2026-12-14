@@ -78,6 +78,10 @@ const notifications = ref(false);
 const text = ref<string | undefined>('Hello');
 const tagOpen = ref(true);
 const count = ref<number | null>(1);
+// The label of a button changes on tap, with and without an icon: WebKit once crashed
+// on this while it matched the icon-only rule of CoarButton.
+const roastDone = ref(false);
+const plainDone = ref(false);
 </script>
 
 <template>
@@ -194,6 +198,18 @@ const count = ref<number | null>(1);
       <h2>Number input with steppers</h2>
       <CoarNumberInput v-model="count" stepper-buttons="both" />
       <p data-testid="number-input-result">Number: {{ count ?? 'none' }}</p>
+    </section>
+
+    <section data-testid="button-label">
+      <h2>Button whose label changes</h2>
+      <CoarButton icon-start="check" @click="roastDone = true">
+        {{ roastDone ? 'Fertig' : 'Start' }}
+      </CoarButton>
+      <CoarButton variant="secondary" @click="plainDone = true">
+        {{ plainDone ? 'Done' : 'Begin' }}
+      </CoarButton>
+      <CoarButton icon-start="plus" aria-label="Add" />
+      <p data-testid="button-label-result">Button: {{ roastDone ? 'done' : 'start' }}, {{ plainDone ? 'done' : 'begin' }}</p>
     </section>
   </div>
 </template>
