@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { Comment, Fragment, Text, computed, useSlots, watch, type VNode } from 'vue';
 import { useI18n } from '@cocoar/vue-localization';
 // Type-only import — erased at runtime, no bundling impact. See
 // `CoarSidebarItem.vue` for the full soft-router-dep rationale.
@@ -61,6 +61,26 @@ const props = withDefaults(defineProps<CoarButtonProps>(), {
 const emit = defineEmits<{
   click: [event: MouseEvent];
 }>();
+
+const slots = useSlots();
+
+// Whether the slot renders something, as `:empty` would see it: comments (a false
+// `v-if`) and empty text do not count.
+function rendersContent(nodes: VNode[]): boolean {
+  return nodes.some((node) => {
+    if (node.type === Comment) return false;
+    if (node.type === Text) return node.children !== '';
+    if (node.type === Fragment) return rendersContent(node.children as VNode[]);
+    return true;
+  });
+}
+
+// Icon-only is detected here, not with `:has(.coar-button__content:empty)` in CSS: WebKit's
+// page process crashed (SelectorChecker::matchHasArgumentSelector) when the label next to an
+// icon changed while that rule applied. Called in the render function, so a new label updates it.
+function isIconOnly(): boolean {
+  return Boolean(props.iconStart || props.iconEnd) && !rendersContent(slots.default?.() ?? []);
+}
 
 const { t } = useI18n();
 
@@ -135,7 +155,7 @@ function handleClick(event: MouseEvent) {
 <template>
   <component
     :is="rootIs"
-    :class="buttonClasses"
+    :class="[buttonClasses, { 'coar-button--icon-only': isIconOnly() }]"
     v-bind="rootBindings"
     :aria-disabled="disabled || loading ? 'true' : undefined"
     :aria-busy="loading || undefined"
@@ -368,23 +388,17 @@ function handleClick(event: MouseEvent) {
 }
 
 /* ========================================
-   ICON-ONLY MODE (auto-detected)
+   ICON-ONLY MODE (detected in isIconOnly)
    ======================================== */
 
-.coar-button:has(.coar-button__icon, .coar-button__spinner--inline):has(
-    .coar-button__content:empty
-  ) {
+.coar-button.coar-button--icon-only {
   padding: 0;
   aspect-ratio: 1;
 }
 
-.coar-button:has(.coar-button__icon, .coar-button__spinner--inline):has(.coar-button__content:empty)
-  .coar-button__icon {
-  margin: 0;
-}
-
-.coar-button:has(.coar-button__icon, .coar-button__spinner--inline):has(.coar-button__content:empty)
-  .coar-button__spinner--inline {
+/* More specific than the start and end margins of the icon and the spinner further down. */
+.coar-button.coar-button--icon-only .coar-button__icon,
+.coar-button.coar-button--icon-only .coar-button__spinner--inline {
   margin: 0;
 }
 

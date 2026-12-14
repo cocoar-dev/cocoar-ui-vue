@@ -256,4 +256,24 @@ test.describe('touch lab', { tag: '@touch' }, () => {
     await input.locator('.coar-number-input-button--decrement').tap();
     await expect(result(page, 'number-input')).toHaveText('Number: 2');
   });
+  test('button: a tap changes the label next to an icon, and the button keeps its shape', async ({
+    page,
+  }) => {
+    const buttons = section(page, 'button-label');
+    const withIcon = buttons.getByRole('button', { name: 'Start' });
+    const iconOnly = buttons.getByRole('button', { name: 'Add' });
+    const before = await withIcon.boundingBox();
+    await withIcon.tap();
+    await expect(result(page, 'button-label')).toHaveText('Button: done, begin');
+    await expect(buttons.getByRole('button', { name: 'Fertig' })).toBeVisible();
+    // A labelled button keeps its padding; the icon-only one stays square.
+    const after = await buttons.getByRole('button', { name: 'Fertig' }).boundingBox();
+    expect(after!.height).toBe(before!.height);
+    expect(after!.width).toBeGreaterThan(after!.height);
+    const square = await iconOnly.boundingBox();
+    expect(square!.width).toBeCloseTo(square!.height, 0);
+
+    await buttons.getByRole('button', { name: 'Begin' }).tap();
+    await expect(result(page, 'button-label')).toHaveText('Button: done, done');
+  });
 });
