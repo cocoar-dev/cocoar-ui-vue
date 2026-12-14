@@ -195,6 +195,10 @@ export default defineConfig({
   // The mobile documentation at /mobile/ is an app of its own (../mobile), not a page.
   ignoreDeadLinks: [/^https?:\/\/localhost(:\d+)?\//, /^\/mobile\//],
 
+  // The skill header is the hand-written top of skills/cocoar-vue-ui/SKILL.md (sync-skill.mjs),
+  // not a page: its links point into the skill's references/.
+  srcExclude: ['skill/**'],
+
   themeConfig: {
     logo: {
       light: '/logo_light.svg',
