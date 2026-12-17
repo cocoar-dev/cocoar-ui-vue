@@ -152,6 +152,13 @@ export interface CoarDataListProps<T = unknown> {
    * drop indicators. Show state through the slot props instead.
    */
   unstyledItems?: boolean;
+  /**
+   * List layout: every row is a tinted band of its own, with a joint between rows
+   * (Preview). Hover, selection and focus stay the list's. `gap` sets the joint
+   * (default `--coar-spacing-xs`, `0` too); `unstyledItems` wins, dividers are left
+   * out, the grid layout ignores it.
+   */
+  separated?: boolean;
 }
 
 const props = withDefaults(defineProps<CoarDataListProps<T>>(), {
@@ -199,6 +206,7 @@ const props = withDefaults(defineProps<CoarDataListProps<T>>(), {
   tileCards: false,
   bandElevated: false,
   unstyledItems: false,
+  separated: false,
 });
 
 const emit = defineEmits<{
@@ -281,6 +289,8 @@ const cfg = computed(() => {
       tileCards: toValue(s.tileCards),
       bandElevated: toValue(s.bandElevated),
       unstyledItems: toValue(s.unstyledItems),
+      // Builder mode reads only the builder; older state objects have no field.
+      separated: toValue(s.separated) ?? false,
     };
   }
   return {
@@ -331,8 +341,14 @@ const cfg = computed(() => {
     tileCards: props.tileCards,
     bandElevated: props.bandElevated,
     unstyledItems: props.unstyledItems,
+    separated: props.separated,
   };
 });
+
+/** Separated rows: list layout only, and the template's own box (`unstyledItems`) wins. */
+const separatedRows = computed(
+  () => cfg.value.separated && cfg.value.layout === 'list' && !cfg.value.unstyledItems,
+);
 
 // Writable state: the builder's refs in builder-mode, the v-models otherwise.
 // The builder owns its refs; writing through them is the contract, not a prop mutation.
@@ -461,7 +477,9 @@ const virtualizer = useVirtualList({
 // A line key like `r:4` means "one row" in list layout but "a row of tiles"
 // in grid layout, and a different row once the column count changes — the
 // heights measured before no longer describe it.
-watch([columns, () => cfg.value.layout], () => virtualizer.invalidateMeasurements());
+// Separated rows change the joint and drop the dividers: heights measured before,
+// also of rows scrolled out of view, no longer describe them either.
+watch([columns, () => cfg.value.layout, separatedRows], () => virtualizer.invalidateMeasurements());
 
 const virtualLines = computed(() =>
   virtualizer.virtualRows.value.flatMap((row) => {
@@ -515,6 +533,8 @@ function rowClass(line: Line) {
     'coar-data-list__row--band-first': !!band?.first,
     'coar-data-list__row--band-last': !!band?.last,
     'coar-data-list__row--opens-band': line.kind === 'items' && line.opensBand,
+    // Own list rows only (group headings included); tiles of a grid child level keep their gap.
+    'coar-data-list__row--separated': separatedRows.value && (line.kind === 'group' || line.layout === 'list'),
     [`coar-data-list__row--layout-${line.kind === 'items' ? line.layout : 'list'}`]: true,
   };
 }
@@ -1007,6 +1027,7 @@ defineExpose({
         'coar-data-list--nested': nestingActive,
         'coar-data-list--band-elevated': cfg.bandElevated,
         'coar-data-list--unstyled': cfg.unstyledItems,
+        'coar-data-list--separated': separatedRows,
         [`coar-data-list--nesting-${cfg.nestingStyle}`]: nestingActive,
       },
     ]"
@@ -1096,6 +1117,7 @@ defineExpose({
                   'coar-data-list__item--tile': line.layout === 'grid',
                   'coar-data-list__item--card': line.layout === 'grid' && cfg.tileCards,
                   'coar-data-list__item--row': line.layout === 'list',
+                  'coar-data-list__item--separated': separatedRows && line.layout === 'list',
                 },
                 dropClass(entry.itemKey),
               ]"
@@ -1612,6 +1634,35 @@ defineExpose({
 
 .coar-data-list__group-count {
   font-weight: var(--coar-font-weight-regular, 400);
+}
+
+/* ── separated: tinted rows with a joint (list layout) ──
+   The modifiers sit on this list's own rows and items only (set in the template
+   for list-layout lines), so a list nested in an item and the tiles of a grid
+   child level keep their look. The joint is the row gap: `gap` or a
+   --coar-data-list-gap set from outside wins, --coar-spacing-xs is only the
+   fallback. The tint is the resting state: hover, selection and the drop
+   target keep their own rules above. Without unstyledItems; its rows show no divider. */
+.coar-data-list__row--separated:not(.coar-data-list__row--last) {
+  padding-bottom: var(--coar-data-list-gap, var(--coar-spacing-xs));
+}
+
+/* Doubled class, later in the file: wins over the square nested rows of
+   nestingStyle 'lines' and over the divider of a `dividers` list (this one or an
+   enclosing one); other rows keep the divider as before. */
+.coar-data-list__item.coar-data-list__item--separated {
+  border-radius: var(--coar-radius-xl);
+  border-bottom: 0;
+}
+
+.coar-data-list__item--separated:not(.coar-data-list__item--selected, .coar-data-list__item--drop-inside) {
+  /* Set it on the list where the surface below has this tint already, e.g. a neutral card. */
+  background: var(--coar-data-list-row-surface, var(--coar-background-neutral-secondary));
+}
+
+.coar-data-list__item--separated.coar-data-list__item--focused {
+  outline-width: 2px;
+  outline-offset: -2px;
 }
 
 /* ── unstyledItems: the template owns the box ──

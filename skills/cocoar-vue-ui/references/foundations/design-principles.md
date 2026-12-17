@@ -15,6 +15,8 @@ Every element has a clear purpose. Reduce visual noise and make the important th
 - Limit each view to one primary action to reduce decision fatigue
 - Use whitespace generously — empty space is not wasted space
 
+For work screens, the [Calm Workspace guide](../guide/calm-workspace.md) applies clarity to metrics, rows, density, forms and the way back from a detail.
+
 ---
 
 ### Consistency

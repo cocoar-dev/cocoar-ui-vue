@@ -116,7 +116,7 @@ A theme is more than its accent. Decide these together, they carry the character
 
 | Decide | With | Think of |
 | --- | --- | --- |
-| Starting point | `preset` | enterprise library default · saas modern web product · workbench dense desktop tool · mobile-ios iOS grouped · mobile cross-platform app · editorial warm serif · swiss flat and square |
+| Starting point | `preset` | enterprise library default · saas modern web product · workbench dense desktop tool · mobile-ios iOS grouped · mobile cross-platform app · editorial warm serif · swiss flat and square · calm-workspace quiet work surfaces, focus ring from the accent |
 | Colour | `accent`, status colours | the brand colour; a red brand needs a darker `error` |
 | Corners | `buttonRadius`, `inputRadius`, `cardRadius`, the radius scale | square reads technical, round friendly; keep one logic |
 | Room | spacing scale, `density`, `fieldPaddingX` | how much fits a screen against how calm it feels |

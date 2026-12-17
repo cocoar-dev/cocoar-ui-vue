@@ -6,7 +6,7 @@ import {
   DEFAULTS, PRESETS, applyPreset, cleanupThemeEditorState, hasEditorChanges,
   initThemeEditorState, reset, roleTheme, roleValue, themeFileCss,
   success, errorColor, warning, info,
-  fieldPaddingX, fieldPaddingXEnabled,
+  fieldPaddingX, fieldPaddingXEnabled, accent,
 } from './theme-editor-state';
 
 beforeEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
   document.documentElement.className = '';
 });
 
-describe('seven complete presets', () => {
+describe('eight complete presets', () => {
   it.each(PRESETS)('$label supplies a complete model and standalone export', (preset) => {
     expect(preset.roleTheme).toBeDefined();
     initThemeEditorState(true);
@@ -94,7 +94,7 @@ describe('seven complete presets', () => {
   it('puts the presets’ actual differences into their models', () => {
     const byId = (id: string) => PRESETS.find((preset) => preset.id === id)!.roleTheme!;
     expect(PRESETS.map((preset) => preset.id)).toEqual([
-      'enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss',
+      'enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss', 'calm-workspace',
     ]);
     expect(byId('saas').roles?.['--coar-button-radius']).toBe('var(--coar-radius-m)');
     expect(byId('saas').tokens['--coar-theme-accent']).toBe('#4f46e5');
@@ -108,6 +108,35 @@ describe('seven complete presets', () => {
     expect(byId('editorial').tokens['--coar-body-base-line-height']).toBe('var(--coar-line-height-relaxed)');
     expect(byId('swiss').tokens['--coar-radius-m']).toBe('0px');
     expect(byId('swiss').tokens['--coar-card-shadow']).toBe('none');
+    expect(byId('calm-workspace').tokens['--coar-theme-accent']).toBe('#3a6ea5');
+    expect(byId('calm-workspace').tokens['--coar-component-m-height']).toBe('36px');
+    expect(byId('calm-workspace').tokens['--coar-card-shadow']).toBe('none');
+    expect(byId('calm-workspace').roles?.['--coar-button-radius']).toBe('var(--coar-radius-m)');
+  });
+
+  it('builds Calm Workspace on the compact model, as Workbench, with its own values', () => {
+    const calm = PRESETS.find((preset) => preset.id === 'calm-workspace')!;
+    const workbench = PRESETS.find((preset) => preset.id === 'workbench')!;
+    const value = (token: string) => calm.roleTheme.tokens[token] ?? calm.roleTheme.roles?.[token];
+    expect(calm.values.fontBody).toBe('Inter');
+    expect(value('--coar-ui-font-size')).toBe(COMPACT_THEME.tokens['--coar-ui-font-size']);
+    expect(value('--coar-border-input')).toBe('light-dark(#808893, #6d7581)');
+    expect(value('--coar-focus-color'))
+      .toBe('light-dark(var(--coar-color-accent-600), var(--coar-color-accent-700))');
+    // The global spacing scale stays the compact one: 10/6 px rows are a matter of the recipes.
+    expect(value('--coar-spacing-s')).toBe(COMPACT_THEME.tokens['--coar-spacing-s']);
+    expect(value('--coar-spacing-m')).toBe(COMPACT_THEME.tokens['--coar-spacing-m']);
+    expect(calm.roleTheme).not.toBe(workbench.roleTheme);
+  });
+
+  it('keeps the focus ring of Calm Workspace on the accent a theme chooses', () => {
+    initThemeEditorState(true);
+    applyPreset(PRESETS.find((preset) => preset.id === 'calm-workspace')!);
+    accent.value = '#b0501c';
+    const css = themeFileCss('calm');
+    expect(css).toContain('--coar-theme-accent: #b0501c;');
+    expect(css).toContain('--coar-focus-color: light-dark(var(--coar-color-accent-600), var(--coar-color-accent-700));');
+    expect(css).not.toContain('#3a6ea5');
   });
 
   it('reset restores the starting model and removes only the live editor changes', async () => {

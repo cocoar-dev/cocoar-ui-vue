@@ -39,6 +39,12 @@ const props = defineProps({
   interactive: { type: Boolean, default: true },
   /** Offset from trigger in px. */
   offset: { type: Number, default: 6 },
+  /**
+   * Accessible name of the panel. When set, the panel is the one element with the
+   * dialog (or tooltip) role: it carries this name and the id `panelId` (exposed),
+   * so a trigger can point to it with `aria-controls`. Without it nothing changes.
+   */
+  label: { type: String, default: undefined },
 });
 
 const panelId = `coar-popover-${Math.random().toString(36).slice(2, 9)}`;
@@ -121,14 +127,16 @@ function open(source: 'hover' | 'click') {
         outsideClick: canClick(),
         escapeKey: true,
       },
-      a11y: {
-        role: props.interactive ? 'dialog' : 'tooltip',
-      },
+      // With a label the panel itself carries the role and its name (below), so the
+      // host stays without a second, unnamed role.
+      a11y: props.label ? {} : { role: props.interactive ? 'dialog' : 'tooltip' },
     },
     content: { kind: 'component', component: markRaw(CoarPopoverPanel) },
     inputs: {
       interactive: props.interactive,
       renderContent,
+      label: props.label,
+      panelId: props.label ? panelId : undefined,
       onPanelEnter: () => {
         if (!canHover()) return;
         hoveringPanel = true;
@@ -231,6 +239,7 @@ onBeforeUnmount(() => {
 // Expose for tests / advanced consumers that want to query open state.
 defineExpose({
   isOpen,
+  panelId,
 });
 </script>
 

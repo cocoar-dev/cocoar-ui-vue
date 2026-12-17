@@ -6,6 +6,7 @@ export type {
   CoarFormFieldRuleFailMode,
   CoarFormFieldLayout,
   CoarFormFieldLabelPosition,
+  CoarFormFieldStatusTrigger,
 } from './CoarFormField.vue';
 export { FORM_FIELD_INJECTION_KEY } from './constants';
 export type { FormFieldProvided } from './constants';

@@ -21,6 +21,12 @@
  * list). Click the icon to pin the popover open; click outside or press
  * Escape to close. Implemented with `<CoarPopover mode="both">`.
  *
+ * `statusTrigger="click"` (Preview) opens the popover only when the icon is
+ * activated on purpose: the icon becomes a `<button>` (click, tap, Enter or
+ * Space; a second activation, Escape or an outside click closes). Hover and
+ * focus open nothing, so focusing a field after a failed save shows only the
+ * icon and the error border. Implemented with `<CoarPopover mode="click">`.
+ *
  * A11y:
  *   - one `role="alert"` SR-only span per error (announced on appearance)
  *   - one SR-only span per warning + one for the hint (no alert role)
@@ -30,7 +36,8 @@
  *     `FORM_FIELD_INJECTION_KEY.hasError` (errors only — warnings don't
  *     mark the input as invalid)
  */
-import { computed, provide, useId } from 'vue';
+import { computed, nextTick, provide, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import { useI18n } from '@cocoar/vue-localization';
 import CoarIcon from '../icon/CoarIcon.vue';
 import CoarPopover from '../popover/CoarPopover.vue';
 import CoarFormFieldStatusPanel from './CoarFormFieldStatusPanel.vue';
@@ -66,6 +73,14 @@ export type CoarFormFieldRuleFailMode = 'pending' | 'warning' | 'error' | 'hide'
 
 export type CoarFormFieldLayout = 'stacked' | 'inline';
 export type CoarFormFieldLabelPosition = 'before' | 'after';
+/**
+ * How the status popover opens:
+ *
+ *   - `'both'` — hover or focus peeks, a click pins it (the default).
+ *   - `'click'` — only a deliberate activation of the icon opens it (click,
+ *     tap, Enter or Space). The icon is then a focusable button. Preview.
+ */
+export type CoarFormFieldStatusTrigger = 'both' | 'click';
 
 /**
  * A single live-validation rule. Pass an array of these to
@@ -148,6 +163,12 @@ export interface CoarFormFieldProps {
   layout?: CoarFormFieldLayout;
   /** Places the complete label/status cluster before or after the control. */
   labelPosition?: CoarFormFieldLabelPosition;
+  /**
+   * How the status popover opens. `'both'` (default): hover or focus peeks,
+   * a click pins. `'click'`: only clicking, tapping or pressing Enter/Space
+   * on the icon, which is then a focusable button. Preview.
+   */
+  statusTrigger?: CoarFormFieldStatusTrigger;
 }
 
 const props = withDefaults(defineProps<CoarFormFieldProps>(), {
@@ -164,7 +185,10 @@ const props = withDefaults(defineProps<CoarFormFieldProps>(), {
   id: undefined,
   layout: 'stacked',
   labelPosition: 'before',
+  statusTrigger: 'both',
 });
+
+const { t } = useI18n();
 
 const autoId = `coar-field-${useId()}`;
 const inputId = computed(() => props.id || autoId);
@@ -276,6 +300,77 @@ const messageId = computed(() => {
   return ids.join(' ');
 });
 
+// `statusTrigger="click"`: the icon is a real button. When the status goes
+// away while that button has focus (the error was fixed), the button is
+// removed; hand focus to the control instead of dropping it on <body>.
+// Function refs, not a string template ref: vue-tsc writes the instance type
+// of a string ref into the public `$refs` of this component, and the expanded
+// CoarPopover type does not resolve for consumers (GlobalComponents,
+// @vue/reactivity). One per label position, so the popover that goes away never
+// clears the one that came. The exposed `isOpen` stays reactive through them.
+type StatusPopover = { isOpen: boolean; panelId: string };
+const popoverBefore = shallowRef<StatusPopover | null>(null);
+const popoverAfter = shallowRef<StatusPopover | null>(null);
+const setPopoverBefore = (instance: unknown) => {
+  popoverBefore.value = instance as StatusPopover | null;
+};
+const setPopoverAfter = (instance: unknown) => {
+  popoverAfter.value = instance as StatusPopover | null;
+};
+const statusPopover = computed(() => popoverBefore.value ?? popoverAfter.value);
+const statusButton = useTemplateRef<HTMLButtonElement>('statusButton');
+const controlEl = useTemplateRef<HTMLElement>('control');
+const statusButtonLabel = computed(() =>
+  t('coar.ui.formField.showStatus', { label: props.label }, `Show details for ${props.label}`),
+);
+const statusPanelLabel = computed(() =>
+  t('coar.ui.formField.statusDetails', { label: props.label }, `Details for ${props.label}`),
+);
+// The control in the slot that takes focus back, searched only inside this
+// field's own control area, in this order: the element with the field's input
+// id, the one labelled by the field's label, then real inputs and comboboxes,
+// only then other focusable elements (a prefix action button comes before the
+// input in the DOM). Disabled, hidden, inert and unrendered elements are skipped.
+const FOCUSABLE =
+  'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+const ENTRY =
+  'input, select, textarea, [contenteditable="true"], [role="combobox"], [role="textbox"], [role="searchbox"], [role="spinbutton"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"]';
+function controlFocusTarget(): HTMLElement | null {
+  const root = controlEl.value;
+  if (!root) return null;
+  const usable = Array.from(root.querySelectorAll<HTMLElement>('*')).filter(
+    (el) =>
+      el.matches(FOCUSABLE) &&
+      !el.matches(':disabled, input[type="hidden"]') &&
+      !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
+      (typeof el.checkVisibility !== 'function' || el.checkVisibility()),
+  );
+  const tiers: ((el: HTMLElement) => boolean)[] = [
+    (el) => el.id === inputId.value,
+    (el) => (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).includes(labelId.value),
+    (el) => el.matches(ENTRY),
+    () => true,
+  ];
+  for (const tier of tiers) {
+    const hit = usable.find(tier);
+    if (hit) return hit;
+  }
+  return null;
+}
+watch(
+  hasAnyStatus,
+  (visible) => {
+    if (visible || !statusButton.value || document.activeElement !== statusButton.value) return;
+    void nextTick(() => {
+      // Only when focus was dropped with the button; never take it from elsewhere.
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      controlFocusTarget()?.focus();
+    });
+  },
+  { flush: 'pre' },
+);
+
 provide(FORM_FIELD_INJECTION_KEY, {
   inputId,
   labelId,
@@ -292,6 +387,10 @@ provide(FORM_FIELD_INJECTION_KEY, {
       `coar-form-field--${layout}`,
       `coar-form-field--label-${labelPosition}`,
       { 'coar-form-field--disabled': disabled },
+      statusTrigger === 'click' && {
+        'coar-form-field--status-click': true,
+        'coar-form-field--invalid': hasError,
+      },
     ]"
   >
     <div class="coar-form-field__body">
@@ -300,11 +399,34 @@ provide(FORM_FIELD_INJECTION_KEY, {
              must never toggle a checkbox, switch, or radio control. -->
         <CoarPopover
           v-if="hasAnyStatus && labelPosition === 'before'"
-          mode="both"
+          :ref="setPopoverBefore"
+          :mode="statusTrigger"
           :offset="6"
+          :disabled="statusTrigger === 'click' && disabled"
+          :label="statusTrigger === 'click' ? statusPanelLabel : undefined"
           class="coar-form-field__status-popover"
         >
+          <button
+            v-if="statusTrigger === 'click'"
+            ref="statusButton"
+            type="button"
+            class="coar-form-field__status-button"
+            :aria-label="statusButtonLabel"
+            aria-haspopup="dialog"
+            :aria-expanded="statusPopover?.isOpen ?? false"
+            :aria-controls="statusPopover?.isOpen ? statusPopover.panelId : undefined"
+            :disabled="disabled"
+          >
+            <CoarIcon
+              :name="iconName"
+              size="s"
+              class="coar-form-field__status-icon"
+              :class="`coar-form-field__status-icon--${severity}`"
+              aria-hidden="true"
+            />
+          </button>
           <CoarIcon
+            v-else
             :name="iconName"
             size="s"
             class="coar-form-field__status-icon"
@@ -326,6 +448,18 @@ provide(FORM_FIELD_INJECTION_KEY, {
           <span v-if="required" class="coar-form-field__required" aria-hidden="true">*</span>
         </label>
 
+        <!-- statusTrigger="click": without a status the icon's place stays
+             free at the end of the row, so the label has the same width with
+             and without the icon and wraps the same way: the control below
+             does not move when the icon appears. -->
+        <span
+          v-if="statusTrigger === 'click' && !hasAnyStatus && labelPosition === 'before'"
+          class="coar-form-field__status-reserve"
+          aria-hidden="true"
+        >
+          <CoarIcon name="circle-alert" size="s" />
+        </span>
+
         <!-- Optional property-level affordance (for example an expression
              toggle). It deliberately stays outside the native label so
              clicking it never focuses or toggles the field control. -->
@@ -333,13 +467,44 @@ provide(FORM_FIELD_INJECTION_KEY, {
           <slot name="label-action" />
         </div>
 
+        <!-- The same reserve in the place of the icon after the label. -->
+        <span
+          v-if="statusTrigger === 'click' && !hasAnyStatus && labelPosition === 'after'"
+          class="coar-form-field__status-reserve"
+          aria-hidden="true"
+        >
+          <CoarIcon name="circle-alert" size="s" />
+        </span>
         <CoarPopover
           v-if="hasAnyStatus && labelPosition === 'after'"
-          mode="both"
+          :ref="setPopoverAfter"
+          :mode="statusTrigger"
           :offset="6"
+          :disabled="statusTrigger === 'click' && disabled"
+          :label="statusTrigger === 'click' ? statusPanelLabel : undefined"
           class="coar-form-field__status-popover"
         >
+          <button
+            v-if="statusTrigger === 'click'"
+            ref="statusButton"
+            type="button"
+            class="coar-form-field__status-button"
+            :aria-label="statusButtonLabel"
+            aria-haspopup="dialog"
+            :aria-expanded="statusPopover?.isOpen ?? false"
+            :aria-controls="statusPopover?.isOpen ? statusPopover.panelId : undefined"
+            :disabled="disabled"
+          >
+            <CoarIcon
+              :name="iconName"
+              size="s"
+              class="coar-form-field__status-icon"
+              :class="`coar-form-field__status-icon--${severity}`"
+              aria-hidden="true"
+            />
+          </button>
           <CoarIcon
+            v-else
             :name="iconName"
             size="s"
             class="coar-form-field__status-icon"
@@ -357,7 +522,7 @@ provide(FORM_FIELD_INJECTION_KEY, {
         </CoarPopover>
       </div>
 
-      <div class="coar-form-field__control">
+      <div ref="control" class="coar-form-field__control">
         <slot />
       </div>
     </div>
@@ -469,6 +634,76 @@ provide(FORM_FIELD_INJECTION_KEY, {
      and label centered in both stacked and inline layouts. */
   transform: translateY(var(--coar-form-label-icon-offset, 3px));
 }
+/* `statusTrigger="click"`: the icon sits in a button of the same size, so
+   the label moves by exactly as much as with the plain icon. The optical
+   offset moves to the button, so the focus ring is centred on the glyph.
+   Block-level, so the popover's inline-block trigger is as tall as the glyph
+   and adds no line box: the label row, and with it the control, keeps its
+   height when the icon appears. */
+.coar-form-field__status-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: var(--coar-radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(var(--coar-form-label-icon-offset, 3px));
+}
+/* A larger hit area for touch, outside the layout: 4px around the glyph. */
+.coar-form-field__status-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.coar-form-field__status-button:focus-visible {
+  outline: var(--coar-focus-width) var(--coar-focus-style) var(--coar-focus-color);
+  outline-offset: var(--coar-focus-offset);
+}
+.coar-form-field__status-button .coar-form-field__status-icon {
+  cursor: inherit;
+  transform: none;
+}
+/* As wide as the button, never seen, never hit. */
+.coar-form-field__status-reserve {
+  display: flex;
+  flex-shrink: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* `statusTrigger="click"`: a focused text input or select in error keeps its
+   red border and gets the focus ring outside it, so focus reads apart from the
+   error. Checkboxes, radios and switches keep their own ring. An outline, so
+   nothing moves. Only this field's own control: not a field nested in its slot.
+   Where `:has()` is not supported the rule drops as a whole and the frame keeps
+   its own focus state. */
+.coar-form-field--invalid
+  > .coar-form-field__body
+  > .coar-form-field__control:has(:focus:not([type='checkbox'], [type='radio'], [role='switch'])):not(
+    :has(.coar-form-field :focus)
+  ) {
+  outline: var(--coar-focus-width) var(--coar-focus-style) var(--coar-focus-color);
+  outline-offset: 2px;
+  border-radius: var(--coar-input-radius);
+}
+/* With that ring in place, the red border keeps its 1 px: the frame's red inset
+   focus shadow (CoarInputFrame) is left out for the focused frame only. */
+.coar-form-field--invalid
+  > .coar-form-field__body
+  > .coar-form-field__control:has(:focus:not([type='checkbox'], [type='radio'], [role='switch'])):not(
+    :has(.coar-form-field :focus)
+  )
+  :deep(.coar-input-frame--error:focus-within:not(.coar-input-frame--inline)) {
+  box-shadow: none;
+}
+
 .coar-form-field__status-icon--error {
   color: var(--coar-text-semantic-error-bold);
 }

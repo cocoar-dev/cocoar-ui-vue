@@ -471,7 +471,7 @@ The list owns the **box** around each record; the template owns everything **ins
 | The list decides | The template decides |
 |---|---|
 | Row/tile position, width and virtualization; tiles in a row are equal-width columns and stretch to the tallest | Everything inside the box: markup, layout, fields, images, typography, colours of the content, inline buttons or checkboxes |
-| Box padding (`density`), `gap` between rows, dividers, card border and radius (`tileCards`) | Its own height — one line, three lines, varying per record; it is measured |
+| Box padding (`density`), `gap` between rows, dividers, tinted rows (`separated`), card border and radius (`tileCards`) | Its own height — one line, three lines, varying per record; it is measured |
 | Hover, selected, focus and drag styling of the box, drop indicators, cursor | How to *show* state: react to the slot props `selected`, `focused`, `dragging`, `expanded`, `depth`, `hasChildren` |
 | Chevron gutter, indent, guide lines, band frame and elevation for nested lists | Own expand controls via `toggleExpanded()` (hide the built-in ones with `hideExpandToggle`), own selection controls via `select()` / `toggle()` |
 | Roles, ARIA, keyboard, selection and drag behaviour | Whether a click inside should *not* select the row: stop it with `@click.stop` |
@@ -486,7 +486,7 @@ Rules that follow from the split:
 - Keep `min-width: 0` on flex/grid children that should truncate, and use **container queries** (`container-type: inline-size` on the root) rather than viewport media queries — the same template then adapts inside a narrow side panel.
 - Render a checkbox bound to `toggle()` when touch users should multi-select without modifier keys; rows have no built-in actions column, so put a "…" button in the template or handle `item-contextmenu`.
 
-CSS variables the list exposes: `--coar-data-list-gap`, `--coar-data-list-indent`, `--coar-data-list-padding` (inner padding of the scroll area), `--coar-data-list-item-pad-x` / `-pad-y` (box padding per density); `--coar-data-list-depth` is set on nested rows and can be read by the template.
+CSS variables the list exposes: `--coar-data-list-gap`, `--coar-data-list-row-surface` (row tint with `separated`), `--coar-data-list-indent`, `--coar-data-list-padding` (inner padding of the scroll area), `--coar-data-list-item-pad-x` / `-pad-y` (box padding per density); `--coar-data-list-depth` is set on nested rows and can be read by the template.
 
 ### Owning the box too: `unstyledItems`
 
@@ -627,6 +627,108 @@ builder
 }
 </style>
 ```
+
+### Separated rows (Preview) {#separated}
+
+`separated` (builder: `.separated()`) draws every row of the list layout as a tinted band of its own, with a joint between rows instead of dividers. Use it rather than `unstyledItems` when a row should only *look* separated: hover, selection, focus, keyboard, drag and nesting stay the list's, and the template keeps to the content.
+
+**Demo — `data-list/demos/SeparatedDataList.vue`**
+
+```vue
+<template>
+  <CoarDataList
+    v-model:selected="selected"
+    class="orders"
+    :items="orders"
+    :item-key="(order) => order.id"
+    selection="single"
+    separated
+    height="17rem"
+    aria-label="Print orders"
+  >
+    <template #item="{ item, selected: isSelected }">
+      <div class="order">
+        <div class="order__head">
+          <strong>{{ item.number }} · {{ item.customer }}</strong>
+          <span v-if="isSelected" class="order__mark">✓ Selected</span>
+        </div>
+        <span class="order__meta">{{ item.status }} · {{ item.amount }}</span>
+      </div>
+    </template>
+  </CoarDataList>
+
+  <!-- A neutral card already has the rows' tint: set the row surface on the list. -->
+  <CoarCard style="margin-top: 16px">
+    <CoarDataList
+      v-model:selected="selected"
+      class="orders"
+      style="--coar-data-list-row-surface: var(--coar-background-neutral-primary)"
+      :items="orders"
+      :item-key="(order) => order.id"
+      selection="single"
+      separated
+      height="10.5rem"
+      aria-label="Print orders on a card"
+    >
+      <template #item="{ item, selected: isSelected }">
+        <div class="order__head">
+          <span>{{ item.number }} · {{ item.customer }}</span>
+          <span v-if="isSelected" class="order__mark">✓ Selected</span>
+        </div>
+      </template>
+    </CoarDataList>
+  </CoarCard>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+import { CoarCard, CoarDataList, type CoarDataListKey } from '@cocoar/vue-ui';
+
+const selected = ref<CoarDataListKey[]>([2]);
+const orders = [
+  { id: 1, number: 'A-2401', customer: 'Morgenrot Press', status: 'In review', amount: '€1,240.00' },
+  { id: 2, number: 'A-2402', customer: 'Auwald City Library', status: 'Printing', amount: '€380.50' },
+  { id: 3, number: 'A-2403', customer: 'Sonnhalde Books', status: 'Shipped', amount: '€96.00' },
+  { id: 4, number: 'A-2404', customer: 'Talgrund Bindery', status: 'In review', amount: '€2,010.00' },
+];
+</script>
+
+<style scoped>
+/* The focus ring sits on a tinted or a selected row: in the text colour it stands
+   out from both and from the accent of the selection. Set on these lists only. */
+.orders {
+  --coar-focus-color: var(--coar-text-neutral-primary);
+}
+
+.order {
+  display: grid;
+  gap: 2px;
+}
+
+.order__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--coar-spacing-s);
+}
+
+.order__mark {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.order__meta {
+  color: var(--coar-text-neutral-secondary);
+}
+</style>
+```
+
+- **The joint is `gap`.** It defaults to `--coar-spacing-xs` here; any `gap`, `0` included, replaces it. The joint is part of the measured row, so nothing overlaps.
+- **Padding is the density's.** For multi-line entries set `--coar-data-list-item-pad-y` on the list (6 px in the [Calm Workspace](../guide/calm-workspace.md#_2-rows-surfaces-and-selection) demos); rows are measured, so any height works.
+- **States:** hover tints the row on devices with a pointer that can hover, the selection keeps the accent surface and accent text, the focus marker becomes a 2 px ring inside the row. The selection differs from the tint mostly in hue: give the template a second, non-colour sign from the slot prop `selected`, like the ✓ in the demo. The ring has the theme's focus colour, which can fall below 3:1 against the selection; the demo sets `--coar-focus-color` on its lists to the text colour.
+- **On a card:** the rows use `--coar-background-neutral-secondary`, the surface of a neutral `CoarCard` too. Set `--coar-data-list-row-surface` on the list, e.g. to `var(--coar-background-neutral-primary)` (second list of the demo).
+- **What wins:** `unstyledItems` wins (the template owns the box), dividers are left out, and the grid layout ignores `separated`: tiles keep their own look, switching back to the list brings the rows back.
+- **Nested lists and groups:** child rows are tinted and indented per level; group headings stay untinted. `disabled` keeps the tint and drops the hover.
+- **Fractional row heights:** measured heights are rounded up to whole pixels, so a row of, say, 70.5 px adds half a pixel to its joint.
 
 ## Selection and context menu
 
@@ -2027,6 +2129,7 @@ ARIA: `role="listbox"` with `option` children when selection is enabled, `role="
 | `tileCards` | `boolean` | `false` | Grid: draw tiles as cards; an expanded card opens into its band |
 | `bandElevated` | `boolean` | `false` | Lift an expanded card and its band with a shadow |
 | `unstyledItems` | `boolean` | `false` | The template owns the whole box; the list draws no item chrome |
+| `separated` (Preview) | `boolean` | `false` | [Tinted rows with a joint](#separated) in the list layout; `unstyledItems` wins, the grid ignores it |
 | `maxDepth` | `number` | unlimited | Deepest level shown, 0 = top level only |
 | `nestingIndent` | `number \| string` | `'1.5rem'` | Indent per level |
 | `nestingStyle` | `'lines' \| 'none'` | `'lines'` | Guide lines per level and band frames, or indent only |

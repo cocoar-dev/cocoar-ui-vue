@@ -728,6 +728,30 @@ describe('checkpoints', () => {
     expect(editor.checkpoints.list()).toEqual([]);
   });
 
+  it('Calm Workspace: a second accent, a checkpoint, a reset and loading it again', () => {
+    initThemeEditorState(false);
+    const start = editor.getState();
+    expect(start.preset).toBeNull();
+    editor.applyPreset('calm-workspace');
+    const calm = editor.toCss('calm');
+    editor.setState({ controls: { accent: '#b0501c' } });
+    const copper = editor.checkpoints.add('Kupfer');
+    const css = editor.toCss('calm');
+    expect(css).not.toBe(calm);
+    expect(css).toContain('--coar-theme-accent: #b0501c;');
+
+    editor.reset();
+    expect(editor.getState()).toEqual(start);
+    expect(document.getElementById('coar-theme-editor')).toBeNull();
+
+    // A new visit reads the checkpoint from the local storage and shows it again.
+    resetCheckpointsForTests();
+    expect(editor.checkpoints.list().map((checkpoint) => checkpoint.name)).toEqual(['Kupfer']);
+    expect(editor.checkpoints.restore(copper.id)).toMatchObject({ preset: 'calm-workspace' });
+    expect(editor.getTheme()).toEqual(copper.theme);
+    expect(editor.toCss('calm')).toBe(css);
+  });
+
   it('needs a mounted editor to set and to show one, not to read the list', () => {
     initThemeEditorState(false);
     const checkpoint = editor.checkpoints.add('Here');

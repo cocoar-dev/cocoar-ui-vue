@@ -242,6 +242,88 @@ describe('CoarDataList', () => {
     expect(wrapper.find('.coar-data-list__item').attributes('data-key')).toBe('1');
   });
 
+  describe('separated', () => {
+    const rootClasses = (wrapper: ReturnType<typeof mount>) =>
+      wrapper.find('.coar-data-list').classes();
+
+    it('is off by default and leaves the root as before', async () => {
+      const { wrapper } = mountList({ dividers: true });
+      await nextTick();
+      expect(rootClasses(wrapper)).not.toContain('coar-data-list--separated');
+      expect(rootClasses(wrapper)).toContain('coar-data-list--dividers');
+    });
+
+    it('marks the root and its own rows; the dividers context stays as without the opt-in', async () => {
+      const { wrapper } = mountList({ separated: true, dividers: true });
+      await nextTick();
+      expect(rootClasses(wrapper)).toContain('coar-data-list--separated');
+      // The prop keeps its root class; only the separated rows leave the line out
+      // (their effective bottom border is measured in data-list-separated.spec.ts).
+      expect(rootClasses(wrapper)).toContain('coar-data-list--dividers');
+      const items = wrapper.findAll('.coar-data-list__item');
+      expect(items.every((item) => item.classes().includes('coar-data-list__item--separated'))).toBe(true);
+      // Rows, roles, selection and keys stay the list's.
+      expect(wrapper.findAll('.coar-data-list__item').length).toBe(8);
+      expect(wrapper.find('[role=listbox]').exists()).toBe(true);
+      await wrapper.findAll('.coar-data-list__item')[1].trigger('click');
+      expect(wrapper.findAll('.coar-data-list__item')[1].attributes('aria-selected')).toBe('true');
+    });
+
+    it('gives way to unstyledItems and to the grid layout', async () => {
+      const unstyled = mountList({ separated: true, unstyledItems: true, dividers: true });
+      await nextTick();
+      expect(rootClasses(unstyled.wrapper)).not.toContain('coar-data-list--separated');
+      expect(rootClasses(unstyled.wrapper)).toContain('coar-data-list--unstyled');
+      const grid = mountList({ separated: true, layout: 'grid', dividers: true });
+      await nextTick();
+      expect(rootClasses(grid.wrapper)).not.toContain('coar-data-list--separated');
+      expect(rootClasses(grid.wrapper)).toContain('coar-data-list--dividers');
+      expect(rootClasses(grid.wrapper)).toContain('coar-data-list--layout-grid');
+    });
+
+    it('keeps gap as the only spacing, 0 included', async () => {
+      const unset = mountList({ separated: true });
+      await nextTick();
+      // No inline gap: the class supplies the default joint.
+      const unsetRoot = unset.wrapper.find('.coar-data-list').element as HTMLElement;
+      expect(unsetRoot.style.getPropertyValue('--coar-data-list-gap')).toBe('');
+      const zero = mountList({ separated: true, gap: 0 });
+      await nextTick();
+      const zeroRoot = zero.wrapper.find('.coar-data-list').element as HTMLElement;
+      expect(zeroRoot.style.getPropertyValue('--coar-data-list-gap')).toBe('0px');
+    });
+
+    it('follows the prop when switched and when the layout changes', async () => {
+      const options = ref<{ separated: boolean; layout: 'list' | 'grid' }>({ separated: true, layout: 'list' });
+      const Host = defineComponent({
+        setup: () => () =>
+          h(CoarDataList as never, {
+            items: rows,
+            itemKey: (row: Row) => row.id,
+            dividers: true,
+            height: '200px',
+            ...options.value,
+          }),
+      });
+      const wrapper = mount(Host, { attachTo: document.body });
+      const classes = () => wrapper.find('.coar-data-list').classes();
+      await nextTick();
+      expect(classes()).toContain('coar-data-list--separated');
+      options.value = { separated: false, layout: 'list' };
+      await nextTick();
+      expect(classes()).not.toContain('coar-data-list--separated');
+      expect(classes()).toContain('coar-data-list--dividers');
+      options.value = { separated: true, layout: 'grid' };
+      await nextTick();
+      expect(classes()).not.toContain('coar-data-list--separated');
+      options.value = { separated: true, layout: 'list' };
+      await nextTick();
+      expect(classes()).toContain('coar-data-list--separated');
+      expect(wrapper.findAll('.coar-data-list__item').length).toBeGreaterThan(0);
+      wrapper.unmount();
+    });
+  });
+
   it('exposes the headless list and scroll helpers', async () => {
     const { wrapper } = mountList();
     await nextTick();

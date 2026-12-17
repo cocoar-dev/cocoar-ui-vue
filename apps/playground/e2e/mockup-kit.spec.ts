@@ -59,7 +59,7 @@ test('a tool reads what there is and changes the theme; the page and the files f
     presentation: { screen: 'Orders', device: 'desktop' },
   });
   expect(described.body.value.inputs.map((input: { id: string }) => input.id)).toEqual(expect.arrayContaining(['buttonRadius', '--coar-ui-font-size', '--coar-background-accent-hover']));
-  expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']);
+  expect(described.body.value.presets.map((preset: { id: string }) => preset.id)).toEqual(['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss', 'calm-workspace']);
 
   const changed = await call(page.request, 'setState', [{ preset: 'mobile', controls: { accent: '#0f766e' } }]);
   expect(changed.body).toMatchObject({ ok: true, value: { saved: true, theme: { preset: 'mobile', controls: { accent: '#0f766e' } } } });
@@ -70,6 +70,13 @@ test('a tool reads what there is and changes the theme; the page and the files f
   expect(await savedTheme()).not.toHaveProperty('scheme');
   await expect.poll(() => readFile(cssFile, 'utf8').catch(() => '')).toContain('.coar-theme--playground');
   expect(await readFile(cssFile, 'utf8')).toContain('#0f766e');
+
+  // Calm Workspace comes from the same list: loaded by id, saved, written to the CSS file.
+  const calm = await call(page.request, 'applyPreset', ['calm-workspace']);
+  expect(calm.body).toMatchObject({ ok: true, value: { theme: { preset: 'calm-workspace' } } });
+  await expect(page.locator('[data-mockup-frame] .coar-button--primary')).toHaveCSS('border-radius', '6px');
+  await expect.poll(async () => (await savedTheme())?.preset).toBe('calm-workspace');
+  await expect.poll(() => readFile(cssFile, 'utf8').catch(() => '')).toContain('#3a6ea5');
 });
 
 test('a refused change says where it is wrong and changes nothing', async ({ page }) => {

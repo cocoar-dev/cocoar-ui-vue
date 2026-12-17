@@ -64,7 +64,7 @@ From top to bottom: the head with the **Light / Dark** switch, a whole theme at 
 
 ### Presets
 
-Seven built-in starting points organized by product type: **Enterprise** (the library default, shown full width at the top) plus six product presets in a 2×3 grid — **Product / SaaS** (`saas`: Zinc surfaces, Geist, indigo accent, refined shadows), **Workbench** (`workbench`: dense 36 px desktop tool on top of the [compact presentation](./compact-presentation), Slate surfaces, Inter, lines over shadows), **Mobile (iOS)** (`mobile-ios`: grouped surfaces, shadowless cards, `system-ui`, Apple HIG colours — pair with [`.coar-mobile`](/guide/mobile)), **Mobile (App)** (`mobile`: cross-platform mobile look with Onest, teal accent, pill actions and bouncy motion — pair with [`.coar-mobile`](/guide/mobile)), **Editorial / Blog** (`editorial`: warm paper, Newsreader serif titles, DM Sans body, relaxed line height, terracotta accent) and **Swiss / Minimal** (`swiss`: 0 px corners, no shadows, high-contrast lines, Swiss signal red, linear motion).
+Eight built-in starting points organized by product type: **Enterprise** (the library default, shown full width at the top) plus seven product presets in a two-column grid — **Product / SaaS** (`saas`: Zinc surfaces, Geist, indigo accent, refined shadows), **Workbench** (`workbench`: dense 36 px desktop tool on top of the [compact presentation](./compact-presentation), Slate surfaces, Inter, lines over shadows), **Mobile (iOS)** (`mobile-ios`: grouped surfaces, shadowless cards, `system-ui`, Apple HIG colours — pair with [`.coar-mobile`](/guide/mobile)), **Mobile (App)** (`mobile`: cross-platform mobile look with Onest, teal accent, pill actions and bouncy motion — pair with [`.coar-mobile`](/guide/mobile)), **Editorial / Blog** (`editorial`: warm paper, Newsreader serif titles, DM Sans body, relaxed line height, terracotta accent), **Swiss / Minimal** (`swiss`: 0 px corners, no shadows, high-contrast lines, Swiss signal red, linear motion) and **Calm Workspace** (`calm-workspace`: quiet graded surfaces on the compact presentation, Inter, visible field borders, a focus ring that follows the accent; recipes for its screens in the [Calm Workspace guide](/guide/calm-workspace)).
 
 A preset is a complete set of values on the same token contract — colours (light and dark), surfaces, corners, spacing, typography, depth and motion. Selecting a tile loads its values without reloading the page and previews any non-bundled font when `:font-preview="true"`, and every control works on top of them. The editor starts with Enterprise, or Compact when mounted inside `.coar-compact`, and applies nothing to the app until you make a change. Migrating from the earlier `playful`, `minimal` or `compact` preset ids: see [Theme Editor presets](/guide/migration-theme-presets).
 
@@ -222,6 +222,8 @@ import '@cocoar/vue-ui/styles';
 import './coar-theme--myapp.css';
 ```
 
+If Vite builds your app, set the CSS target from [Building it with Vite](#building-it-with-vite) first: with Vite's default target the build rewrites the theme's `light-dark()` values and the themed area loses its colours.
+
 `--coar-role-derivation` (an empty value) is what makes the library derive palette steps, aliases and component roles from the values of the theme, on its class and on the scopes nested in it. The app needs the theme class and this file, loaded after the Cocoar stylesheet; it does not need `.coar-compact`. Dark mode and `.coar-mobile` stay separate choices of the app and combine with the theme.
 
 The calendar derives its `--coar-calendar-*` tokens on its outermost element, so with an active theme a value on a wrapper does not arrive. Put the class of a calendar skin on the component, `<CoarMonthView class="my-skin" />`: a rule on that element wins. `--coar-role-derivation: initial` on a wrapper also lets the values through, but it turns off the derivation for every component inside it, vue-ui included.
@@ -254,6 +256,21 @@ Because themes are classes, you can apply different themes to different subtrees
 </html>
 ```
 
+### Building it with Vite
+
+The theme file writes its light and dark values with `light-dark()`. With its default CSS target, Vite 8 rewrites every `light-dark()` into helper variables during the build, and the themed area shows no colours, light or dark. A CSS target that keeps `light-dark()`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
+});
+```
+
+With exactly this target the library's test builds an app with exported themes and compares it with the editor in Chromium: the computed colours, type values, sizes, corners, field borders and focus ring are the same in light and dark, also under `.coar-mobile`, and the select overlay and a dialog keep the theme's values. The target tells the build which CSS it may keep; it is not a statement about which browsers your app supports.
+
 ### `.coar-theme-none`
 
 The library ships a built-in reset class. Apply `.coar-theme-none` to any element to restore all themeable tokens to their library defaults inside that subtree, regardless of what theme class is set on an ancestor. Useful for "always default" widgets like admin panels or embedded forms.
@@ -272,7 +289,7 @@ There is one editor per document, so there is one controller; call `useThemeEdit
 
 ### What there is to set
 
-`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the seven presets with the values their controls show. The panel is built from the same list, so the description cannot drift from what the user sees.
+`editor.controls` describes every control: its `id`, `label`, the `section` of the panel that shows it, its `type` with `min`/`max`/`step` or `options`, its `default` and the `tokens` it writes. `editor.presets` lists the eight presets with the values their controls show. The panel is built from the same list, so the description cannot drift from what the user sees.
 
 ```ts
 editor.controls.find((control) => control.id === 'buttonRadius');

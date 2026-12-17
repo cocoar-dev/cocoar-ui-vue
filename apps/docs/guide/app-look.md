@@ -1,5 +1,5 @@
 ---
-description: "Shape the look of a whole app with a theme: start from one of seven product presets, then tune brand colours, corners, spacing, density, depth, type and motion with the controls of the Theme Editor, and ship the result as one CSS file."
+description: "Shape the look of a whole app with a theme: start from one of eight product presets, then tune brand colours, corners, spacing, density, depth, type and motion with the controls of the Theme Editor, and ship the result as one CSS file."
 ---
 
 # Shaping the look of an app
@@ -27,6 +27,20 @@ A preset is a complete theme and a starting point. Pick the one closest to the p
 | `mobile` | Cross-platform mobile look: Onest, teal accent, pill buttons, 20 px cards, airy spacing, bouncy motion. | Consumer mobile apps and PWAs that share one look on iOS and Android — pair with [`.coar-mobile`](./mobile). |
 | `editorial` | Warm paper surfaces, Newsreader serif titles with DM Sans body, relaxed line height, terracotta accent, shadowless cards, calm `1.25×` motion. | Blogs, magazines, knowledge bases, long-form reading. |
 | `swiss` | Zero corners everywhere, no shadows, high-contrast neutral borders, Swiss signal red, linear `0.5×` motion. | Technical tools, Swiss-grid layouts, stark print-inspired products where chrome should disappear. |
+| `calm-workspace` | Quiet work surfaces on [Compact presentation](../foundations/compact-presentation): graded neutral surfaces, Inter, 36 px control height, 6 px corners on controls and 8 px on cards, cards without shadow, visible field borders and a focus ring taken from the accent. Brand-neutral muted blue as a start. | Work applications where people search, compare and edit for hours: lists, tables, forms beside their source. |
+
+**Calm Workspace and contrast.** With its starting values the field border measures at least 3.2:1 against page and card, and the focus ring at least 4.3:1 against page, card, hover and selection, in light and dark and also with a copper accent (`#b0501c`). A changed accent or changed surfaces can lose contrast: check again after changing them. A selected row differs from the others by a tint and accent text only; it is hard to tell in greyscale. Mark it yourself in the item slot, which tells you `selected`, on cards and on free surfaces alike; the preset does not add a mark:
+
+```vue
+<CoarDataList v-model:selected="selected" :items="orders" :item-key="(o) => o.id" selection="single">
+  <template #item="{ item, selected }">
+    {{ item.number }}
+    <span v-if="selected">✓ Selected</span>
+  </template>
+</CoarDataList>
+```
+
+How to build work screens in this style, with or without the preset: [Calm Workspace](./calm-workspace).
 
 Migrating from the earlier `playful`, `minimal` or `compact` preset ids: see [Theme Editor presets](./migration-theme-presets).
 
@@ -109,7 +123,9 @@ The editor is a design tool, not a runtime dependency: its result is one CSS fil
    <html class="coar-theme--myapp">
    ```
 
-3. **Load the fonts** the theme names. The file starts with a comment that lists them. `@cocoar/vue-ui/fonts` ships Poppins and Inter, `@cocoar/vue-ui/fonts/compact` the Inter weights of Compact/Workbench, `@cocoar/vue-ui/fonts/onest` Onest; any other family (such as Geist, DM Sans or Newsreader) is yours to load.
+   If Vite builds your app, set the CSS target from [Building it with Vite](../foundations/theming#building-it-with-vite) first: with Vite's default target the build rewrites the theme's `light-dark()` values and the themed area loses its colours.
+
+3. **Load the fonts** the theme names. The file starts with a comment that lists them. `@cocoar/vue-ui/fonts` ships Poppins and Inter, `@cocoar/vue-ui/fonts/compact` the Inter weights of Compact, Workbench and Calm Workspace, `@cocoar/vue-ui/fonts/onest` Onest; any other family (such as Geist, DM Sans or Newsreader) is yours to load.
 4. **Keep the state** (`editor.getState()`, plain JSON) next to the CSS if you want to continue in the editor later: `editor.setState(state)` loads it again.
 
 Details of the file, nested themes and `.coar-theme-none`: [Theme Editor, Exporting](../foundations/theming#exporting). For a brand colour alone, without a theme file, see [Theming](./theming).

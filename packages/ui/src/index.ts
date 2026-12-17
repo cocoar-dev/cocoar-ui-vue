@@ -28,6 +28,7 @@ export type {
   CoarFormFieldRuleFailMode,
   CoarFormFieldLayout,
   CoarFormFieldLabelPosition,
+  CoarFormFieldStatusTrigger,
   FormFieldProvided,
 } from './components/form-field';
 export { FORM_FIELD_INJECTION_KEY } from './components/form-field';

@@ -119,6 +119,16 @@ describe('authored colour channels', () => {
     }
   });
 
+  it('keeps the dark accent of Calm Workspace independent of its light accent', () => {
+    applyPreset(PRESETS.find((preset) => preset.id === 'calm-workspace')!);
+    setSchemeColor('--coar-theme-accent', 'dark', '#7aa7d6');
+    expect(themeFileCss('example')).toContain('--coar-theme-accent: light-dark(#3a6ea5, #7aa7d6);');
+    accent.value = '#b0501c';
+    expect(themeFileCss('example')).toContain('--coar-theme-accent: light-dark(#b0501c, #7aa7d6);');
+    // Its surfaces keep both halves as the preset wrote them.
+    expect(themeFileCss('example')).toContain('--coar-background-neutral-primary: light-dark(#ffffff, #16181c);');
+  });
+
   it('exports a locked channel as its calculation, not as the colour it shows now', () => {
     const css = themeFileCss('example');
     for (const key of ['accent', 'error', 'success', 'warning', 'info']) {

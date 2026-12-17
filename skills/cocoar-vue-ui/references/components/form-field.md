@@ -2,7 +2,7 @@
 
 # Form Field
 
-**Devices:** desktop ready · tablet ready · phone partial — Works on phones; the label and the status popover have no .coar-mobile presentation yet.
+**Devices:** desktop ready · tablet ready · phone partial — Works on phones; statusTrigger click opens the status on a tap (24 px target). Label and popover have no .coar-mobile presentation yet.
 
 A wrapper component that provides a label, hint text, and an inline error indicator around any form control. Instead of each input managing its own label and validation display, `CoarFormField` handles these concerns in one place.
 
@@ -10,7 +10,7 @@ A wrapper component that provides a label, hint text, and an inline error indica
 >
 > `hint`, `warning`, and `error` all surface through one **status icon** in the label row, opening a popover that lists everything that applies. The icon picks the most severe state: error → red `circle-alert`, else warning → orange `triangle-alert`, else hint → grey `info`. When nothing is set, no icon renders.
 >
-> The icon is conditionally rendered — when it appears the label-text shifts right by `icon-width + gap`. That small horizontal nudge is the attention signal; the form's vertical geometry stays stable. Hover the icon for a peek, click to pin the popover open.
+> The icon is conditionally rendered — when it appears the label-text shifts right by `icon-width + gap`. That small horizontal nudge is the attention signal; the form's vertical geometry stays stable. Hover the icon for a peek, click to pin the popover open — or, with [`statusTrigger="click"`](#status-on-demand), open it only on purpose.
 
 ```ts
 import { CoarFormField } from '@cocoar/vue-ui';
@@ -531,23 +531,24 @@ The canonical on-submit-validation pattern: every required field starts clean, t
       to the error state at the same time. The labels shift right by the icon
       width: a small horizontal nudge that catches the eye, while the form's
       vertical layout stays put (no row appears below the input, the Submit
-      button doesn't move). Hover any error icon for the message.
+      button doesn't move). Click or tap an error icon — or Tab to it and press
+      Enter — for the message.
     </p>
 
     <div class="zs-form">
-      <CoarFormField label="First name" :error="errors.first" required>
+      <CoarFormField label="First name" :error="errors.first" required status-trigger="click">
         <CoarTextInput v-model="first" placeholder="Jane" />
       </CoarFormField>
-      <CoarFormField label="Last name" :error="errors.last" required>
+      <CoarFormField label="Last name" :error="errors.last" required status-trigger="click">
         <CoarTextInput v-model="last" placeholder="Doe" />
       </CoarFormField>
-      <CoarFormField label="Email" :error="errors.email" required>
+      <CoarFormField label="Email" :error="errors.email" required status-trigger="click">
         <CoarTextInput v-model="email" placeholder="jane@example.com" />
       </CoarFormField>
-      <CoarFormField label="Account type" :error="errors.kind" required>
+      <CoarFormField label="Account type" :error="errors.kind" required status-trigger="click">
         <CoarSelect v-model="kind" :options="kinds" placeholder="Pick one" />
       </CoarFormField>
-      <CoarFormField label="Country" :error="errors.country" required>
+      <CoarFormField label="Country" :error="errors.country" required status-trigger="click">
         <CoarSelect v-model="country" :options="countries" placeholder="Pick one" />
       </CoarFormField>
     </div>
@@ -638,6 +639,10 @@ function reset() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* The focus ring of a field in error sits outside its red border in the focus
+     colour. The default theme's focus colour is weak on the page, so the demo uses
+     the text colour: ≥ 9:1 in light and dark. */
+  --coar-focus-color: var(--coar-text-neutral-primary);
 }
 .zs-demo-instructions {
   margin: 0;
@@ -660,6 +665,25 @@ function reset() {
 ```
 
 The shift is the point. A reserved-slot approach (icon hidden via `visibility` to keep the label at a fixed offset) would be visually quieter but would also lose the cue — users wouldn't notice the state change. The icon-in-label-with-shift pattern strikes the balance: noticeable, but never disorienting.
+
+### Status on demand (Preview) {#status-on-demand}
+
+The demo above sets `statusTrigger="click"`: the popover opens only when the icon is activated on purpose. Use it when a form focuses its first invalid field after a failed save — the user sees the red icon and the red border, and nothing covers the form until they ask for the message.
+
+```vue
+<CoarFormField label="Quantity" :error="errors.quantity" required status-trigger="click">
+  <CoarTextInput v-model="quantity" />
+</CoarFormField>
+```
+
+- The icon is a `<button type="button">` outside the native `<label>`, with the name *Show details for {label}*. It is a Tab stop before the control (after it with `labelPosition="after"`). The open panel is a dialog named *Details for {label}*, and the button points to it with `aria-controls` while it is open.
+- With `disabled` the button is disabled too: no Tab stop, no click, and an open panel closes; it comes back when the field is enabled again.
+- Click, tap, <kbd>Enter</kbd> or <kbd>Space</kbd> open and close the popover; <kbd>Escape</kbd> and a click outside close it, and focus stays where it was. Hover and focus — of the icon or the field — open nothing. In a dialog, <kbd>Escape</kbd> closes the popover first and leaves the dialog open.
+- The button never submits a form and never toggles a checkbox or switch.
+- When the error is fixed while the popover is open, it updates in place (a hint or a checklist stays) or goes with the icon. If the icon had focus, focus moves to the field's control — the element with the field's input id or labelled by its label, else the first real input or combobox, and only then another focusable element such as a prefix action — unless focus has already moved somewhere else.
+- Nothing below the label moves when the icon appears or goes. The label row keeps its height, and the label keeps its width: without a status, the icon's place stays free at the end of the row (in the icon's place with `labelPosition="after"`), so a long label wraps the same way with and without the icon. With the icon the label moves right into that space. No space is kept in front of the label.
+- A focused text input or select in error keeps its red 1 px border — the frame leaves out its own red inner focus shadow — and gets the focus ring outside it, so focus reads apart from the error; checkboxes, radios and switches keep their own ring. The ring is an outline in `--coar-focus-color`, so nothing moves. Check that colour against your page: where it is weak, set it locally, as the demo does with the text colour. Browsers without `:has()` keep the frame's own focus state instead.
+- Errors, hints, warnings and rules, their IDs, `aria-describedby`, `aria-invalid` and the one `role="alert"` per error are the same as with the default trigger.
 
 ## Grouping Controls
 
@@ -1006,6 +1030,8 @@ Form controls work without `CoarFormField` when no label or validation is needed
 - **Errors** additionally carry `role="alert"` so they're announced when they appear (warnings + hint are silent — they're descriptive, not urgent).
 - **`aria-invalid="true"`** on the input is driven by `error` only; warnings keep the input valid.
 - **Required**: asterisk is `aria-hidden="true"` — use `required` on the input itself for semantics.
+- **Status icon**: with the default trigger it is decorative (`aria-hidden`) and not a Tab stop; the messages reach screen readers through `aria-describedby`. With `statusTrigger="click"` it is a button with `aria-haspopup="dialog"`, `aria-expanded` and, while open, `aria-controls` pointing to the named panel.
+- **Without a label** there is no status icon: the error still sets `aria-invalid`, the red border and its announcement.
 
 ## API
 
@@ -1020,6 +1046,7 @@ Form controls work without `CoarFormField` when no label or validation is needed
 | `rules` | `readonly CoarFormFieldRule[]` | `[]` | Live-validation rules. Each rule has `label`, `fulfilled: boolean`, and optional `whenPass: 'success' \| 'hide'` (default `'success'`) + `whenFail: 'pending' \| 'warning' \| 'error' \| 'hide'` (default `'pending'`). See [Live Rules](#live-rules) for the four common patterns. Rules with `whenFail: 'error'` drive the input's `aria-invalid="true"`. |
 | `layout` | `'stacked' \| 'inline'` | `'stacked'` | Places the label/status cluster and control vertically or on one row. |
 | `labelPosition` | `'before' \| 'after'` | `'before'` | Places the complete label/status cluster before or after the control. Works in both layouts. |
+| `statusTrigger` (Preview) | `'both' \| 'click'` | `'both'` | How the status popover opens. `'both'`: hover or focus peeks, a click pins. `'click'`: only clicking, tapping or pressing Enter/Space on the icon, which is then a button. See [Status on demand](#status-on-demand). |
 | `required` | `boolean` | `false` | Show required asterisk next to label. |
 | `disabled` | `boolean` | `false` | Disabled state — propagated to child inputs. |
 | `id` | `string` | auto | Explicit input ID (auto-generated if omitted). |
@@ -1029,3 +1056,12 @@ Form controls work without `CoarFormField` when no label or validation is needed
 | Slot | Description |
 |------|-------------|
 | `default` | The form control(s) to wrap |
+
+## i18n Keys
+
+These keys can be translated via [`@cocoar/vue-localization`](../foundations/localization/translations.md).
+
+| Key | Default (English) | Used as |
+|-----|-------------------|---------|
+| `coar.ui.formField.showStatus` | `'Show details for {label}'` | Status button `aria-label` with `statusTrigger="click"` — `{label}` is replaced with the field label |
+| `coar.ui.formField.statusDetails` | `'Details for {label}'` | Accessible name of the status panel with `statusTrigger="click"` |
