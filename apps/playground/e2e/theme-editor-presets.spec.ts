@@ -32,7 +32,7 @@ for (const [preset, padding, normal] of [['mobile-ios', '14px', '12px'], ['workb
   });
 }
 
-for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']) {
+for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss', 'calm-workspace']) {
   for (const scheme of ['light', 'dark']) {
     test(`${preset} live preview and standalone export render the same ${scheme} fields @touch`, async ({ page }, testInfo) => {
       await page.goto(`/design-review?frame=1&kind=fields&profile=legacy&mode=${scheme}&mobile=false`);
@@ -50,6 +50,7 @@ for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile',
       }, { editorUrl, preset });
       const radii: Record<string, string> = {
         enterprise: '2px', saas: '8px', workbench: '4px', 'mobile-ios': '12px', mobile: '999px', editorial: '4px', swiss: '0px',
+        'calm-workspace': '6px',
       };
       await expect(page.locator('.coar-button').first()).toHaveCSS('border-radius', radii[preset]);
       await page.evaluate(() => document.fonts.ready);

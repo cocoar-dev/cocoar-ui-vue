@@ -10,19 +10,26 @@ export interface CoarTableProps {
   compact?: boolean;
   /** Whether rows should highlight on hover. */
   hover?: boolean;
+  /**
+   * Tinted body rows with a joint between them (Preview). Takes precedence over
+   * `variant`; `compact` and `hover` still apply.
+   */
+  separated?: boolean;
 }
 
 const props = withDefaults(defineProps<CoarTableProps>(), {
   variant: 'default',
   compact: false,
   hover: true,
+  separated: false,
 });
 
 const tableClasses = computed(() => [
   'coar-table',
   {
-    'coar-table--plain': props.variant === 'plain',
-    'coar-table--bordered': props.variant === 'bordered',
+    'coar-table--plain': !props.separated && props.variant === 'plain',
+    'coar-table--bordered': !props.separated && props.variant === 'bordered',
+    'coar-table--separated': props.separated,
     'coar-table--compact': props.compact,
     'coar-table--hover': props.hover,
   },
@@ -121,6 +128,79 @@ const tableClasses = computed(() => [
 /* Hover */
 .coar-table--hover :deep(tbody tr:hover) {
   background: var(--coar-background-neutral-secondary);
+}
+
+/*
+ * Separated rows (`separated`): every body row is a tinted band, the joint between
+ * rows is border spacing. The cells carry the tint, so the rows stay transparent;
+ * only the outer cells of a row are rounded (logical corners, right-to-left too).
+ * No stripes and no rule lines, header and footer stay untinted. The row tint can
+ * be set per table (`--coar-table-row-surface`). Selection is the app's: it marks
+ * the row with `data-selected`, which wins over hover. Every rule reaches only the
+ * table's own rows (`> thead > tr`, `> tbody > tr`), never a table nested in a cell.
+ */
+.coar-table--separated {
+  border-collapse: separate;
+  border-spacing: 0 var(--coar-table-row-gap, var(--coar-spacing-xs));
+}
+
+.coar-table.coar-table--separated > :deep(thead) {
+  background: transparent;
+}
+
+.coar-table.coar-table--separated > :deep(thead > tr > th) {
+  border: 0;
+}
+
+.coar-table--separated > :deep(tbody > tr:nth-child(n)) {
+  background: transparent;
+}
+
+.coar-table--separated > :deep(tbody > tr > td),
+.coar-table--separated > :deep(tbody > tr > th) {
+  border: 0;
+  padding-block: var(--coar-table-row-pad-y, 10px);
+  vertical-align: middle;
+  /* Set on the table where the surface below already has this tint, e.g. a neutral card. */
+  background: var(--coar-table-row-surface, var(--coar-background-neutral-secondary));
+}
+
+/* A row header (`th scope="row"`) reads as the row's first cell, not as a column header. */
+.coar-table--separated > :deep(tbody > tr > th) {
+  font-size: inherit;
+  color: var(--coar-text-neutral-primary);
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+
+.coar-table--separated.coar-table--compact > :deep(tbody > tr > td),
+.coar-table--separated.coar-table--compact > :deep(tbody > tr > th) {
+  padding-block: var(--coar-table-row-pad-y, 6px);
+  font-size: var(--coar-component-s-font-size);
+}
+
+.coar-table--separated > :deep(tbody > tr > :first-child) {
+  border-start-start-radius: var(--coar-table-row-radius, var(--coar-radius-xl));
+  border-end-start-radius: var(--coar-table-row-radius, var(--coar-radius-xl));
+}
+
+.coar-table--separated > :deep(tbody > tr > :last-child) {
+  border-start-end-radius: var(--coar-table-row-radius, var(--coar-radius-xl));
+  border-end-end-radius: var(--coar-table-row-radius, var(--coar-radius-xl));
+}
+
+@media (hover: hover) {
+  .coar-table--separated.coar-table--hover > :deep(tbody > tr:hover > td),
+  .coar-table--separated.coar-table--hover > :deep(tbody > tr:hover > th) {
+    background: var(--coar-background-neutral-tertiary);
+  }
+}
+
+.coar-table--separated > :deep(tbody > tr[data-selected]:not([data-selected='false']) > td),
+.coar-table--separated > :deep(tbody > tr[data-selected]:not([data-selected='false']) > th) {
+  background: var(--coar-background-accent-tertiary);
+  color: var(--coar-text-accent-primary);
 }
 
 /* Utility classes */

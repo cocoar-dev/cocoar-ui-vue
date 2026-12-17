@@ -3,6 +3,10 @@ import type { RoutedOverlayFragment } from '@cocoar/vue-fragment-parser';
 
 export const routes: RouteRecordRaw[] = [
   {
+    path: '/design-review/surfaces',
+    component: () => import('./views/SurfaceCompositionReviewView.vue'),
+  },
+  {
     path: '/design-review/field-sizes',
     component: () => import('./views/CompactFieldSizeReviewView.vue'),
   },

@@ -5,23 +5,24 @@
       to the error state at the same time. The labels shift right by the icon
       width: a small horizontal nudge that catches the eye, while the form's
       vertical layout stays put (no row appears below the input, the Submit
-      button doesn't move). Hover any error icon for the message.
+      button doesn't move). Click or tap an error icon — or Tab to it and press
+      Enter — for the message.
     </p>
 
     <div class="zs-form">
-      <CoarFormField label="First name" :error="errors.first" required>
+      <CoarFormField label="First name" :error="errors.first" required status-trigger="click">
         <CoarTextInput v-model="first" placeholder="Jane" />
       </CoarFormField>
-      <CoarFormField label="Last name" :error="errors.last" required>
+      <CoarFormField label="Last name" :error="errors.last" required status-trigger="click">
         <CoarTextInput v-model="last" placeholder="Doe" />
       </CoarFormField>
-      <CoarFormField label="Email" :error="errors.email" required>
+      <CoarFormField label="Email" :error="errors.email" required status-trigger="click">
         <CoarTextInput v-model="email" placeholder="jane@example.com" />
       </CoarFormField>
-      <CoarFormField label="Account type" :error="errors.kind" required>
+      <CoarFormField label="Account type" :error="errors.kind" required status-trigger="click">
         <CoarSelect v-model="kind" :options="kinds" placeholder="Pick one" />
       </CoarFormField>
-      <CoarFormField label="Country" :error="errors.country" required>
+      <CoarFormField label="Country" :error="errors.country" required status-trigger="click">
         <CoarSelect v-model="country" :options="countries" placeholder="Pick one" />
       </CoarFormField>
     </div>
@@ -112,6 +113,10 @@ function reset() {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* The focus ring of a field in error sits outside its red border in the focus
+     colour. The default theme's focus colour is weak on the page, so the demo uses
+     the text colour: ≥ 9:1 in light and dark. */
+  --coar-focus-color: var(--coar-text-neutral-primary);
 }
 .zs-demo-instructions {
   margin: 0;

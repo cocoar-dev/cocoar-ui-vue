@@ -86,6 +86,8 @@ export interface DataListBuilderState<T> {
   bandElevated: MaybeRefOrGetter<boolean>;
   /** The template owns the whole box: no list-drawn padding, hover, selection, focus, dividers or card. */
   unstyledItems: MaybeRefOrGetter<boolean>;
+  /** List layout: tinted rows with a joint between them (Preview). Optional: state objects without it stay valid. */
+  separated?: MaybeRefOrGetter<boolean>;
 
   /** Drag & drop reordering (see the `reorderable` setter). */
   reorderable: MaybeRefOrGetter<boolean>;
@@ -257,6 +259,7 @@ export class DataListBuilder<T> {
       tileCards: false,
       bandElevated: false,
       unstyledItems: false,
+      separated: false,
       reorderable: false,
       dragEngine: 'native',
       canDrag: undefined,
@@ -417,6 +420,16 @@ export class DataListBuilder<T> {
    */
   unstyledItems(on: MaybeRefOrGetter<boolean> = true): this {
     this.state.unstyledItems = on;
+    return this;
+  }
+
+  /**
+   * List layout: every row is a tinted band of its own, with a joint between rows
+   * (Preview). Hover, selection and focus stay the list's; `gap()` sets the joint.
+   * `unstyledItems()` wins, dividers are left out, the grid layout ignores it.
+   */
+  separated(on: MaybeRefOrGetter<boolean> = true): this {
+    this.state.separated = on;
     return this;
   }
 

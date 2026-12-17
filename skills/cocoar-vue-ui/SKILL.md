@@ -71,11 +71,30 @@ Every companion package has `@cocoar/vue-ui` as a peer dependency and pins the s
   dependency); `CoarCalendar` events carry `Temporal.PlainDate` (all-day) or
   `Temporal.ZonedDateTime` (timed) and reject anything else. Convert the wire format at the boundary.
 - **The default look is a choice, not a given.** A theme sets brand colours, corners, spacing,
-  density, depth, typeface and motion; five presets (`enterprise`, `saas`, `playful`, `minimal`,
-  `compact`) are starting points. When you design an app, choose a preset on purpose and tune it
-  (`references/guide/app-look.md`); mount `<CoarThemeEditor />` and drive it with
-  `useThemeEditorController()` so the user sees and adjusts the look
+  density, depth, typeface and motion; the presets are starting points (their ids and looks:
+  the table in `references/guide/app-look.md`; in code `useThemeEditorController().presets`).
+  When you design an app, choose a preset on purpose and tune it; mount `<CoarThemeEditor />` and
+  drive it with `useThemeEditorController()` so the user sees and adjusts the look
   (`references/foundations/theming.md`), then ship the exported CSS file.
+- **Before designing a work screen, decide what scrolls and what stays.** The app header and the
+  navigation stay. In long work lists, search, filter, sort and the table head stick under the
+  header at the top, with one vertical scroll area for the page and no row or focus ring hidden
+  under them.
+  The page title and large metrics scroll away; show values compact in the existing header only
+  when they matter during the work and that width has room, without extra height or a jump.
+  Details: `references/guide/calm-workspace.md#what-scrolls`.
+- **"Calm Workspace" is a style made of parts, not a switch.** For work screens in that style read
+  `references/guide/calm-workspace.md` and decide in this order: the main question of the screen,
+  the context that stays visible, the density, the presentation (table or list, `separated`, dialog
+  or page), the theme, then the checks (keyboard, touch, light and dark, missing values, the way
+  back). The preset `calm-workspace`, `separated` on `CoarTable` / `CoarDataList` and
+  `statusTrigger="click"` on `CoarFormField` work independently; there is no global class or
+  app-wide option, and the app keeps its brand and its navigation.
+- **Review a screen in the browser, not only in code.** Open the real overview and a detail with
+  long realistic content, wide and narrow, and scroll: what sticks, focus and the way back. Look
+  for tables or content sticking out of a card and cut-off controls (the last column, the actions);
+  the page's `scrollWidth` does not show them. Scrolling on its own is fine when intended, hiding by
+  clipping is not. Fix it in the app. Without a browser, report it as not checked.
 - **Colours come from five base colours, not a palette.** A theme (or `:root`) sets `--coar-accent`,
   `--coar-success`, `--coar-error`, `--coar-warning`, `--coar-info`; every shade scale for light and
   dark mode is derived with oklch. Style with `--coar-*` tokens; do not hard-code hex values or
@@ -109,7 +128,8 @@ of each other.
 - [Getting Started](references/guide/getting-started.md) — Set up @cocoar/vue-ui in a Vue 3 project: install, import fonts and styles, use components, toggle dark mode, and register the overlay plugin.
 - [Error Handling](references/guide/error-handling.md) — Error handling patterns in Cocoar UI: graceful fallbacks, overlay Promise rejections, error toasts, and handling failures in application code.
 - [Theming](references/guide/theming.md) — Theme Cocoar with CSS custom properties: set five oklch base colors and all shade scales for light and dark mode recalculate automatically.
-- [Shaping the look of an app](references/guide/app-look.md) — Shape the look of a whole app with a theme: start from one of seven product presets, then tune brand colours, corners, spacing, density, depth, type and motion with the controls of the Theme Editor, and ship the result as one CSS file.
+- [Shaping the look of an app](references/guide/app-look.md) — Shape the look of a whole app with a theme: start from one of eight product presets, then tune brand colours, corners, spacing, density, depth, type and motion with the controls of the Theme Editor, and ship the result as one CSS file.
+- [Calm Workspace](references/guide/calm-workspace.md) — Calm Workspace: a style for work screens people use for hours, as six rules with runnable recipes made of public components (lead metric and peers, separated rows and selection, density and grouping, the way back from a detail, forms beside their source and in dialogs, brand and dark mode), and what the calm-workspace preset, the component options and the app each contribute.
 - [Mobile presentation (Preview)](references/guide/mobile.md) — Opt into the mobile presentation with a coar-mobile parent: touch-sized controls, what decides sizes, layout and input behaviour, how it combines with brand themes, and which device classes each component supports.
 - [Migrating to 4.0](references/guide/migration-4.md) — Migrating to Cocoar UI 4.0: only the Object Editor (Preview) changes incompatibly; types now resolve under moduleResolution node16 / nodenext.
 - [Migrating to 2.11](references/guide/migration.md) — Migration guide for Cocoar UI 2.11: date/time pickers move onto CoarFormField, the clear button becomes opt-in, and two CSS tokens are renamed.
@@ -171,7 +191,7 @@ of each other.
 - [Notice](references/components/notice.md) — CoarNotice — compact inline notices and application banners with six semantic variants
 - [Progress Bar](references/components/progress-bar.md) — CoarProgressBar — determinate and indeterminate progress indicator with semantic color variants, three sizes, optional value display and accessible labels
 - [Spinner](references/components/spinner.md) — CoarSpinner — animated loading indicator for operations of unknown duration, with four sizes, accessible labels and full-page overlay patterns
-- [Table](references/components/table.md) — CoarTable — lightweight styled table wrapper with striped, plain and bordered variants, compact padding, hover highlighting and rich cell content
+- [Table](references/components/table.md) — CoarTable — lightweight styled table wrapper with striped, plain and bordered variants, separated rows, compact padding, hover highlighting and rich cell content
 - [Tag](references/components/tag.md) — CoarTag — label chip with six semantic color variants, three sizes, closable and selectable modes for metadata, categories and filter bars
 
 ### Navigation

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
-import CoarTable from './CoarTable.vue';
+import CoarTable, { type CoarTableProps, type CoarTableVariant } from './CoarTable.vue';
 
 const sampleTable = `
   <thead><tr><th>Name</th><th>Age</th></tr></thead>
@@ -69,6 +69,122 @@ describe('CoarTable', () => {
       const wrapper = mountTable({ variant: 'default' });
       expect(wrapper.find('.coar-table--plain').exists()).toBe(false);
       expect(wrapper.find('.coar-table--bordered').exists()).toBe(false);
+      expect(wrapper.find('.coar-table--separated').exists()).toBe(false);
+    });
+
+    it('should not add the separated class to the existing variants', () => {
+      for (const variant of ['default', 'plain', 'bordered'] as const) {
+        const wrapper = mountTable({ variant, compact: true });
+        expect(wrapper.classes()).not.toContain('coar-table--separated');
+      }
+    });
+  });
+
+  describe('separated', () => {
+    it('is off by default', () => {
+      const wrapper = mountTable();
+      expect(wrapper.classes()).not.toContain('coar-table--separated');
+    });
+
+    it('takes precedence over every variant, without a mixed class', () => {
+      for (const variant of ['default', 'plain', 'bordered'] as const) {
+        const wrapper = mountTable({ variant, separated: true });
+        expect(wrapper.classes()).toContain('coar-table--separated');
+        expect(wrapper.classes()).not.toContain('coar-table--plain');
+        expect(wrapper.classes()).not.toContain('coar-table--bordered');
+      }
+    });
+
+    it('keeps compact and hover', () => {
+      const wrapper = mountTable({ separated: true, compact: true, hover: false });
+      expect(wrapper.classes()).toEqual(
+        expect.arrayContaining(['coar-table', 'coar-table--separated', 'coar-table--compact']),
+      );
+      expect(wrapper.classes()).not.toContain('coar-table--hover');
+      const hovering = mountTable({ separated: true });
+      expect(hovering.classes()).toContain('coar-table--hover');
+    });
+
+    it('switches back to the variant when turned off', async () => {
+      const wrapper = mountTable({ variant: 'bordered', separated: true });
+      expect(wrapper.classes()).not.toContain('coar-table--bordered');
+      await wrapper.setProps({ separated: false });
+      expect(wrapper.classes()).toContain('coar-table--bordered');
+      expect(wrapper.classes()).not.toContain('coar-table--separated');
+      await wrapper.setProps({ separated: true, variant: 'plain' });
+      expect(wrapper.classes()).toContain('coar-table--separated');
+      expect(wrapper.classes()).not.toContain('coar-table--plain');
+      await wrapper.setProps({ separated: false });
+      expect(wrapper.classes()).toContain('coar-table--plain');
+      expect(wrapper.classes()).not.toContain('coar-table--separated');
+    });
+
+    it('leaves the variant union at its three values', () => {
+      // Exhaustive consumers of the public type keep compiling (vue-tsc checks this file).
+      const labels: Record<CoarTableVariant, string> = {
+        default: 'Striped',
+        plain: 'Plain',
+        bordered: 'Bordered',
+      };
+      const describeVariant = (variant: CoarTableVariant): string => {
+        switch (variant) {
+          case 'default':
+          case 'plain':
+          case 'bordered':
+            return labels[variant];
+          default: {
+            const unreachable: never = variant;
+            return unreachable;
+          }
+        }
+      };
+      // @ts-expect-error 'separated' is a boolean prop, not a variant.
+      const notAVariant: CoarTableVariant = 'separated';
+      const props: CoarTableProps = { variant: 'bordered', separated: true };
+      expect(Object.keys(labels)).toEqual(['default', 'plain', 'bordered']);
+      expect(describeVariant('bordered')).toBe('Bordered');
+      expect(notAVariant).toBe('separated');
+      expect(props.separated).toBe(true);
+    });
+  });
+
+  describe('separated keeps native table markup', () => {
+    const rich = `
+      <caption>Orders</caption>
+      <thead><tr><th scope="col">Order</th><th scope="col">Amount</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <tr data-selected><th scope="row">A-1</th><td>10</td><td><button type="button">Edit</button></td></tr>
+        <tr data-selected="false"><th scope="row">A-2</th><td>20</td><td><a href="#a-2">Open</a></td></tr>
+        <tr><td colspan="3">No more orders</td></tr>
+      </tbody>
+    `;
+
+    it('renders caption, row headers, colspan and controls unchanged', () => {
+      const wrapper = mountTable({ separated: true }, rich);
+      expect(wrapper.element.tagName).toBe('TABLE');
+      expect(wrapper.find('caption').text()).toBe('Orders');
+      expect(wrapper.findAll('tbody th[scope=row]')).toHaveLength(2);
+      expect(wrapper.find('td[colspan="3"]').exists()).toBe(true);
+      expect(wrapper.find('tbody button').exists()).toBe(true);
+      expect(wrapper.find('tbody a[href="#a-2"]').exists()).toBe(true);
+    });
+
+    it('adds no roles, tab stops or listeners to rows', () => {
+      const wrapper = mountTable({ separated: true }, rich);
+      for (const row of wrapper.findAll('tr')) {
+        expect(row.attributes('role')).toBeUndefined();
+        expect(row.attributes('tabindex')).toBeUndefined();
+        expect(row.attributes('aria-selected')).toBeUndefined();
+      }
+      expect(wrapper.attributes('role')).toBeUndefined();
+      expect(wrapper.emitted()).toEqual({});
+    });
+
+    it('leaves the selection marker to the app', () => {
+      const wrapper = mountTable({ separated: true }, rich);
+      const rows = wrapper.findAll('tbody tr');
+      expect(rows[0].attributes('data-selected')).toBe('');
+      expect(rows[2].attributes('data-selected')).toBeUndefined();
     });
   });
 

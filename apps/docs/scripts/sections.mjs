@@ -13,6 +13,7 @@ export const SECTIONS = [
       'guide/error-handling.md',
       'guide/theming.md',
       'guide/app-look.md',
+      'guide/calm-workspace.md',
       'guide/mobile.md',
       'guide/migration-4.md',
       'guide/migration.md',

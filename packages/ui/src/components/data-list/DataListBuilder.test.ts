@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import CoarDataListRaw from './CoarDataList.vue';
 import CoarOverlayHost from '../overlay/CoarOverlayHost.vue';
 import { CoarOverlayPlugin, _resetOverlayServiceForTests } from '../overlay/useOverlay';
-import { useDataList, DataListBuilder } from './data-list-builder';
+import { useDataList, DataListBuilder, type DataListBuilderState } from './data-list-builder';
 import type { CoarDataListKey } from './types';
 
 // Generic + defineSlots components can't be typed through `h()`; cast like the tree tests do.
@@ -72,6 +72,56 @@ describe('DataListBuilder', () => {
       { key: 'owner', label: 'Owner', defaultDirection: 'desc' },
     ]);
     expect(builder.state.gap).toBe(4);
+  });
+
+  it('sets separated rows, off by default, and follows a ref', async () => {
+    expect(useDataList<Row>().builder.state.separated).toBe(false);
+    const on = ref(true);
+    const { wrapper, builder } = mountWith((b) => b.separated(on).dividers());
+    await nextTick();
+    expect(builder.state.separated).toBe(on);
+    const root = () => wrapper.find('.coar-data-list');
+    expect(root().classes()).toContain('coar-data-list--separated');
+    expect(root().classes()).toContain('coar-data-list--dividers');
+    expect(wrapper.find('.coar-data-list__item--separated').exists()).toBe(true);
+    on.value = false;
+    await nextTick();
+    expect(root().classes()).not.toContain('coar-data-list--separated');
+    expect(root().classes()).toContain('coar-data-list--dividers');
+    expect(wrapper.find('.coar-data-list__item--separated').exists()).toBe(false);
+    on.value = true;
+    builder.unstyledItems();
+    await nextTick();
+    expect(root().classes()).not.toContain('coar-data-list--separated');
+  });
+
+  it('accepts older state objects without separated; the builder wins over the prop', async () => {
+    const { builder } = useDataList<Row>();
+    builder.items(rows).itemKey((row) => row.id).height('200px');
+    // Type proof: a state object of the earlier shape, without the field, is still a state.
+    const older: Omit<DataListBuilderState<Row>, 'separated'> = { ...builder.state };
+    delete (older as { separated?: unknown }).separated;
+    const accepted: DataListBuilderState<Row> = older;
+    expect('separated' in accepted).toBe(false);
+    delete (builder.state as { separated?: unknown }).separated;
+    const separatedProp = ref(true);
+    const Host = defineComponent({
+      setup: () => () =>
+        h(CoarDataList, { builder, separated: separatedProp.value }, { item: ({ item }: { item: Row }) => h('span', item.title) }),
+    });
+    const wrapper = mount(Host, { attachTo: document.body, global: { plugins: [CoarOverlayPlugin] } });
+    await nextTick();
+    const root = () => wrapper.find('.coar-data-list');
+    // Missing in the builder: off, the component prop does not step in.
+    expect(root().classes()).not.toContain('coar-data-list--separated');
+    expect(wrapper.find('.coar-data-list__item--separated').exists()).toBe(false);
+    // Set in the builder: on, even with the prop off.
+    builder.separated();
+    separatedProp.value = false;
+    await nextTick();
+    expect(root().classes()).toContain('coar-data-list--separated');
+    expect(wrapper.find('.coar-data-list__item--separated').exists()).toBe(true);
+    wrapper.unmount();
   });
 
   it('accepts refs or initial values for the writable state', () => {

@@ -127,7 +127,7 @@ for (const scheme of ['light', 'dark']) {
   });
 }
 
-for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss']) {
+for (const preset of ['enterprise', 'saas', 'workbench', 'mobile-ios', 'mobile', 'editorial', 'swiss', 'calm-workspace']) {
   for (const scheme of ['light', 'dark']) {
     test(`${preset} authors independent ${scheme} base, ink and curve channels @touch`, async ({ page }) => {
       await page.goto(`/design-review?frame=1&kind=fields&profile=legacy&mode=${scheme}&mobile=false`);

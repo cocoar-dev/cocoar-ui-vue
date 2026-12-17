@@ -1,7 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
-import { defineComponent, inject } from 'vue';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { defineComponent, inject, nextTick, watch } from 'vue';
 import CoarFormField from './CoarFormField.vue';
+import CoarPopover from '../popover/CoarPopover.vue';
+import CoarCheckbox from '../checkbox/CoarCheckbox.vue';
+import CoarTextInput from '../text-input/CoarTextInput.vue';
+import CoarOverlayHost from '../overlay/CoarOverlayHost.vue';
+import {
+  CoarOverlayPlugin,
+  OVERLAY_SERVICE_KEY,
+  _resetOverlayServiceForTests,
+  getOverlayService,
+} from '../overlay/useOverlay';
 import { FORM_FIELD_INJECTION_KEY } from './constants';
 
 // Helper child component that exposes injected FormField context
@@ -586,6 +596,420 @@ describe('CoarFormField', () => {
     it('does not apply disabled class by default', () => {
       const wrapper = mountField();
       expect(wrapper.find('.coar-form-field--disabled').exists()).toBe(false);
+    });
+  });
+
+  describe('statusTrigger', () => {
+    const panel = () => document.querySelector('.coar-popover-panel');
+    let wrapper: VueWrapper | undefined;
+    let host: VueWrapper | undefined;
+    afterEach(() => {
+      wrapper?.unmount();
+      host?.unmount();
+      wrapper = host = undefined;
+      _resetOverlayServiceForTests();
+      document.body.innerHTML = '';
+    });
+
+    function mountClick(props: Record<string, unknown> = {}, slot = '<input />') {
+      wrapper = mountWithOverlay(
+        { label: 'Quantity', id: 'qty', error: 'Enter at least 1.', statusTrigger: 'click', ...props },
+        slot,
+      );
+      return wrapper;
+    }
+
+    // The field's app installs the overlay service; a host in a second app
+    // renders its panels into the document, as CoarOverlayOutlet does.
+    function attachHost() {
+      host = mount(CoarOverlayHost, {
+        attachTo: document.body,
+        global: { provide: { [OVERLAY_SERVICE_KEY as symbol]: getOverlayService() } },
+      });
+    }
+
+    function mountWithOverlay(props: Record<string, unknown>, slot: unknown = '<input />') {
+      const field = mount(CoarFormField, {
+        props,
+        slots: { default: slot as string },
+        attachTo: document.body,
+        global: { plugins: [CoarOverlayPlugin] },
+      });
+      attachHost();
+      return field;
+    }
+
+    it('defaults to both: the plain icon with hover and click, no button', async () => {
+      wrapper = mountWithOverlay({ label: 'Quantity', error: 'Enter at least 1.' });
+      expect(wrapper.findComponent(CoarPopover).props('mode')).toBe('both');
+      expect(wrapper.find('.coar-form-field__status-button').exists()).toBe(false);
+      expect(wrapper.find('.coar-form-field__status-popover button').exists()).toBe(false);
+      await wrapper.find('.coar-popover').trigger('mouseenter');
+      await flushPromises();
+      expect(panel()?.textContent).toContain('Enter at least 1.');
+    });
+
+    it('click renders a real button outside the native label with a name and popup state', () => {
+      mountClick();
+      expect(wrapper!.findComponent(CoarPopover).props('mode')).toBe('click');
+      const button = wrapper!.find('button.coar-form-field__status-button');
+      expect(button.exists()).toBe(true);
+      expect(button.attributes('type')).toBe('button');
+      expect(button.attributes('aria-label')).toBe('Show details for Quantity');
+      expect(button.attributes('aria-haspopup')).toBe('dialog');
+      expect(button.attributes('aria-expanded')).toBe('false');
+      expect(button.find('.coar-form-field__status-icon--error').attributes('aria-hidden')).toBe(
+        'true',
+      );
+      expect(wrapper!.find('label').find('button').exists()).toBe(false);
+      // Before the label by default, after it with labelPosition="after".
+      const cluster = wrapper!.find('.coar-form-field__label-cluster').element;
+      expect(cluster.firstElementChild?.contains(button.element)).toBe(true);
+    });
+
+    it('click keeps the button after the label with labelPosition="after"', () => {
+      mountClick({ labelPosition: 'after' });
+      const cluster = wrapper!.find('.coar-form-field__label-cluster').element;
+      const button = wrapper!.find('.coar-form-field__status-button').element;
+      expect(cluster.lastElementChild?.contains(button)).toBe(true);
+    });
+
+    it('click: hover and focus of the icon or the field open nothing', async () => {
+      mountClick();
+      await wrapper!.find('.coar-popover').trigger('mouseenter');
+      await wrapper!.find('.coar-popover').trigger('focusin');
+      (wrapper!.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      (wrapper!.find('input').element as HTMLElement).focus();
+      await flushPromises();
+      expect(panel()).toBeNull();
+      expect(wrapper!.find('.coar-form-field__status-button').attributes('aria-expanded')).toBe(
+        'false',
+      );
+    });
+
+    it('click: activation opens, a second activation closes', async () => {
+      mountClick();
+      const button = wrapper!.find('.coar-form-field__status-button');
+      await button.trigger('click');
+      await flushPromises();
+      expect(panel()?.textContent).toContain('Enter at least 1.');
+      expect(button.attributes('aria-expanded')).toBe('true');
+      await button.trigger('click');
+      await flushPromises();
+      expect(panel()).toBeNull();
+      expect(button.attributes('aria-expanded')).toBe('false');
+    });
+
+    it('click: Escape closes and focus stays on the button', async () => {
+      mountClick();
+      const button = wrapper!.find('.coar-form-field__status-button');
+      (button.element as HTMLElement).focus();
+      await button.trigger('click');
+      await flushPromises();
+      expect(panel()).not.toBeNull();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flushPromises();
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(button.element);
+    });
+
+    it('click: the button neither submits a form nor toggles a checkbox', async () => {
+      const onSubmit = vi.fn((event: Event) => event.preventDefault());
+      const Form = defineComponent({
+        components: { CoarFormField },
+        setup: () => ({ onSubmit }),
+        template: `<form @submit="onSubmit">
+          <CoarFormField label="Accept" id="accept" error="Required." status-trigger="click">
+            <input id="accept" type="checkbox" />
+          </CoarFormField>
+        </form>`,
+      });
+      wrapper = mount(Form, { attachTo: document.body, global: { plugins: [CoarOverlayPlugin] } });
+      attachHost();
+      await wrapper.find('.coar-form-field__status-button').trigger('click');
+      await flushPromises();
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect((wrapper.find('input').element as HTMLInputElement).checked).toBe(false);
+      expect(panel()).not.toBeNull();
+    });
+
+    it('click: errors from error and rules keep their ids, describedby and one alert each', async () => {
+      mountClick(
+        {
+          error: ['Enter at least 1.', 'Use whole numbers.'],
+          rules: [{ label: 'At most 999.', fulfilled: false, whenFail: 'error' }],
+          warning: 'Large orders take longer.',
+          hint: 'Copies to print.',
+        },
+        InjectionProbe as unknown as string,
+      );
+      const alerts = wrapper!.findAll('[role="alert"]');
+      expect(alerts.map((a) => a.attributes('id'))).toEqual(['qty-error-0', 'qty-error-1', 'qty-error-2']);
+      expect(wrapper!.find('.probe-msg-id').text()).toBe(
+        'qty-hint qty-error-0 qty-error-1 qty-error-2 qty-warning-0',
+      );
+      expect(wrapper!.find('.probe-error').text()).toBe('true');
+      await wrapper!.find('.coar-form-field__status-button').trigger('click');
+      await flushPromises();
+      const text = panel()?.textContent ?? '';
+      for (const m of ['Copies to print.', 'Enter at least 1.', 'At most 999.', 'Large orders take longer.']) {
+        expect(text).toContain(m);
+      }
+      // The panel repeats nothing as an alert: one announcement per error.
+      expect(panel()?.querySelector('[role="alert"]')).toBeNull();
+      expect(document.querySelectorAll('[role="alert"]').length).toBe(3);
+    });
+
+    it('click: fixing the error while the popover is open leaves no orphaned panel', async () => {
+      mountClick({}, '<input id="qty" />');
+      await wrapper!.find('.coar-form-field__status-button').trigger('click');
+      await flushPromises();
+      expect(panel()).not.toBeNull();
+      (wrapper!.find('input').element as HTMLInputElement).value = '120';
+      await wrapper!.setProps({ error: '' });
+      await flushPromises();
+      expect(panel()).toBeNull();
+      expect(wrapper!.find('.coar-form-field__status-button').exists()).toBe(false);
+      expect((wrapper!.find('input').element as HTMLInputElement).value).toBe('120');
+    });
+
+    it('click: a status change while open updates the panel in place', async () => {
+      mountClick({ hint: 'Copies to print.' });
+      await wrapper!.find('.coar-form-field__status-button').trigger('click');
+      await flushPromises();
+      await wrapper!.setProps({ error: '' });
+      await flushPromises();
+      expect(panel()?.textContent).toContain('Copies to print.');
+      expect(panel()?.textContent).not.toContain('Enter at least 1.');
+      expect(wrapper!.find('.coar-form-field__status-icon--hint').exists()).toBe(true);
+    });
+
+    it('click: when the focused button goes away, focus moves to the control', async () => {
+      mountClick({}, '<input id="qty" />');
+      (wrapper!.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      await wrapper!.setProps({ error: '' });
+      await nextTick();
+      expect(document.activeElement).toBe(wrapper!.find('input').element);
+    });
+
+    it('click keeps the icon width free at the end while there is no status', async () => {
+      mountClick({ error: '' });
+      const cluster = wrapper!.find('.coar-form-field__label-cluster').element;
+      const reserve = wrapper!.find('.coar-form-field__status-reserve');
+      expect(reserve.exists()).toBe(true);
+      expect(reserve.attributes('aria-hidden')).toBe('true');
+      expect(reserve.find('button').exists()).toBe(false);
+      // Not in front of the label: directly after it.
+      expect(cluster.querySelector('label')?.nextElementSibling).toBe(reserve.element);
+      await wrapper!.setProps({ error: 'Enter at least 1.' });
+      expect(wrapper!.find('.coar-form-field__status-reserve').exists()).toBe(false);
+      expect(cluster.firstElementChild?.querySelector('button')).not.toBeNull();
+    });
+
+    it('click puts the reserve before a label action, and in the icon place with labelPosition="after"', () => {
+      wrapper = mount(CoarFormField, {
+        props: { label: 'Quantity', statusTrigger: 'click' },
+        slots: { default: '<input />', 'label-action': '<button class="act">fx</button>' },
+        attachTo: document.body,
+        global: { plugins: [CoarOverlayPlugin] },
+      });
+      const reserve = wrapper.find('.coar-form-field__status-reserve').element;
+      expect(reserve.nextElementSibling?.classList.contains('coar-form-field__label-action')).toBe(true);
+      wrapper.unmount();
+      wrapper = mount(CoarFormField, {
+        props: { label: 'Quantity', statusTrigger: 'click', labelPosition: 'after' },
+        slots: { default: '<input />' },
+        attachTo: document.body,
+        global: { plugins: [CoarOverlayPlugin] },
+      });
+      const cluster = wrapper.find('.coar-form-field__label-cluster').element;
+      expect(cluster.lastElementChild?.classList.contains('coar-form-field__status-reserve')).toBe(true);
+    });
+
+    it('marks the root only in click mode: status-click, and invalid while there is an error', async () => {
+      mountClick();
+      const root = wrapper!.find('.coar-form-field');
+      expect(root.classes()).toEqual(
+        expect.arrayContaining(['coar-form-field--status-click', 'coar-form-field--invalid']),
+      );
+      await wrapper!.setProps({ error: '' });
+      expect(root.classes()).not.toContain('coar-form-field--invalid');
+      await wrapper!.setProps({ statusTrigger: 'both', error: 'Enter at least 1.' });
+      expect(root.classes()).toEqual([
+        'coar-form-field',
+        'coar-form-field--stacked',
+        'coar-form-field--label-before',
+      ]);
+      expect(wrapper!.find('.coar-form-field__status-reserve').exists()).toBe(false);
+    });
+
+    it('the default trigger renders no reserve without a status', () => {
+      wrapper = mountWithOverlay({ label: 'Quantity' });
+      expect(wrapper.find('.coar-form-field__status-reserve').exists()).toBe(false);
+      expect(wrapper.find('.coar-form-field__label-cluster').element.children.length).toBe(1);
+    });
+
+    it('click: the open panel is the one named dialog, and the button controls it', async () => {
+      mountClick();
+      const button = wrapper!.find('.coar-form-field__status-button');
+      expect(button.attributes('aria-controls')).toBeUndefined();
+      await button.trigger('click');
+      await flushPromises();
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      expect(dialogs.length).toBe(1);
+      const dialog = dialogs[0] as HTMLElement;
+      expect(dialog.classList.contains('coar-popover-panel')).toBe(true);
+      expect(dialog.getAttribute('aria-label')).toBe('Details for Quantity');
+      expect(button.attributes('aria-controls')).toBe(dialog.id);
+      expect(document.querySelector('.coar-overlay-host')?.hasAttribute('role')).toBe(false);
+      await button.trigger('click');
+      await flushPromises();
+      expect(button.attributes('aria-controls')).toBeUndefined();
+      expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
+    });
+
+    it('both (default): the panel stays as it was, without id or name', async () => {
+      wrapper = mountWithOverlay({ label: 'Quantity', error: 'Enter at least 1.' });
+      await wrapper.find('.coar-popover-trigger').trigger('click');
+      await flushPromises();
+      const panel = document.querySelector('.coar-popover-panel')!;
+      expect(panel.hasAttribute('id')).toBe(false);
+      expect(panel.hasAttribute('aria-label')).toBe(false);
+      expect(document.querySelector('.coar-overlay-host')?.getAttribute('role')).toBe('dialog');
+    });
+
+    it.each(['before', 'after'])(
+      'click + disabled (%s): the button is disabled, nothing opens, an open panel closes',
+      async (labelPosition) => {
+        mountClick({ labelPosition });
+        const button = () => wrapper!.find('.coar-form-field__status-button');
+        await button().trigger('click');
+        await flushPromises();
+        expect(panel()).not.toBeNull();
+        await wrapper!.setProps({ disabled: true });
+        await flushPromises();
+        expect(panel()).toBeNull();
+        expect((button().element as HTMLButtonElement).disabled).toBe(true);
+        await button().trigger('click');
+        await flushPromises();
+        expect(panel()).toBeNull();
+        await wrapper!.setProps({ disabled: false });
+        expect((button().element as HTMLButtonElement).disabled).toBe(false);
+        await button().trigger('click');
+        await flushPromises();
+        expect(panel()).not.toBeNull();
+      },
+    );
+
+    it('both + disabled keeps the default trigger untouched', () => {
+      wrapper = mountWithOverlay({ label: 'Quantity', error: 'Enter at least 1.', disabled: true });
+      expect(wrapper.findComponent(CoarPopover).props('disabled')).toBe(false);
+    });
+
+    it('click: focus goes to the control in the slot even when its id differs', async () => {
+      mountClick({}, '<input id="own-id" />');
+      (wrapper!.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      await wrapper!.setProps({ error: '' });
+      await nextTick();
+      expect(document.activeElement?.id).toBe('own-id');
+    });
+
+    it.each([
+      ['its own id', 'own-amount'],
+      ['the field id', undefined],
+    ])(
+      'click: a text input with a prefix action before it takes the focus back (%s)',
+      async (_, ownId) => {
+        wrapper = mount(
+          defineComponent({
+            components: { CoarFormField, CoarTextInput },
+            props: { error: { type: String, default: 'Required.' } },
+            setup: () => ({ ownId }),
+            template: `<CoarFormField label="Amount" :error="error" status-trigger="click">
+              <CoarTextInput :id="ownId">
+                <template #prefixAction><button type="button" class="prefix-action">EUR</button></template>
+              </CoarTextInput>
+            </CoarFormField>`,
+          }),
+          { attachTo: document.body, global: { plugins: [CoarOverlayPlugin] } },
+        );
+        attachHost();
+        const input = wrapper.find('input').element as HTMLInputElement;
+        // The action really comes first in the control, as CoarTextInput renders it.
+        const control = wrapper.find('.coar-form-field__control').element;
+        expect(
+          control.querySelector('.prefix-action')!.compareDocumentPosition(input) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        if (ownId) expect(input.id).toBe(ownId);
+        (wrapper.find('.coar-form-field__status-button').element as HTMLElement).focus();
+        await wrapper.setProps({ error: '' });
+        await nextTick();
+        expect(document.activeElement).toBe(input);
+      },
+    );
+
+    it('click: a disabled or hidden input is skipped for the next real one', async () => {
+      mountClick(
+        {},
+        '<button type="button">x</button><input id="qty" disabled /><input type="hidden" /><input class="next" />',
+      );
+      (wrapper!.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      await wrapper!.setProps({ error: '' });
+      await nextTick();
+      expect(document.activeElement).toBe(wrapper!.find('.next').element);
+    });
+
+    it('click: a checkbox with its own label takes the focus back', async () => {
+      wrapper = mount(
+        defineComponent({
+          components: { CoarFormField, CoarCheckbox },
+          props: { error: { type: String, default: 'Required.' } },
+          template: `<CoarFormField label="Terms" :error="error" status-trigger="click">
+            <CoarCheckbox label="I accept" />
+          </CoarFormField>`,
+        }),
+        { attachTo: document.body, global: { plugins: [CoarOverlayPlugin] } },
+      );
+      attachHost();
+      (wrapper.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      await wrapper.setProps({ error: '' });
+      await nextTick();
+      expect(document.activeElement).toBe(wrapper.find('input[type="checkbox"]').element);
+    });
+
+    it('click: focus the app sets after the button went away is not taken', async () => {
+      // The app moves focus in the same update, after the DOM changed (a post
+      // watcher), i.e. after the button is gone and before the field's fallback.
+      wrapper = mount(
+        defineComponent({
+          components: { CoarFormField },
+          props: { error: { type: String, default: 'Required.' } },
+          setup(props) {
+            watch(
+              () => props.error,
+              () => (document.getElementById('elsewhere') as HTMLElement).focus(),
+              { flush: 'post' },
+            );
+          },
+          template: `<div>
+            <CoarFormField id="qty" label="Quantity" :error="error" status-trigger="click"><input id="qty" /></CoarFormField>
+            <button id="elsewhere">Next</button>
+          </div>`,
+        }),
+        { attachTo: document.body, global: { plugins: [CoarOverlayPlugin] } },
+      );
+      attachHost();
+      (wrapper.find('.coar-form-field__status-button').element as HTMLElement).focus();
+      await wrapper.setProps({ error: '' });
+      await flushPromises();
+      expect(document.activeElement?.id).toBe('elsewhere');
+    });
+
+    it('click without a label renders no icon, the error stays announced', () => {
+      mountClick({ label: undefined });
+      expect(wrapper!.find('.coar-form-field__status-button').exists()).toBe(false);
+      expect(wrapper!.findAll('[role="alert"]').length).toBe(1);
     });
   });
 });

@@ -155,6 +155,151 @@ import { CoarTable } from '@cocoar/vue-ui';
 </script>
 ```
 
+## Separated rows (Preview) {#separated}
+
+`separated` draws every body row as a tinted band of its own, with a small joint between rows instead of stripes or rule lines. The tint runs through wide columns, only the outer cells of a row are rounded, and header, caption and footer stay on the page surface. It takes precedence over `variant` (switch it off and the variant applies again); `compact` and `hover` still work. It is still a native table: the rows get no role, no tab stop and no click handler, and a table nested in a cell keeps its own look.
+
+**Demo — `table/demos/TableSeparated.vue`**
+
+```vue
+<template>
+  <div style="overflow-x: auto">
+    <CoarTable separated class="orders" style="min-width: 36rem">
+      <caption style="text-align: left; padding-block: 4px">
+        Print orders this week
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col">Customer</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-right">Amount</th>
+          <th scope="col"><span class="visually-hidden">Action</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="order in orders" :key="order.id" :data-selected="selected === order.id">
+          <th scope="row">
+            <button
+              type="button"
+              class="pick"
+              :aria-pressed="selected === order.id"
+              @click="toggle(order.id)"
+            >
+              <span aria-hidden="true">{{ selected === order.id ? '✓' : '○' }}</span>
+              {{ order.number }}
+            </button>
+          </th>
+          <td>{{ order.customer }}</td>
+          <td>{{ order.status }}</td>
+          <td class="text-right nowrap">{{ order.amount }}</td>
+          <td class="text-right">
+            <CoarButton variant="secondary" size="s" :aria-label="'Edit ' + order.number">
+              Edit
+            </CoarButton>
+          </td>
+        </tr>
+      </tbody>
+    </CoarTable>
+  </div>
+
+  <!-- A neutral card already has the rows' tint: set the row surface on the table. -->
+  <CoarCard style="margin-top: 16px; overflow-x: auto">
+    <CoarTable
+      separated
+      class="orders"
+      style="min-width: 24rem; --coar-table-row-surface: var(--coar-background-neutral-primary)"
+    >
+      <caption style="text-align: left; padding-block: 4px">
+        On a neutral card
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col">Customer</th>
+          <th scope="col" class="text-right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="order in orders" :key="order.id" :data-selected="selected === order.id">
+          <th scope="row">
+            <button
+              type="button"
+              class="pick"
+              :aria-pressed="selected === order.id"
+              @click="toggle(order.id)"
+            >
+              <span aria-hidden="true">{{ selected === order.id ? '✓' : '○' }}</span>
+              {{ order.number }}
+            </button>
+          </th>
+          <td>{{ order.customer }}</td>
+          <td class="text-right nowrap">{{ order.amount }}</td>
+        </tr>
+      </tbody>
+    </CoarTable>
+  </CoarCard>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue';
+import { CoarButton, CoarCard, CoarTable } from '@cocoar/vue-ui';
+
+const selected = ref<number | null>(2);
+const toggle = (id: number) => (selected.value = selected.value === id ? null : id);
+const orders = [
+  { id: 1, number: 'A-2401', customer: 'Morgenrot Press', status: 'In review', amount: '€1,240.00' },
+  { id: 2, number: 'A-2402', customer: 'Auwald City Library', status: 'Printing', amount: '€380.50' },
+  { id: 3, number: 'A-2403', customer: 'Sonnhalde Books', status: 'Shipped', amount: '€96.00' },
+];
+</script>
+
+<style scoped>
+/* The focus ring sits on a tinted or a selected row: in the text colour it stands
+   out from both and from the accent of the selection. Set on these tables only. */
+.orders {
+  --coar-focus-color: var(--coar-text-neutral-primary);
+}
+
+.pick {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  margin-inline: -4px;
+  border-radius: var(--coar-radius-s);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pick:focus-visible {
+  outline: 2px solid var(--coar-focus-color);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+</style>
+```
+
+- **Selection belongs to the app.** Put a real control in the row (a button with `aria-pressed`, a checkbox or a link) and mark the selected row with `data-selected` (`:data-selected="isSelected"`; `"false"` counts as not selected). The row then gets the accent surface and accent text, and keeps it under the pointer. The accent surface differs from the row tint mostly in hue, so give the row a second, non-colour sign too, such as the ✓ in the demo.
+- **Focus stays on the control.** The table draws no focus of its own; the ring of the focused button or link is the theme's focus colour. On the selected row it can fall below 3:1 against the accent surface (about 2:1 in the default theme), so the demo sets `--coar-focus-color` on its tables to the text colour: the ring then stands out from the row and from the selection.
+- **Row headers** (`th scope="row"`) read as the first cell of the row: the row tint, the cells' size, no capitals.
+- **Hover** tints the row only on devices with a pointer that can hover; `:hover="false"` switches it off.
+- **Compact** (`compact`) sets 6 px above and below instead of 10 px; the joint stays.
+- **Empty state:** a single cell with `colspan` over all columns is rounded on all sides.
+- **Not supported:** `rowspan`. A spanning cell covers both rows and the joint between them, and the next row starts with a rounded cell in the middle of the table.
+- **On a card:** the rows use `--coar-background-neutral-secondary`, the surface of a neutral `CoarCard` too, where they would disappear. Set the row surface on the table itself, `style="--coar-table-row-surface: var(--coar-background-neutral-primary)"` (second table of the demo); hover, selection and focus stay as they are, and tables elsewhere keep the default.
+- **Narrow screens:** nothing changes the table's semantics. Wrap a wide table in a scroll container, or show the same records as a list.
+
+CSS variables of `separated`, set on the table: `--coar-table-row-surface` (tint of the rows, default `--coar-background-neutral-secondary`), `--coar-table-row-gap` (joint between rows, default `--coar-spacing-xs`), `--coar-table-row-pad-y` (padding above and below the cells, default 10 px, 6 px with `compact`) and `--coar-table-row-radius` (outer corners of a row, default `--coar-radius-xl`). Horizontal padding follows `--coar-table-cell-padding` as in the other variants.
+
 ## API
 
 ### Props
@@ -164,6 +309,7 @@ import { CoarTable } from '@cocoar/vue-ui';
 | `variant` | `'default' \| 'plain' \| 'bordered'` | `'default'` | Table style variant |
 | `compact` | `boolean` | `false` | Use compact cell padding |
 | `hover` | `boolean` | `true` | Highlight rows on hover |
+| `separated` (Preview) | `boolean` | `false` | [Separated rows](#separated); takes precedence over `variant` |
 
 ### Slots
 

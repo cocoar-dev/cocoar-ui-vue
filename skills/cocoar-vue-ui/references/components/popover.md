@@ -166,6 +166,7 @@ import { CoarButton, CoarPopover } from '@cocoar/vue-ui';
 | `disabled` | `boolean` | `false` | Prevent the popover from opening |
 | `interactive` | `boolean` | `true` | Whether the panel receives pointer events |
 | `offset` | `number` | `6` | Gap in px between trigger and panel |
+| `label` (Preview) | `string` | `undefined` | Accessible name of the panel. When set, the panel is the one element with the dialog (or tooltip) role, carries this name and the id `panelId` (exposed on the component), so a trigger can point to it with `aria-controls`. Without it nothing changes |
 
 ### Slots
 

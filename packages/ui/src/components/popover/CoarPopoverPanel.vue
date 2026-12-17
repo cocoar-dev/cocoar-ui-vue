@@ -20,6 +20,10 @@ defineProps({
     type: Function as PropType<() => VNode[] | undefined>,
     required: true,
   },
+  /** Accessible name; set together with `panelId` by a labelled `CoarPopover`. */
+  label: { type: String, default: undefined },
+  /** Id the trigger's `aria-controls` points to. */
+  panelId: { type: String, default: undefined },
 });
 
 const emit = defineEmits<{
@@ -31,9 +35,11 @@ const emit = defineEmits<{
 
 <template>
   <div
+    :id="panelId"
     class="coar-popover-panel"
     :class="{ 'coar-popover-panel--non-interactive': !interactive }"
     :role="interactive ? 'dialog' : 'tooltip'"
+    :aria-label="label"
     @mouseenter="emit('panelEnter')"
     @mouseleave="emit('panelLeave')"
     @focusin="emit('panelEnter')"

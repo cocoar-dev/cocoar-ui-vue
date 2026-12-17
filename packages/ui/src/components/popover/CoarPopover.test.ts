@@ -208,6 +208,32 @@ describe('CoarPopover', () => {
       expect(spec2.a11y.role).toBe('dialog');
     });
 
+    it('without label: the host keeps its role, the panel gets no id or name', async () => {
+      wrapper = createWrapper({ mode: 'click' });
+      await wrapper.find('.coar-popover-trigger').trigger('click');
+      const call = mockOpen.mock.calls[0][0] as {
+        spec: { a11y: { role?: string } };
+        inputs: { label?: string; panelId?: string };
+      };
+      expect(call.spec.a11y.role).toBe('dialog');
+      expect(call.inputs.label).toBeUndefined();
+      expect(call.inputs.panelId).toBeUndefined();
+    });
+
+    it('with label: only the panel carries the role, with that name and the exposed id', async () => {
+      wrapper = createWrapper({ mode: 'click', label: 'Details for Quantity' });
+      await wrapper.find('.coar-popover-trigger').trigger('click');
+      const call = mockOpen.mock.calls[0][0] as {
+        spec: { a11y: { role?: string } };
+        inputs: { label?: string; panelId?: string };
+      };
+      expect(call.spec.a11y).toEqual({});
+      expect(call.inputs.label).toBe('Details for Quantity');
+      const panelId = (wrapper.vm as unknown as { panelId: string }).panelId;
+      expect(call.inputs.panelId).toBe(panelId);
+      expect(panelId).toMatch(/^coar-popover-/);
+    });
+
     it('passes the trigger element as the anchor', async () => {
       wrapper = createWrapper({ mode: 'click' });
       await wrapper.find('.coar-popover-trigger').trigger('click');

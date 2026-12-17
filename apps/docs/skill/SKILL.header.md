@@ -71,11 +71,30 @@ Every companion package has `@cocoar/vue-ui` as a peer dependency and pins the s
   dependency); `CoarCalendar` events carry `Temporal.PlainDate` (all-day) or
   `Temporal.ZonedDateTime` (timed) and reject anything else. Convert the wire format at the boundary.
 - **The default look is a choice, not a given.** A theme sets brand colours, corners, spacing,
-  density, depth, typeface and motion; five presets (`enterprise`, `saas`, `playful`, `minimal`,
-  `compact`) are starting points. When you design an app, choose a preset on purpose and tune it
-  (`references/guide/app-look.md`); mount `<CoarThemeEditor />` and drive it with
-  `useThemeEditorController()` so the user sees and adjusts the look
+  density, depth, typeface and motion; the presets are starting points (their ids and looks:
+  the table in `references/guide/app-look.md`; in code `useThemeEditorController().presets`).
+  When you design an app, choose a preset on purpose and tune it; mount `<CoarThemeEditor />` and
+  drive it with `useThemeEditorController()` so the user sees and adjusts the look
   (`references/foundations/theming.md`), then ship the exported CSS file.
+- **Before designing a work screen, decide what scrolls and what stays.** The app header and the
+  navigation stay. In long work lists, search, filter, sort and the table head stick under the
+  header at the top, with one vertical scroll area for the page and no row or focus ring hidden
+  under them.
+  The page title and large metrics scroll away; show values compact in the existing header only
+  when they matter during the work and that width has room, without extra height or a jump.
+  Details: `references/guide/calm-workspace.md#what-scrolls`.
+- **"Calm Workspace" is a style made of parts, not a switch.** For work screens in that style read
+  `references/guide/calm-workspace.md` and decide in this order: the main question of the screen,
+  the context that stays visible, the density, the presentation (table or list, `separated`, dialog
+  or page), the theme, then the checks (keyboard, touch, light and dark, missing values, the way
+  back). The preset `calm-workspace`, `separated` on `CoarTable` / `CoarDataList` and
+  `statusTrigger="click"` on `CoarFormField` work independently; there is no global class or
+  app-wide option, and the app keeps its brand and its navigation.
+- **Review a screen in the browser, not only in code.** Open the real overview and a detail with
+  long realistic content, wide and narrow, and scroll: what sticks, focus and the way back. Look
+  for tables or content sticking out of a card and cut-off controls (the last column, the actions);
+  the page's `scrollWidth` does not show them. Scrolling on its own is fine when intended, hiding by
+  clipping is not. Fix it in the app. Without a browser, report it as not checked.
 - **Colours come from five base colours, not a palette.** A theme (or `:root`) sets `--coar-accent`,
   `--coar-success`, `--coar-error`, `--coar-warning`, `--coar-info`; every shade scale for light and
   dark mode is derived with oklch. Style with `--coar-*` tokens; do not hard-code hex values or

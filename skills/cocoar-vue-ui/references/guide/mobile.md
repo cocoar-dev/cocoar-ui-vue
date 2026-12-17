@@ -308,7 +308,7 @@ are only being added, and testing on real devices remains the job of the app.
 | Page | Desktop | Tablet | Phone | Note |
 |---|---|---|---|---|
 | [Button](../components/button.md) | ready | ready | partial | Mobile sizes under .coar-mobile; the mobile presentation is still Preview. |
-| [Form Field](../components/form-field.md) | ready | ready | partial | Works on phones; the label and the status popover have no .coar-mobile presentation yet. |
+| [Form Field](../components/form-field.md) | ready | ready | partial | Works on phones; statusTrigger click opens the status on a tap (24 px target). Label and popover have no .coar-mobile presentation yet. |
 | [Text Input](../components/text-input.md) | ready | ready | partial | Mobile sizes under .coar-mobile; the mobile presentation is still Preview. |
 | [Number Input](../components/number-input.md) | ready | ready | partial | Mobile sizes under .coar-mobile; the mobile presentation is still Preview. |
 | [Password Input](../components/password-input.md) | ready | ready | partial | Mobile sizes under .coar-mobile; the mobile presentation is still Preview. |
