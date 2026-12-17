@@ -36,7 +36,7 @@
  *     `FORM_FIELD_INJECTION_KEY.hasError` (errors only — warnings don't
  *     mark the input as invalid)
  */
-import { computed, nextTick, provide, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, provide, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from '@cocoar/vue-localization';
 import CoarIcon from '../icon/CoarIcon.vue';
 import CoarPopover from '../popover/CoarPopover.vue';
@@ -303,7 +303,21 @@ const messageId = computed(() => {
 // `statusTrigger="click"`: the icon is a real button. When the status goes
 // away while that button has focus (the error was fixed), the button is
 // removed; hand focus to the control instead of dropping it on <body>.
-const statusPopover = useTemplateRef<{ isOpen: boolean; panelId: string }>('statusPopover');
+// Function refs, not a string template ref: vue-tsc writes the instance type
+// of a string ref into the public `$refs` of this component, and the expanded
+// CoarPopover type does not resolve for consumers (GlobalComponents,
+// @vue/reactivity). One per label position, so the popover that goes away never
+// clears the one that came. The exposed `isOpen` stays reactive through them.
+type StatusPopover = { isOpen: boolean; panelId: string };
+const popoverBefore = shallowRef<StatusPopover | null>(null);
+const popoverAfter = shallowRef<StatusPopover | null>(null);
+const setPopoverBefore = (instance: unknown) => {
+  popoverBefore.value = instance as StatusPopover | null;
+};
+const setPopoverAfter = (instance: unknown) => {
+  popoverAfter.value = instance as StatusPopover | null;
+};
+const statusPopover = computed(() => popoverBefore.value ?? popoverAfter.value);
 const statusButton = useTemplateRef<HTMLButtonElement>('statusButton');
 const controlEl = useTemplateRef<HTMLElement>('control');
 const statusButtonLabel = computed(() =>
@@ -385,7 +399,7 @@ provide(FORM_FIELD_INJECTION_KEY, {
              must never toggle a checkbox, switch, or radio control. -->
         <CoarPopover
           v-if="hasAnyStatus && labelPosition === 'before'"
-          ref="statusPopover"
+          :ref="setPopoverBefore"
           :mode="statusTrigger"
           :offset="6"
           :disabled="statusTrigger === 'click' && disabled"
@@ -463,7 +477,7 @@ provide(FORM_FIELD_INJECTION_KEY, {
         </span>
         <CoarPopover
           v-if="hasAnyStatus && labelPosition === 'after'"
-          ref="statusPopover"
+          :ref="setPopoverAfter"
           :mode="statusTrigger"
           :offset="6"
           :disabled="statusTrigger === 'click' && disabled"
