@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import CoarSidebarItem from './CoarSidebarItem.vue';
+import { SIDEBAR_COLLAPSED_KEY } from './sidebar-context';
 
 /**
  * Suite covers three render branches:
@@ -248,5 +249,45 @@ describe('CoarSidebarItem — link variants', () => {
       expect(item.classes()).toContain('coar-sidebar-item--active');
       expect(item.attributes('aria-current')).toBe('page');
     });
+  });
+});
+
+describe('CoarSidebarItem — accessible name when collapsed', () => {
+  let wrapper: VueWrapper;
+
+  afterEach(() => {
+    wrapper?.unmount();
+  });
+
+  async function mountItem(props: Record<string, unknown>, collapsed: boolean) {
+    const router = makeRouter();
+    await router.push('/');
+    await router.isReady();
+    wrapper = mount(CoarSidebarItem, {
+      props: { label: 'Dashboard', icon: 'layout-dashboard', ...props },
+      global: {
+        plugins: props.to === '/dashboard' ? [router] : [],
+        provide: { [SIDEBAR_COLLAPSED_KEY as symbol]: ref(collapsed) },
+      },
+      attachTo: document.body,
+    });
+    await flushPromises();
+    return getItem(wrapper);
+  }
+
+  // The label is hidden with `display: none` while collapsed, so the item
+  // needs the label as its own accessible name in every render branch.
+  it.each([
+    ['router link', { to: '/dashboard' }],
+    ['plain link', { to: '/elsewhere' }],
+    ['action item', {}],
+  ])('%s carries the label as aria-label', async (_name, props) => {
+    const item = await mountItem(props, true);
+    expect(item.attributes('aria-label')).toBe('Dashboard');
+  });
+
+  it('has no aria-label while expanded (the visible label names it)', async () => {
+    const item = await mountItem({}, false);
+    expect(item.attributes('aria-label')).toBeUndefined();
   });
 });

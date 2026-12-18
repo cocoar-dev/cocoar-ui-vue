@@ -64,6 +64,7 @@ const emit = defineEmits<{
 }>();
 
 const sidebarCollapsed = inject(SIDEBAR_COLLAPSED_KEY, ref(false));
+const collapsedLabel = computed(() => sidebarCollapsed.value ? props.label : undefined);
 const sidebarIconSize = inject(SIDEBAR_ICON_SIZE_KEY, ref<CoarIconSize>('m'));
 const sidebarSide = inject(SIDEBAR_SIDE_KEY, ref<SidebarSide>('left'));
 const isIconOnly = inject(SIDEBAR_FLYOUT_ICON_ONLY_KEY, ref(false));
@@ -170,6 +171,7 @@ function handleKeydown(event: KeyboardEvent) {
         :href="href"
         class="coar-sidebar-item"
         :class="classesFor(isActive)"
+        :aria-label="collapsedLabel"
         :aria-disabled="props.disabled || undefined"
         :aria-current="ariaCurrentFor(isActive)"
         :tabindex="props.disabled ? -1 : undefined"
@@ -193,6 +195,7 @@ function handleKeydown(event: KeyboardEvent) {
     :href="String(to)"
     class="coar-sidebar-item"
     :class="classesFor(false)"
+    :aria-label="collapsedLabel"
     :aria-disabled="props.disabled || undefined"
     :aria-current="ariaCurrentFor(false)"
     :tabindex="props.disabled ? -1 : undefined"
@@ -215,6 +218,7 @@ function handleKeydown(event: KeyboardEvent) {
     role="menuitem"
     class="coar-sidebar-item"
     :class="classesFor(false)"
+    :aria-label="collapsedLabel"
     :aria-disabled="props.disabled || undefined"
     :aria-current="ariaCurrentFor(false)"
     :tabindex="props.disabled ? -1 : 0"
