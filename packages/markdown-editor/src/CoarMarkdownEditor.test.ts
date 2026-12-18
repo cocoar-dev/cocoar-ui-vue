@@ -246,7 +246,7 @@ describe('CoarMarkdownEditor — source toggle', () => {
     expect(corner(wrapper).exists()).toBe(true);
     expect(wrapper.find('.coar-md-source-area').exists()).toBe(false);
 
-    await corner(wrapper).trigger('mousedown');
+    await corner(wrapper).trigger('click');
     await waitForEditorReady();
 
     const textarea = wrapper.find('textarea.coar-md-source-area');
@@ -289,7 +289,7 @@ describe('CoarMarkdownEditor — source toggle', () => {
     });
     await waitForEditorReady();
 
-    await corner(wrapper).trigger('mousedown');
+    await corner(wrapper).trigger('click');
     await waitForEditorReady();
 
     const textarea = wrapper.find('textarea.coar-md-source-area');
@@ -300,12 +300,109 @@ describe('CoarMarkdownEditor — source toggle', () => {
 
     // Switch back to Rendered → the editor re-parses the edited source.
     await wrapper.setProps({ modelValue: model });
-    await corner(wrapper).trigger('mousedown');
+    await corner(wrapper).trigger('click');
     await waitForEditorReady();
 
     const values = wrapper.findAll('.coar-markdown-frontmatter__value').map((n) => n.text());
     expect(values).toContain('New');
     expect(readEditorMarkdown(wrapper.element as HTMLElement)).toContain('Edited heading');
+  });
+});
+
+describe('CoarMarkdownEditor — immediate rich-text synchronization', () => {
+  async function mountEditor() {
+    let model = '# Chapter';
+    const wrapper = mount(CoarMarkdownEditor, {
+      attachTo: document.body,
+      props: {
+        modelValue: model,
+        toolbarMode: 'fixed',
+        sourceToggle: true,
+        tools: ['horizontalRule'],
+        'onUpdate:modelValue': (md: string) => { model = md; },
+      },
+      global: globalConfig,
+    });
+    await waitForEditorReady();
+    return {
+      wrapper,
+      getModel: () => model,
+      item: (label: string) => wrapper.findAll('[role=menuitem]').find((node) => node.text() === label)!,
+    };
+  }
+
+  it('uses the committed rich text in Source and keeps the subsequent Source edit', async () => {
+    const { wrapper, getModel, item } = await mountEditor();
+    vi.useFakeTimers();
+    try {
+      await item('Horizontal Rule').trigger('click');
+      expect(wrapper.find('.ProseMirror hr').exists()).toBe(true);
+      await item('Source').trigger('click');
+      const source = wrapper.get<HTMLTextAreaElement>('textarea');
+      const initialSource = source.element.value;
+      const draft = initialSource + '\n\nSource addition\n';
+      await source.setValue(draft);
+      await vi.advanceTimersByTimeAsync(250);
+      expect.soft(initialSource).toMatch(/(?:^|\n)(?:\*\*\*|---)\n/);
+      expect.soft(source.element.value).toBe(draft);
+      expect(getModel()).toBe(draft);
+      await item('Rendered').trigger('click');
+      expect(wrapper.get('.ProseMirror').text()).toContain('Source addition');
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('publishes the final edit before unmount and never calls back after destroy', async () => {
+    const { wrapper, getModel, item } = await mountEditor();
+    vi.useFakeTimers();
+    try {
+      await item('Horizontal Rule').trigger('click');
+      expect(wrapper.find('.ProseMirror hr').exists()).toBe(true);
+      wrapper.unmount();
+      const atUnmount = getModel();
+      await vi.advanceTimersByTimeAsync(250);
+      expect.soft(atUnmount).toMatch(/(?:^|\n)(?:\*\*\*|---)\n/);
+      expect(getModel()).toBe(atUnmount);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an external value received in Source after a rich-text transaction', async () => {
+    const { wrapper, item } = await mountEditor();
+    vi.useFakeTimers();
+    try {
+      await item('Horizontal Rule').trigger('click');
+      await item('Source').trigger('click');
+      const external = '# From the host\n\n\n';
+      await wrapper.setProps({ modelValue: external });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe(external);
+      await item('Rendered').trigger('click');
+      expect(wrapper.get('.ProseMirror h1').text()).toBe('From the host');
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('only emits for document edits and accepts an echoed model without replacing it', async () => {
+    const { wrapper, getModel, item } = await mountEditor();
+    try {
+      await wrapper.get('.coar-md-area').trigger('mousedown');
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+      await item('Horizontal Rule').trigger('click');
+      const md = getModel();
+      await wrapper.setProps({ modelValue: md });
+      await item('Source').trigger('click');
+      await item('Rendered').trigger('click');
+      expect(wrapper.emitted('update:modelValue')).toEqual([[md]]);
+      expect(wrapper.get('.ProseMirror hr').exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import { createApp } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { CoarOverlayPlugin } from '@cocoar/vue-ui';
 import { createCoarLocalization } from '@cocoar/vue-localization';
+import { createMarkdownEditorTranslationSource } from '@cocoar/vue-markdown-editor';
 import * as monacoNs from 'monaco-editor';
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
@@ -40,5 +41,7 @@ const router = createRouter({
 const app = createApp(App);
 app.use(router);
 app.use(CoarOverlayPlugin);
-app.use(createCoarLocalization({ defaultLanguage: 'en' }));
+const localization = createCoarLocalization({ defaultLanguage: 'en' });
+localization.service.addTranslationSource(createMarkdownEditorTranslationSource());
+app.use(localization);
 app.mount('#app');

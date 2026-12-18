@@ -25,6 +25,7 @@ export default defineConfig({
       external: [
         'vue',
         'unified',
+        '@cocoar/vue-localization',
         '@cocoar/vue-ui',
         '@cocoar/vue-markdown',
         '@cocoar/vue-markdown-core',

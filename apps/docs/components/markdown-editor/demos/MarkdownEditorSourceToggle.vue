@@ -11,9 +11,9 @@
       <div v-else class="md-frame__loading">Loading editor…</div>
     </div>
     <p class="md-hint">
-      Use the <strong>Source</strong> button at the top of the toolbar. In Source mode you
-      edit the whole Markdown document as raw text — including the frontmatter YAML —
-      and the toolbar's <strong>Rendered</strong> button switches back.
+      Tab to <strong>Source</strong> and press Enter to open the current Markdown, including
+      the frontmatter YAML. Tab into the textarea to edit it, then use
+      <strong>Rendered</strong> to return to the rich editor.
     </p>
     <details class="md-output">
       <summary>Raw markdown (v-model)</summary>
