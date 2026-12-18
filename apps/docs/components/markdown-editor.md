@@ -197,7 +197,7 @@ Detection is powered by [`remark-frontmatter`](https://github.com/remarkjs/remar
 
 ## Source view (raw Markdown)
 
-Set `source-toggle` to add a **Rendered ↔ Source** switch. In Source mode the entire document — body **and** the frontmatter YAML — is editable as raw Markdown in a `<textarea>`; switching back re-parses and re-renders it.
+Set `source-toggle` to add a **Rendered ↔ Source** switch. In Source mode the entire document — body **and** the frontmatter YAML — is editable as raw Markdown in a `<textarea>`; switching back re-parses and re-renders it. This round trip preserves links and spacing in lists, including the starting number of an ordered list.
 
 ```vue
 <CoarMarkdownEditor v-model="value" source-toggle toolbar-mode="fixed" />

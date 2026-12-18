@@ -34,6 +34,13 @@ status: draft
 
 Some **body** text. Flip to *Source* to edit the raw Markdown
 (and the YAML above) directly.
+
+- Open the [Map](https://example.com/map).
+- Choose a route.
+
+3. Follow the [Map](https://example.com/map).
+
+4. Check the destination.
 `);
 
 const Editor = shallowRef<Component | null>(null);

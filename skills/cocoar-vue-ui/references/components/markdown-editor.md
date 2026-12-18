@@ -511,7 +511,7 @@ The frontmatter is an **atomic block**: display-only in the rendered editor (mut
 
 ## Source view (raw Markdown)
 
-Set `source-toggle` to add a **Rendered ↔ Source** switch. In Source mode the entire document — body **and** the frontmatter YAML — is editable as raw Markdown in a `<textarea>`; switching back re-parses and re-renders it.
+Set `source-toggle` to add a **Rendered ↔ Source** switch. In Source mode the entire document — body **and** the frontmatter YAML — is editable as raw Markdown in a `<textarea>`; switching back re-parses and re-renders it. This round trip preserves links and spacing in lists, including the starting number of an ordered list.
 
 ```vue
 <CoarMarkdownEditor v-model="value" source-toggle toolbar-mode="fixed" />
@@ -556,6 +556,13 @@ status: draft
 
 Some **body** text. Flip to *Source* to edit the raw Markdown
 (and the YAML above) directly.
+
+- Open the [Map](https://example.com/map).
+- Choose a route.
+
+3. Follow the [Map](https://example.com/map).
+
+4. Check the destination.
 `);
 
 const Editor = shallowRef<Component | null>(null);

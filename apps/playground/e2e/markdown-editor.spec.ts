@@ -87,6 +87,23 @@ test.describe('Markdown editor — basic rendering', () => {
     await expect(page.locator('.coar-md-area .ProseMirror table th').first()).toBeVisible();
   });
 
+  test('imports both list types with links and preserves list spacing when edited', async ({ page }) => {
+    const editor = page.locator('.coar-md-area .ProseMirror');
+    for (const tag of ['ul', 'ol']) {
+      const map = editor.locator(`${tag} > li`).getByRole('link', { name: 'Map', exact: true });
+      await expect(map).toHaveAttribute('href', 'https://example.com/map');
+    }
+    await expect(editor.locator('ol')).toHaveAttribute('start', '3');
+
+    await editor.getByRole('heading', { name: 'Itinerary' }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' updated');
+    await expect.poll(() => getMarkdown(page)).toContain('## Itinerary updated');
+    const saved = await getMarkdown(page);
+    expect(saved).toMatch(/^[*-] \[Map\]\(https:\/\/example\.com\/map\)\n[*-] `inline code`/m);
+    expect(saved).toMatch(/^3\. Open the \[Map\]\(https:\/\/example\.com\/map\)\.\n\n4\. Choose a route\./m);
+  });
+
   test('round-trips an externally set markdown value', async ({ page }) => {
     await setMarkdown(page, '# Round trip\n\nplain text\n');
     await expect(page.locator('.coar-md-area .ProseMirror h1')).toContainText('Round trip');
