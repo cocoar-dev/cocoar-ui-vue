@@ -44,6 +44,7 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "peerDependencies": {
+    "@cocoar/vue-localization": "workspace:*",
     "@cocoar/vue-markdown": "workspace:*",
     "@cocoar/vue-markdown-core": "workspace:*",
     "@cocoar/vue-ui": "workspace:*",
@@ -56,7 +57,6 @@
     "@milkdown/kit": "^7.20.0",
     "@milkdown/plugin-clipboard": "^7.20.0",
     "@milkdown/plugin-history": "^7.20.0",
-    "@milkdown/plugin-listener": "^7.20.0",
     "@milkdown/preset-commonmark": "^7.20.0",
     "@milkdown/preset-gfm": "^7.20.0",
     "remark-frontmatter": "^5.0.0",
@@ -65,6 +65,7 @@
     "@milkdown/vue": "^7.20.0"
   },
   "devDependencies": {
+    "@cocoar/vue-localization": "workspace:*",
     "@cocoar/vue-markdown": "workspace:*",
     "@cocoar/vue-markdown-core": "workspace:*",
     "@cocoar/vue-ui": "workspace:*",

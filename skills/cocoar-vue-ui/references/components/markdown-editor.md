@@ -533,9 +533,9 @@ Set `source-toggle` to add a **Rendered ↔ Source** switch. In Source mode the 
       <div v-else class="md-frame__loading">Loading editor…</div>
     </div>
     <p class="md-hint">
-      Use the <strong>Source</strong> button at the top of the toolbar. In Source mode you
-      edit the whole Markdown document as raw text — including the frontmatter YAML —
-      and the toolbar's <strong>Rendered</strong> button switches back.
+      Tab to <strong>Source</strong> and press Enter to open the current Markdown, including
+      the frontmatter YAML. Tab into the textarea to edit it, then use
+      <strong>Rendered</strong> to return to the rich editor.
     </p>
     <details class="md-output">
       <summary>Raw markdown (v-model)</summary>
@@ -613,10 +613,27 @@ This is the way to hand-edit frontmatter, fix up exact Markdown, or paste raw co
 > **Info: Where the toggle lives**
 >
 > With a **fixed** sidebar toolbar (`toolbar-mode` `'fixed'` / `'both'`) the toggle is the **first item in the sidebar** — and in Source mode the sidebar collapses to just that toggle (the formatting buttons act on the hidden rich editor, so they're hidden). With the default **floating** toolbar there's no persistent toolbar, so a small toggle button appears in the editor's top-right corner instead.
+>
+> Tab to the toggle and press Enter or Space to switch modes. Focus stays on the toggle so you can switch back or continue navigating with Tab. The icon-only corner button is named by its label.
 
 > **Info: Behaviour**
 >
-> The rich editor stays mounted in Source mode (just hidden), so switching is cheap and the toolbar stays put. `readonly` / `disabled` and the `CoarFormField` wiring carry over to the Source `<textarea>`. Switching back re-seeds the rich editor from the current value, so raw edits (incl. frontmatter) are picked up — the rich editor's undo history resets across a mode switch.
+> The rich editor stays mounted in Source mode so the toolbar stays put. Each rich-text document change updates `v-model` as soon as the editor applies it, so switching to Source or opening a preview immediately uses the current Markdown. Switching back re-parses Source edits, including changes to frontmatter. `readonly` / `disabled` and the `CoarFormField` wiring carry over to the Source `<textarea>`.
+
+### Labels in other languages
+
+The toggle's labels are `coar.markdownEditor.mode.*` keys of `@cocoar/vue-localization`, with English inline. The package ships English and German catalogs and a translation source to register them:
+
+```ts
+import { createCoarLocalization } from '@cocoar/vue-localization';
+import { createMarkdownEditorTranslationSource } from '@cocoar/vue-markdown-editor';
+
+const localization = createCoarLocalization({ defaultLanguage: 'de-AT' });
+localization.service.addTranslationSource(createMarkdownEditorTranslationSource());
+app.use(localization);
+```
+
+Regional tags resolve to their base language (`de-AT` → `de`). A source registered **after** this one overrides per key; `markdownEditorMessages.en` / `.de` are the flat key → text maps.
 
 ## Images
 

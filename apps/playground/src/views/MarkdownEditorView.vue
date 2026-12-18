@@ -3,6 +3,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { CoarMarkdownEditor, type CoarMarkdownEditorTool } from '@cocoar/vue-markdown-editor';
 import { CoarMarkdown } from '@cocoar/vue-markdown';
 import { parse } from '@cocoar/vue-markdown-core';
+import { useLocalization } from '@cocoar/vue-localization';
 
 const containerSize = ref<'full' | 'medium' | 'small' | 'modal'>('full');
 const toolbarMode = ref<'floating' | 'fixed' | 'both'>('floating');
@@ -11,6 +12,9 @@ const readonly = ref(false);
 const toolsPreset = ref<'all' | 'minimal' | 'no-tables'>('all');
 const darkMode = ref(false);
 const showViewer = ref(true);
+const showEditor = ref(true);
+const sourceToggle = ref(false);
+const localization = useLocalization();
 
 // Mirrors the script-editor playground: toggle `.dark-mode` on <html> so the
 // Cocoar token override kicks in. Reset on unmount so other routes start light.
@@ -94,6 +98,8 @@ export interface MarkdownPlaygroundHooks {
   setToolbarMode(m: 'floating' | 'fixed' | 'both'): void;
   setToolsPreset(p: 'all' | 'minimal' | 'no-tables'): void;
   setReadonly(r: boolean): void;
+  showPreview(): void;
+  setLanguage(language: string): Promise<void>;
 }
 
 onMounted(() => {
@@ -103,6 +109,8 @@ onMounted(() => {
     setToolbarMode: (m) => { toolbarMode.value = m; },
     setToolsPreset: (p) => { toolsPreset.value = p; },
     setReadonly: (r) => { readonly.value = r; },
+    showPreview: () => { showEditor.value = false; },
+    setLanguage: async (language) => { await localization?.setLanguage(language); },
   };
 });
 </script>
@@ -158,6 +166,11 @@ onMounted(() => {
         viewer pane
       </label>
 
+      <label class="md-controls__readonly">
+        <input v-model="sourceToggle" type="checkbox" />
+        Source toggle
+      </label>
+
       <span class="md-controls__label">Tools:</span>
       <button
         v-for="preset in (['all', 'minimal', 'no-tables'] as const)"
@@ -171,12 +184,13 @@ onMounted(() => {
 
     <!-- Editor + Viewer (side-by-side when viewer pane is enabled) -->
     <div :class="['md-split', { 'md-split--single': !showViewer }]">
-      <div class="md-pane">
+      <div v-if="showEditor" class="md-pane">
         <div class="md-pane__label">Editor</div>
         <div class="md-editor-frame" :style="containerStyles[containerSize]">
           <CoarMarkdownEditor
             v-model="value"
             :readonly="readonly"
+            :source-toggle="sourceToggle"
             :toolbar-mode="toolbarMode"
             :toolbar-position="toolbarPosition"
             :tools="tools"

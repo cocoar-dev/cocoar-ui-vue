@@ -11,6 +11,8 @@ interface MarkdownPlaygroundHooks {
   setToolbarMode(m: 'floating' | 'fixed' | 'both'): void;
   setToolsPreset(p: 'all' | 'minimal' | 'no-tables'): void;
   setReadonly(r: boolean): void;
+  showPreview(): void;
+  setLanguage(language: string): Promise<void>;
 }
 
 async function gotoMarkdownEditor(page: Page) {
@@ -353,4 +355,132 @@ test.describe('Markdown editor — code-block view/edit toggle', () => {
     // The persisted markdown's fence info-string should now read `json`.
     await expect.poll(() => getMarkdown(page)).toMatch(/```json\n/);
   });
+});
+
+test.describe('Markdown editor — rapid mode switches', () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoMarkdownEditor(page);
+    await setToolbarMode(page, 'fixed');
+    await page.getByRole('checkbox', { name: 'Source toggle' }).check();
+    await expect(page.locator('.ProseMirror h1')).toBeVisible();
+  });
+
+  async function editRichText(page: Page) {
+    const heading = page.locator('.ProseMirror h1');
+    await heading.click();
+    await heading.selectText();
+    await page.keyboard.press('ArrowRight');
+    // Keep the entire interaction within Milkdown's former 200 ms debounce
+    // window, independent of Playwright round-trip time or CI load.
+    const now = new Date();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(new Date(now.getTime() + 100));
+    await page.keyboard.insertText(' UPDATE');
+    await page.clock.runFor(30); // Let ProseMirror consume the native input.
+  }
+
+  test('preserves both edits when immediately typing in Source', async ({ page }) => {
+    // Locate by text so this test isolates data loss from the accessible-name fix.
+    const toggle = page.getByRole('menuitem').filter({ hasText: /^Source$/ });
+    const source = page.locator('textarea.coar-md-source-area');
+    await editRichText(page);
+    await toggle.press('Enter');
+    const initialSource = await source.inputValue();
+    await page.keyboard.press('Tab');
+    await expect(source).toBeFocused();
+    await source.evaluate((el: HTMLTextAreaElement) => {
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+    await page.keyboard.insertText('\n\nSource addition');
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(250);
+    const editedSource = await source.inputValue();
+    expect.soft(initialSource).toContain('# Hello CoarMarkdownEditor UPDATE');
+    expect.soft(editedSource).toContain('Source addition');
+    expect.soft(await getMarkdown(page)).toBe(editedSource);
+    await page.getByRole('menuitem').filter({ hasText: /^Rendered$/ }).press('Enter');
+    await expect(page.locator('.ProseMirror')).toContainText('Source addition');
+  });
+
+  test('updates a live preview and preserves the host model when immediately unmounted', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    await editRichText(page);
+    const livePreview = await page.locator('.md-viewer-frame h1').textContent();
+    await page.evaluate(() => {
+      const hooks = (window as unknown as { __playground: MarkdownPlaygroundHooks }).__playground;
+      hooks.showPreview();
+    });
+    const model = await getMarkdown(page);
+    await page.clock.runFor(250);
+    expect.soft(livePreview).toBe('Hello CoarMarkdownEditor UPDATE');
+    expect.soft(model).toContain('# Hello CoarMarkdownEditor UPDATE');
+    expect.soft(errors).toEqual([]);
+    await expect(page.locator('.md-viewer-frame h1')).toHaveText('Hello CoarMarkdownEditor UPDATE');
+  });
+
+  test('keeps a newer external model value', async ({ page }) => {
+    await editRichText(page);
+    await page.evaluate(() => {
+      const hooks = (window as unknown as { __playground: MarkdownPlaygroundHooks }).__playground;
+      hooks.setMarkdown('# From the host\n\n\n');
+    });
+    await page.clock.runFor(250);
+    expect(await getMarkdown(page)).toBe('# From the host\n\n\n');
+    await expect(page.locator('.ProseMirror h1')).toHaveText('From the host');
+  });
+});
+
+for (const [language, sourceName, renderedName] of [
+  ['en', 'Source', 'Rendered'],
+  ['de', 'Quelltext', 'Formatierte Ansicht'],
+]) {
+  test(`Markdown editor — keyboard mode switch (${language})`, async ({ page }) => {
+    await gotoMarkdownEditor(page);
+    await setToolbarMode(page, 'fixed');
+    const enableToggle = page.getByRole('checkbox', { name: 'Source toggle' });
+    await enableToggle.check();
+    await page.evaluate(async (language) => {
+      const hooks = (window as unknown as { __playground: MarkdownPlaygroundHooks }).__playground;
+      await hooks.setLanguage(language);
+    }, language);
+
+    const sourceToggle = page.getByRole('menuitem', { name: sourceName, exact: true });
+    const renderedToggle = page.getByRole('menuitem', { name: renderedName, exact: true });
+    const source = page.getByRole('textbox');
+    // Tab into the first toolbar item from the last preceding control.
+    await page.getByRole('button', { name: 'no-tables', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(sourceToggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(renderedToggle).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(source).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('# keyboard edit');
+    const draft = await source.inputValue();
+    await page.keyboard.press('Escape');
+    await expect(source).toBeFocused();
+    await expect(source).toHaveValue(draft);
+    await page.keyboard.press('Shift+Tab');
+    await expect(renderedToggle).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(sourceToggle).toBeFocused();
+    await expect(page.locator('textarea')).toHaveCount(0);
+    await expect(page.locator('.ProseMirror h1')).toContainText('keyboard edit');
+  });
+}
+
+test('Markdown editor — keyboard mode switch with the floating toolbar', async ({ page }) => {
+  await gotoMarkdownEditor(page);
+  await page.getByRole('checkbox', { name: 'Source toggle' }).check();
+  const editSource = page.getByRole('button', { name: 'Edit source', exact: true });
+  const showRendered = page.getByRole('button', { name: 'Show rendered', exact: true });
+  await editSource.focus();
+  await page.keyboard.press('Enter');
+  await expect(showRendered).toBeFocused();
+  await expect(page.locator('textarea')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(editSource).toBeFocused();
+  await expect(page.locator('.ProseMirror h1')).toBeVisible();
 });

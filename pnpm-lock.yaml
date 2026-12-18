@@ -494,9 +494,6 @@ importers:
       '@milkdown/plugin-history':
         specifier: ^7.20.0
         version: 7.20.0
-      '@milkdown/plugin-listener':
-        specifier: ^7.20.0
-        version: 7.20.0
       '@milkdown/preset-commonmark':
         specifier: ^7.20.0
         version: 7.20.0
@@ -519,6 +516,9 @@ importers:
         specifier: ^11.0.5
         version: 11.0.5
     devDependencies:
+      '@cocoar/vue-localization':
+        specifier: workspace:*
+        version: link:../localization
       '@cocoar/vue-markdown':
         specifier: workspace:*
         version: link:../markdown

@@ -15,6 +15,8 @@ export type { ImageUploader, ImageUploadOptions } from './image/imageUpload';
 export type { ImageInsertResult } from './image/ImageInsertDialog.vue';
 export type { ImagePicker, ImagePickContext, ImageDescriptor } from './image/pickImage';
 export { resolveCapabilities } from './flavor';
+export { createMarkdownEditorTranslationSource, markdownEditorMessages } from './i18n/messages';
+export type { MarkdownEditorMessageCatalog } from './i18n/messages';
 export type { CoarMarkdownFlavor, CoarMarkdownFlavorInput, CoarMarkdownCapabilities } from './flavor';
 export type {
   MarkdownEditorGroupToolbarPosition,

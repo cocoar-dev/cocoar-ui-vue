@@ -31,11 +31,13 @@ import {
   commandsCtx,
   editorViewCtx,
   editorViewOptionsCtx,
+  serializerCtx,
 } from '@milkdown/core';
 import type { $Command } from '@milkdown/utils';
 import { Milkdown, MilkdownProvider, useEditor, useInstance } from '@milkdown/vue';
 import { FORM_FIELD_INJECTION_KEY, menuPreset, useOverlay, useDialog, useCompactPresentationContext } from '@cocoar/vue-ui';
 import type { OverlayRef } from '@cocoar/vue-ui';
+import { useI18n } from '@cocoar/vue-localization';
 import {
   decideListToggleAction,
   isToolEnabled,
@@ -88,9 +90,8 @@ import {
 } from '@milkdown/preset-gfm';
 import { history, undoCommand, redoCommand } from '@milkdown/plugin-history';
 import { clipboard } from '@milkdown/plugin-clipboard';
-import { listener, listenerCtx } from '@milkdown/plugin-listener';
-import { replaceAll } from '@milkdown/utils';
-import { TextSelection, type EditorState } from '@milkdown/prose/state';
+import { $prose, replaceAll } from '@milkdown/utils';
+import { Plugin, TextSelection, type EditorState } from '@milkdown/prose/state';
 import {
   CoarSidebar,
   CoarSidebarItem,
@@ -332,16 +333,39 @@ const EditorImpl = defineComponent({
     // App context for mounting embed NodeView previews (manual mount needs it to
     // inherit app-level provides + global components).
     const appContext = getCurrentInstance()?.appContext ?? null;
-    // Track last value emitted from inside the editor — so external watch
-    // doesn't loop when the parent echoes our own update back. `lastEmitted`
-    // is the single source of truth for the current markdown: it feeds the
-    // Source-mode textarea and re-seeds Milkdown when switching back.
-    const lastEmitted = ref(props.initialValue);
+    const markdown = ref(props.initialValue);
+    const editorState = shallowRef<EditorState>();
+    let richTextMarkdown: string | undefined = props.initialValue;
+    let replacingRichText = false;
 
-    // Rendered (WYSIWYG) ↔ Source (raw markdown) view mode. Milkdown stays
-    // mounted in Source mode (just hidden) so the toolbar — and its toggle —
-    // stay put; the writing area shows a textarea instead.
+    // Milkdown stays mounted while the Source textarea owns the document.
     const viewMode = ref<'rendered' | 'source'>('rendered');
+
+    function publishMarkdown(next: string) {
+      if (next === markdown.value) return;
+      markdown.value = next;
+      props.onMarkdownChange(next);
+    }
+
+    // Work from the committed view state. The serializer can read the live
+    // view, and Source, Preview and an unmount can follow in the same tick.
+    const syncMarkdown = $prose(
+      (ctx) => new Plugin({
+        view: () => ({
+          update({ state }, previous) {
+            editorState.value = state;
+            if (replacingRichText || state.doc.eq(previous.doc)) return;
+            if (viewMode.value === 'source') {
+              // An in-flight edit (e.g. an image upload) can finish in the hidden view.
+              richTextMarkdown = undefined;
+              return;
+            }
+            richTextMarkdown = ctx.get(serializerCtx)(state.doc);
+            publishMarkdown(richTextMarkdown);
+          },
+        }),
+      }),
+    );
 
     // Resolve the flavor once at mount — plugin registration is a creation-time
     // decision (the hard part of the contract: a disabled plugin means the
@@ -358,11 +382,6 @@ const EditorImpl = defineComponent({
             ...prev,
             editable: () => !props.readonly,
           }));
-          ctx.get(listenerCtx).markdownUpdated((_ctx, md) => {
-            if (md === lastEmitted.value) return;
-            lastEmitted.value = md;
-            props.onMarkdownChange(md);
-          });
         })
         .use(commonmark);
       // GFM (tables + task lists + strikethrough) — only when the flavor allows
@@ -374,7 +393,7 @@ const EditorImpl = defineComponent({
         .use(frontmatter)
         .use(history)
         .use(clipboard)
-        .use(listener);
+        .use(syncMarkdown);
       // Inline color mark + raw-HTML span round-trip — non-portable, so gated.
       if (capabilities.textColor) editor.use(textColor);
       // Custom `:::key{props}` embeds — non-portable, so gated. The NodeView
@@ -395,60 +414,38 @@ const EditorImpl = defineComponent({
 
     const [loading, getInstance] = useInstance();
 
-    // Sync external value → editor when parent updates modelValue.
-    // Milkdown initialises asynchronously: until `loading` flips to false,
-    // `getInstance()` returns undefined. Without buffering, an external update
-    // arriving in that window would be silently dropped — the editor would
-    // stay on `defaultValueCtx` (= initialValue captured at setup) and a
-    // subsequent save would round-trip the placeholder back to the consumer.
-    const pendingExternal = ref<string | null>(null);
-
-    watch(
-      () => props.externalValue.value,
-      (next) => {
-        if (next === lastEmitted.value) return;
-        // In Source mode Milkdown is hidden; just track the value (the textarea
-        // shows it) and re-sync the hidden editor when we switch back to Rendered.
-        if (viewMode.value === 'source') {
-          lastEmitted.value = next;
-          return;
-        }
-        const editor = getInstance();
-        if (!editor) {
-          pendingExternal.value = next;
-          return;
-        }
-        pendingExternal.value = null;
-        lastEmitted.value = next;
-        editor.action(replaceAll(next));
-      },
-    );
-
-    // Re-seed Milkdown with the current markdown when returning to Rendered, so
-    // any edits made in Source mode (incl. the frontmatter YAML) are re-parsed.
-    watch(viewMode, (mode) => {
-      if (mode !== 'rendered') return;
+    function syncRichText() {
       const editor = getInstance();
-      if (!editor) return;
-      editor.action(replaceAll(lastEmitted.value));
+      if (!editor || richTextMarkdown === markdown.value) return;
+      const next = markdown.value;
+      replacingRichText = true;
+      try {
+        editor.action(replaceAll(next));
+        richTextMarkdown = next;
+      } finally {
+        replacingRichText = false;
+      }
+    }
+
+    watch(() => props.externalValue.value, (next) => {
+      if (next === markdown.value) return;
+      markdown.value = next;
+      if (viewMode.value === 'rendered') syncRichText();
     });
 
-    // Flush a buffered external update once Milkdown finishes init.
-    watch(
-      loading,
-      (isLoading) => {
-        if (isLoading) return;
-        if (pendingExternal.value === null) return;
-        const editor = getInstance();
-        if (!editor) return;
-        const next = pendingExternal.value;
-        pendingExternal.value = null;
-        if (next === lastEmitted.value) return;
-        lastEmitted.value = next;
-        editor.action(replaceAll(next));
-      },
-      { immediate: true },
-    );
+    // An external update can arrive while Milkdown is still initializing.
+    watch(loading, (isLoading) => {
+      if (!isLoading && viewMode.value === 'rendered') syncRichText();
+    });
+
+    function toggleView(mode: 'rendered' | 'source') {
+      if (mode === 'rendered') syncRichText();
+      viewMode.value = mode;
+    }
+
+    watch(() => props.sourceToggle, (enabled) => {
+      if (!enabled && viewMode.value === 'source') toggleView('rendered');
+    });
 
     // Sync readonly → editor view
     watch(
@@ -467,12 +464,6 @@ const EditorImpl = defineComponent({
       },
     );
 
-    // The placeholder is shown by the Toolbar (which owns the writing-area
-    // DOM) as a muted overlay of the shared markdown viewer. It must appear
-    // only while the document is empty. `lastEmitted` already tracks the
-    // current markdown (updated by the markdownUpdated listener and the
-    // external-sync watch), so emptiness is a pure read of it — reading it
-    // here makes this render reactive to every content change.
     return () =>
       h(Toolbar, {
         readonly: props.readonly,
@@ -490,18 +481,13 @@ const EditorImpl = defineComponent({
         embeds: props.embeds,
         editorGroupId: props.editorGroupId,
         flavor: props.flavor,
-        isEmpty: lastEmitted.value.trim() === '',
+        isEmpty: markdown.value.trim() === '',
+        editorState: editorState.value,
         sourceToggle: props.sourceToggle,
         viewMode: viewMode.value,
-        sourceValue: lastEmitted.value,
-        onToggleView: (mode: 'rendered' | 'source') => {
-          viewMode.value = mode;
-        },
-        onSourceInput: (md: string) => {
-          if (md === lastEmitted.value) return;
-          lastEmitted.value = md;
-          props.onMarkdownChange(md);
-        },
+        sourceValue: markdown.value,
+        onToggleView: toggleView,
+        onSourceInput: publishMarkdown,
       });
   },
 });
@@ -529,6 +515,7 @@ const Toolbar = defineComponent({
     pickImage: { type: Function as PropType<ImagePicker | undefined>, default: undefined },
     embeds: { type: Object as PropType<EmbedRegistry | undefined>, default: undefined },
     isEmpty: { type: Boolean, default: false },
+    editorState: { type: Object as PropType<EditorState>, default: undefined },
     sourceToggle: { type: Boolean, default: false },
     viewMode: { type: String as PropType<'rendered' | 'source'>, default: 'rendered' },
     sourceValue: { type: String, default: '' },
@@ -541,6 +528,14 @@ const Toolbar = defineComponent({
   },
   setup(props) {
     const [, getInstance] = useInstance();
+    // Translations ship in `i18n/messages.ts`; English is the inline fallback.
+    const { t } = useI18n();
+    const modeLabels = computed(() => ({
+      source: t('coar.markdownEditor.mode.source', undefined, 'Source'),
+      rendered: t('coar.markdownEditor.mode.rendered', undefined, 'Rendered'),
+      editSource: t('coar.markdownEditor.mode.editSource', undefined, 'Edit source'),
+      showRendered: t('coar.markdownEditor.mode.showRendered', undefined, 'Show rendered'),
+    }));
     const editorGroup = inject(MARKDOWN_EDITOR_GROUP_KEY, undefined);
     const rootEl = ref<HTMLElement | null>(null);
     const presentation = useCompactPresentationContext(() => rootEl.value);
@@ -602,7 +597,6 @@ const Toolbar = defineComponent({
     const dialog = useDialog();
     let colorPickerRef: OverlayRef | null = null;
     let tablePickerRef: OverlayRef | null = null;
-    const active = ref<ActiveState>({ ...emptyActive });
 
     function call<T>(cmd: CmdDef<T>) {
       if (props.readonly) return;
@@ -611,8 +605,6 @@ const Toolbar = defineComponent({
       editor.action((ctx) => {
         ctx.get(commandsCtx).call(cmd.command.key, cmd.payload);
       });
-      // Re-read active state after the command runs (toggles flip immediately).
-      updateActiveState();
     }
 
     /**
@@ -640,7 +632,6 @@ const Toolbar = defineComponent({
         view.dispatch(view.state.tr.replaceSelectionWith(node).scrollIntoView());
         view.focus();
       });
-      updateActiveState();
     }
 
     // Set the alignment of the WHOLE column the cursor is in. Milkdown's
@@ -691,7 +682,6 @@ const Toolbar = defineComponent({
         });
         if (tr.docChanged) view.dispatch(tr);
       });
-      updateActiveState();
     }
 
     // Delete the whole table: select every cell, then delete the selection —
@@ -705,7 +695,6 @@ const Toolbar = defineComponent({
         commands.call(selectTableCommand.key);
         commands.call(deleteSelectedCellsCommand.key);
       });
-      updateActiveState();
     }
 
     // List toggle: pure decision in `decideListToggleAction`, dispatch happens here.
@@ -793,7 +782,6 @@ const Toolbar = defineComponent({
         }
       });
       closeColorPicker();
-      updateActiveState();
     }
 
     function toggleColorPicker(triggerEl: HTMLElement | null) {
@@ -840,7 +828,6 @@ const Toolbar = defineComponent({
       editor.action((ctx) => {
         ctx.get(commandsCtx).call(insertTableCommand.key, { row: rows, col: cols });
       });
-      updateActiveState();
     }
 
     // Insert Table button → grid size picker (Teleported overlay anchored to the
@@ -987,90 +974,82 @@ const Toolbar = defineComponent({
       });
     }
 
-    function updateActiveState() {
-      const editor = getInstance();
-      if (!editor) return;
-      try {
-        editor.action((ctx) => {
-          const view = ctx.get(editorViewCtx);
-          const state: EditorState = view.state;
-          const { from, to, empty, $from } = state.selection;
-          const storedMarks = state.storedMarks;
-          const next: ActiveState = { ...emptyActive };
+    const active = computed<ActiveState>(() => {
+      const state = props.editorState;
+      if (!state) return emptyActive;
+      const { from, to, empty, $from } = state.selection;
+      const storedMarks = state.storedMarks;
+      const next: ActiveState = { ...emptyActive };
 
-          // Mark active: collapsed → use storedMarks/cursor marks; range → rangeHasMark
-          const checkMark = (name: string) => {
-            const type = state.schema.marks[name];
-            if (!type) return false;
-            if (empty) {
-              const marks = storedMarks ?? $from.marks();
-              return type.isInSet(marks) != null;
-            }
-            return state.doc.rangeHasMark(from, to, type);
-          };
-          next.strong = checkMark('strong');
-          next.emphasis = checkMark('emphasis');
-          next.strike_through = checkMark('strike_through');
-          next.inlineCode = checkMark('inlineCode');
+      // Mark active: collapsed → use storedMarks/cursor marks; range → rangeHasMark
+      const checkMark = (name: string) => {
+        const type = state.schema.marks[name];
+        if (!type) return false;
+        if (empty) {
+          const marks = storedMarks ?? $from.marks();
+          return type.isInSet(marks) != null;
+        }
+        return state.doc.rangeHasMark(from, to, type);
+      };
+      next.strong = checkMark('strong');
+      next.emphasis = checkMark('emphasis');
+      next.strike_through = checkMark('strike_through');
+      next.inlineCode = checkMark('inlineCode');
 
-          // Read the text-color mark's color attr from the cursor (collapsed)
-          // or from the first occurrence in the range. We don't try to detect
-          // mixed colors — the picker's "active" indicator just shows the
-          // color the user would replace with another click.
-          const colorType = state.schema.marks['text_color'];
-          if (colorType) {
-            const findColor = (): string | null => {
-              if (empty) {
-                const marks = storedMarks ?? $from.marks();
-                const m = marks.find((mk) => mk.type === colorType);
-                const c = typeof m?.attrs['color'] === 'string' ? m.attrs['color'] : null;
-                return c ? sanitizeColor(c) : null;
-              }
-              let found: string | null = null;
-              state.doc.nodesBetween(from, to, (node) => {
-                if (found) return false;
-                const m = node.marks.find((mk) => mk.type === colorType);
-                if (m) {
-                  const c = typeof m.attrs['color'] === 'string' ? m.attrs['color'] : null;
-                  found = c ? sanitizeColor(c) : null;
-                }
-                return found === null;
-              });
-              return found;
-            };
-            next.text_color = findColor();
+      // Read the text-color mark's color attr from the cursor (collapsed)
+      // or from the first occurrence in the range. We don't try to detect
+      // mixed colors — the picker's "active" indicator just shows the
+      // color the user would replace with another click.
+      const colorType = state.schema.marks['text_color'];
+      if (colorType) {
+        const findColor = (): string | null => {
+          if (empty) {
+            const marks = storedMarks ?? $from.marks();
+            const m = marks.find((mk) => mk.type === colorType);
+            const c = typeof m?.attrs['color'] === 'string' ? m.attrs['color'] : null;
+            return c ? sanitizeColor(c) : null;
           }
-
-          // Walk ancestors for block-level node detection
-          for (let d = $from.depth; d > 0; d--) {
-            const node = $from.node(d);
-            const name = node.type.name;
-            if (name === 'bullet_list') next.bullet_list = true;
-            else if (name === 'ordered_list') next.ordered_list = true;
-            else if (name === 'blockquote') next.blockquote = true;
-            else if (name === 'heading') next.heading = (node.attrs.level as number) ?? null;
-            else if (name === 'table') next.table = true;
-            else if (name === 'table_cell' || name === 'table_header') {
-              // GFM stores per-column alignment on the cell's `alignment` attr.
-              const align = node.attrs.alignment;
-              if (align === 'left' || align === 'center' || align === 'right') {
-                next.cell_alignment = align;
-              }
-            } else if (name === 'code_block') next.code_block = true;
-            else if (name === 'list_item') {
-              next.list_item_depth += 1;
-              // Task list = list_item with the `checked` attr set (true or false).
-              // Plain bullet/ordered items have checked == null.
-              if (node.attrs.checked != null) next.task_list = true;
+          let found: string | null = null;
+          state.doc.nodesBetween(from, to, (node) => {
+            if (found) return false;
+            const m = node.marks.find((mk) => mk.type === colorType);
+            if (m) {
+              const c = typeof m.attrs['color'] === 'string' ? m.attrs['color'] : null;
+              found = c ? sanitizeColor(c) : null;
             }
-          }
-
-          active.value = next;
-        });
-      } catch {
-        active.value = { ...emptyActive };
+            return found === null;
+          });
+          return found;
+        };
+        next.text_color = findColor();
       }
-    }
+
+      // Walk ancestors for block-level node detection
+      for (let d = $from.depth; d > 0; d--) {
+        const node = $from.node(d);
+        const name = node.type.name;
+        if (name === 'bullet_list') next.bullet_list = true;
+        else if (name === 'ordered_list') next.ordered_list = true;
+        else if (name === 'blockquote') next.blockquote = true;
+        else if (name === 'heading') next.heading = (node.attrs.level as number) ?? null;
+        else if (name === 'table') next.table = true;
+        else if (name === 'table_cell' || name === 'table_header') {
+          // GFM stores per-column alignment on the cell's `alignment` attr.
+          const align = node.attrs.alignment;
+          if (align === 'left' || align === 'center' || align === 'right') {
+            next.cell_alignment = align;
+          }
+        } else if (name === 'code_block') next.code_block = true;
+        else if (name === 'list_item') {
+          next.list_item_depth += 1;
+          // Task list = list_item with the `checked` attr set (true or false).
+          // Plain bullet/ordered items have checked == null.
+          if (node.attrs.checked != null) next.task_list = true;
+        }
+      }
+
+      return next;
+    });
 
     // Click on the area's padding (i.e. outside any text) should focus the editor
     // and place the cursor at the end of the document — natural editor behaviour.
@@ -1161,9 +1140,6 @@ const Toolbar = defineComponent({
     }
 
     function onSelectionChange() {
-      // Active state is updated via PM's `selectionUpdated` listener (registered
-      // in onMounted) — reading PM state here would be one click stale because
-      // browser selectionchange fires *before* PM dispatches its transaction.
       if (props.readonly || props.toolbarMode === 'fixed' || props.toolbarMode === 'external') {
         floatingVisible.value = false;
         return;
@@ -1208,52 +1184,6 @@ const Toolbar = defineComponent({
       }
     }
 
-    // PM dispatches its selection-update transaction *after* the browser's
-    // selectionchange event, so reading view.state from selectionchange gives
-    // stale data (one click behind). Hook PM's own listener to read the fresh
-    // state synchronously after every transaction.
-    // Track our specific listener so HMR/re-mounts don't accumulate dead
-    // closures in the ListenerManager (it has no remove API).
-    let myListener: (() => void) | null = null;
-
-    function registerPmListener(retries = 20) {
-      const editor = getInstance();
-      if (!editor) {
-        if (retries > 0) setTimeout(() => registerPmListener(retries - 1), 50);
-        return;
-      }
-      try {
-        editor.action((ctx) => {
-          const mgr = ctx.get(listenerCtx);
-          // selectionUpdated is dispatched from the plugin's `state.apply`,
-          // which runs *before* view.state is committed. Defer one microtask
-          // so updateActiveState reads the freshly-committed state — otherwise
-          // active flags lag one click behind.
-          myListener = () => queueMicrotask(updateActiveState);
-          mgr.selectionUpdated(myListener);
-        });
-      } catch {
-        if (retries > 0) setTimeout(() => registerPmListener(retries - 1), 50);
-      }
-    }
-
-    function unregisterPmListener() {
-      if (!myListener) return;
-      const editor = getInstance();
-      if (!editor) return;
-      try {
-        editor.action((ctx) => {
-          const mgr = ctx.get(listenerCtx);
-          const arr = mgr.listeners.selectionUpdated;
-          const idx = arr.indexOf(myListener!);
-          if (idx >= 0) arr.splice(idx, 1);
-        });
-      } catch {
-        /* editor may already be gone */
-      }
-      myListener = null;
-    }
-
     let unregisterEditorGroup: (() => void) | undefined;
     let toolbarMounted = false;
 
@@ -1271,7 +1201,6 @@ const Toolbar = defineComponent({
       toolbarMounted = true;
       document.addEventListener('selectionchange', onSelectionChange);
       document.addEventListener('mousedown', onDocMouseDown, true);
-      registerPmListener();
       syncEditorGroupRegistration(props.toolbarMode);
     });
     watch(
@@ -1284,7 +1213,6 @@ const Toolbar = defineComponent({
       toolbarMounted = false;
       document.removeEventListener('selectionchange', onSelectionChange);
       document.removeEventListener('mousedown', onDocMouseDown, true);
-      unregisterPmListener();
       unregisterEditorGroup?.();
       closeColorPicker();
     });
@@ -1592,8 +1520,9 @@ const Toolbar = defineComponent({
         const isSource = props.viewMode === 'source';
         items.push(
           h(CoarSidebarItem, {
+            key: 'source-toggle',
             icon: isSource ? 'eye' : 'code',
-            label: isSource ? 'Rendered' : 'Source',
+            label: isSource ? modeLabels.value.rendered : modeLabels.value.source,
             active: isSource,
             onClick: () => props.onToggleView?.(isSource ? 'rendered' : 'source'),
           }),
@@ -2001,12 +1930,10 @@ const Toolbar = defineComponent({
                     key: 'source-corner',
                     class: 'coar-md-source-corner',
                     type: 'button',
-                    title: isSource ? 'Show rendered' : 'Edit source',
-                    'aria-label': isSource ? 'Show rendered' : 'Edit source',
-                    onMousedown: (e: MouseEvent) => {
-                      e.preventDefault();
-                      props.onToggleView?.(isSource ? 'rendered' : 'source');
-                    },
+                    title: isSource ? modeLabels.value.showRendered : modeLabels.value.editSource,
+                    'aria-label': isSource ? modeLabels.value.showRendered : modeLabels.value.editSource,
+                    onMousedown: (e: MouseEvent) => e.preventDefault(),
+                    onClick: () => props.onToggleView?.(isSource ? 'rendered' : 'source'),
                   },
                   [h(CoarIcon, { name: isSource ? 'eye' : 'code', size: 's' })],
                 )
