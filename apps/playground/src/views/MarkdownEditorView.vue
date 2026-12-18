@@ -46,8 +46,14 @@ This page renders the **packaged** \`<CoarMarkdownEditor>\` component (extracted
 - **Bold**, *italic*, ~~strikethrough~~
 - <span style="color: #dc2626">Text color</span> via the palette button — try <span style="color: #2563eb">a swatch</span> or <span style="color: rgb(22, 163, 74)">custom hex/rgb</span>
 - Lists (ordered and unordered)
-- [Links](https://example.com)
+- [Map](https://example.com/map)
 - \`inline code\`
+
+## Itinerary
+
+3. Open the [Map](https://example.com/map).
+
+4. Choose a route.
 
 ## GFM Table
 
