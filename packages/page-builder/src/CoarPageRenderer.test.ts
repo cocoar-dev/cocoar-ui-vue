@@ -5,6 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import CoarPageRenderer from './CoarPageRenderer.vue';
 import type { ActionProps, ElementNode, PageNode } from './schema';
 import { usePageElement } from './elements/usePageElement';
+import { setElementQuickProperty } from './pageCode';
 
 let warnSpy: MockInstance;
 beforeEach(() => {
@@ -1651,4 +1652,36 @@ describe('CoarPageRenderer — initialValues', () => {
   });
 });
 
+describe('CoarPageRenderer — panel values in Element Code', () => {
+  const field = setElementQuickProperty(
+    setElementQuickProperty(undefined, 'props.label', 'Email'), 'validation.required', true,
+  );
+  const schema = {
+    id: 'root', type: 'page', children: [
+      { id: 'f', type: 'text-input', name: 'email', props: { label: 'New field' }, elementCode: field },
+      { id: 'b', type: 'button', name: 'send', props: { label: 'Send', action: 'send', validates: true } },
+    ],
+  } as unknown as PageNode;
 
+  it('shows and enforces them from the first render, without a page code runtime', async () => {
+    const send = vi.fn();
+    const wrapper = mount(CoarPageRenderer, { props: { schema, actions: { send } } });
+    expect(wrapper.text()).toContain('Email');
+    expect(wrapper.text()).not.toContain('New field');
+
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(send).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('This field is required');
+  });
+
+  it('prefers the result of the runtime, which includes custom code', () => {
+    const wrapper = mount(CoarPageRenderer, {
+      props: {
+        schema,
+        pageCodeValues: { nodes: { f: { props: { label: 'Work email' } } }, state: {}, actionIds: [] },
+      },
+    });
+    expect(wrapper.text()).toContain('Work email');
+  });
+});

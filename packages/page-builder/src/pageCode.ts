@@ -483,14 +483,41 @@ export function normalizePageCodeOutput(
   return { nodes, state, actionIds }
 }
 
-/** Applies one already-sanitized atomic result while preserving tree identity. */
+/**
+ * What the Properties-Panel assignments of a node set, read from its code
+ * instead of running it. The Worker runs the same assignments before custom
+ * code, so its result only adds what custom code changes.
+ */
+function quickPropertyPatch(node: PageNode): Partial<PageCodeElementDraft> | undefined {
+  const isPage = node.type === 'page'
+  const source = isPage ? (node as PageRootNode).rootCode : (node as ElementNode).elementCode
+  if (!source) return undefined
+  const groups: Record<string, Record<string, unknown>> = {}
+  for (const [path, value] of Object.entries(readElementQuickProperties(source))) {
+    const [group, key] = path.split('.') as [string, string]
+    if (FORBIDDEN_KEYS.has(key) || (isPage && group !== 'style')) continue
+    groups[group] = { ...groups[group], [key]: value }
+  }
+  const element = node as ElementNode
+  const patch: Partial<PageCodeElementDraft> = {}
+  if (groups.props) patch.props = { ...element.props, ...groups.props }
+  if (groups.style) patch.style = { ...node.style, ...groups.style } as NodeStyle
+  if (groups.validation) patch.validation = { ...element.validation, ...groups.validation } as FieldValidation
+  return Object.keys(patch).length > 0 ? patch : undefined
+}
+
+/**
+ * The document as its code configures it. A node without a result from the
+ * Worker (not started yet, no runtime, faulty custom code) gets its
+ * Properties-Panel values. Nodes that code does not touch keep their identity.
+ */
 export function applyPageCodeValues(schema: PageNode, values?: PageCodeRuntimeValues): PageNode {
-  if (!values) return schema
   const walk = (node: PageNode): PageNode => {
-    const patch = values.nodes[node.id]
-    const children = 'children' in node && Array.isArray(node.children)
-      ? node.children.map(walk)
-      : undefined
+    const patch = values?.nodes[node.id] ?? quickPropertyPatch(node)
+    let children = 'children' in node && Array.isArray(node.children) ? node.children : undefined
+    const nextChildren = children?.map(walk)
+    if (nextChildren?.some((child, index) => child !== children![index])) children = nextChildren
+    else if (!patch) return node
     if (node.type === 'page') {
       const root = node as PageRootNode
       return {

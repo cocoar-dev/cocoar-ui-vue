@@ -5,7 +5,7 @@ import { build } from 'vite'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import CoarPageRenderer from '../CoarPageRenderer.vue'
-import { constrainElementCode, setElementQuickProperty } from '../pageCode'
+import { applyPageCodeValues, constrainElementCode, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode'
 import type { PageConfig, PageNode } from '../schema'
 import type { ActionValues } from '../context'
 import { definePageRuntimeHost, type PageRuntimeHost } from './PageRuntimeHost'
@@ -148,15 +148,51 @@ describe('usePageCodeRuntime', () => {
   ])('keeps the other elements working when the code of one %s', async (_label, faulty, phase) => {
     const { wrapper, runtime } = await render(pageOf([
       heading('before', 'BEFORE'),
-      { id: 'bad', type: 'paragraph', name: 'bad', props: { text: 'fallback' }, elementCode: code(faulty) },
+      {
+        id: 'bad', type: 'paragraph', name: 'bad', props: { text: 'static' },
+        elementCode: setElementQuickProperty(code(faulty), 'props.text', 'panel value'),
+      },
       heading('after', 'AFTER'),
     ]))
     expect(wrapper.text()).toContain('BEFORE')
-    expect(wrapper.text()).toContain('fallback')
+    expect(wrapper.text()).toContain('panel value')
     expect(wrapper.text()).toContain('AFTER')
     expect(runtime.pageCodeErrors.value).toEqual([
       { nodeId: 'bad', code: 'element', phase, message: expect.any(String) },
     ])
+  })
+
+  it('gives panel values the same result before and after the worker ran', async () => {
+    const assign = (values: Record<string, unknown>) => Object.entries(values)
+      .reduce<string | undefined>((source, [path, value]) => setElementQuickProperty(source, path, value), undefined)
+    const schema = pageOf([
+      {
+        id: 'f', type: 'text-input', name: 'f', props: { label: 'static', placeholder: 'kept' },
+        style: { width: '10px', padding: '4px' }, responsive: { tablet: { width: '20px' } }, validation: { minLength: 3 },
+        elementCode: assign({
+          'props.label': { source: 'translation', key: 'f.label', fallback: 'Name' },
+          'props.disabled': false,
+          'style.width': '240px',
+          'validation.required': true,
+        }),
+      },
+    ], { rootCode: setPageRootQuickProperty(undefined, 'style.gap', '40px') })
+    const { runtime } = await render(schema)
+
+    const before = applyPageCodeValues(schema) as unknown as { style: object; children: object[] }
+    const after = applyPageCodeValues(schema, runtime.pageCodeValues.value) as unknown as typeof before
+    expect(before.style).toEqual({ gap: '40px' })
+    expect(before.style).toEqual(after.style)
+    expect(before.children[0]).toMatchObject({
+      props: { label: { key: 'f.label', fallback: 'Name' }, placeholder: 'kept', disabled: false },
+      style: { width: '240px', padding: '4px' },
+      responsive: { tablet: { width: '20px' } },
+      validation: { minLength: 3, required: true },
+    })
+    // The worker leaves optional parts of a translation out or undefined; both mean the same.
+    expect(JSON.parse(JSON.stringify(before.children[0]))).toMatchObject(JSON.parse(JSON.stringify({
+      ...after.children[0], bindings: undefined, visibleWhen: undefined,
+    })))
   })
 
   it('clears an error once the code runs again', async () => {
