@@ -297,8 +297,9 @@ let valuesBaseline: ActionValues = {};
 
 function initValues() {
   // Runtime configuration may change on every keystroke. It must never reset
-  // the value model; structural schema/defaults remain the initialization base.
-  const defaults = collectDefaults(baseRenderSchema.value);
+  // the value model: only the document, `initialValues` and `reset()` get here.
+  // Defaults that Element Code has already computed count like authored ones.
+  const defaults = collectDefaults(renderSchema.value);
   if (props.initialValues) {
     const names = new Set<string>();
     collectFieldNames(baseRenderSchema.value, names);
@@ -358,6 +359,24 @@ function shallowEqual(a?: ActionValues, b?: ActionValues): boolean {
 
 initValues();
 watch(() => props.schema, initValues, { deep: false });
+
+/**
+ * Element Code computes its `defaultValue` after the form was initialized. Take
+ * it over for fields that still hold their default; what the user entered or
+ * the host supplied through `initialValues` stays.
+ */
+watch(renderSchema, (schema) => {
+  let changed = false;
+  for (const [name, value] of Object.entries(collectDefaults(schema))) {
+    if (props.initialValues && name in props.initialValues) continue;
+    if (sameValue(value, valuesBaseline[name])) continue;
+    if (!sameValue(values.value[name], valuesBaseline[name])) continue;
+    valuesBaseline[name] = value;
+    values.value[name] = value;
+    changed = true;
+  }
+  if (changed) emit('update:values', visibleValues());
+});
 // Guarded by VALUE, not reference: an inline `:initial-values="{ … }"` literal
 // mints a new object on every parent render — a value-identical replacement
 // must not wipe the user's in-progress input. Compared over the keys the form

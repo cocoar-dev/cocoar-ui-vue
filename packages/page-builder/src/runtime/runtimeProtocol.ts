@@ -73,6 +73,21 @@ export function cloneRuntimeValue(value: unknown): RuntimeValue {
   return copy(value, 0);
 }
 
+/** Deep equality of two data-only values. */
+export function runtimeValuesEqual(left: RuntimeValue, right: RuntimeValue): boolean {
+  if (Object.is(left, right)) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+      left.every((entry, index) => runtimeValuesEqual(entry, right[index]));
+  }
+  const leftEntries = Object.entries(left);
+  const rightEntries = Object.entries(right);
+  return leftEntries.length === rightEntries.length && leftEntries.every(([key, value]) =>
+    Object.hasOwn(right, key) && runtimeValuesEqual(value, right[key]),
+  );
+}
+
 export type RuntimePath = string[];
 
 export interface RuntimeStatePatch {
@@ -141,6 +156,14 @@ export type RuntimeReactiveUpdate =
       durationMs: number;
     }
   | {
+      /** The binding threw. It has no value until a change of its dependencies makes it succeed. */
+      kind: 'binding-error';
+      id: string;
+      error: string;
+      dependencies: RuntimePath[];
+      durationMs: number;
+    }
+  | {
       kind: 'resource';
       id: string;
       state: RuntimeResourceState;
@@ -153,12 +176,19 @@ export interface RuntimeBootstrapMetrics {
   lockdownMs: number;
 }
 
+/** A script or binding whose source did not compile. The others stay usable. */
+export interface RuntimeDefinitionFailure {
+  id: string;
+  error: string;
+}
+
 export interface RuntimeInitializationMetrics {
   compartmentMs: number;
   compileMs: number;
   scriptCount: number;
   bindingCount: number;
   resourceCount: number;
+  failures: RuntimeDefinitionFailure[];
 }
 
 export interface RuntimeStateUpdateMetrics {

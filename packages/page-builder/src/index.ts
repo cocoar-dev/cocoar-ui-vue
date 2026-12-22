@@ -123,6 +123,7 @@ export {
   type RuntimeBindingDefinition,
   type RuntimeBootstrapMetrics,
   type RuntimeDefinition,
+  type RuntimeDefinitionFailure,
   type RuntimeEndowmentDescriptor,
   type RuntimeEndowmentGrants,
   type RuntimeInitializationMetrics,
@@ -139,6 +140,7 @@ export {
 } from './runtime/runtimeProtocol';
 export {
   usePageCodeRuntime,
+  type PageCodeError,
   type PageCodeRuntimeOptions,
 } from './runtime/usePageCodeRuntime';
 export {

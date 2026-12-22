@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import CoarPageBuilder from './CoarPageBuilder.vue';
 import type { PageConfig, PageNode } from './schema';
+import { constrainElementCode, elementBindingId } from './pageCode';
+import type { PageRuntimeHost } from './runtime/PageRuntimeHost';
+import type { RuntimeReactiveUpdate } from './runtime/runtimeProtocol';
 
 /**
  * The documented host pattern: bind an initially-empty ref, load the schema
@@ -425,5 +428,41 @@ describe('CoarPageBuilder — preview initial values', () => {
     const page = wrapper.find('.pb-builder__preview-pane .pb-page');
     expect((page.find('input[type="text"]').element as HTMLInputElement).value).toBe('second');
     expect((page.find('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe('CoarPageBuilder — code errors', () => {
+  it('reports code that does not work as a finding of its element', async () => {
+    vi.stubGlobal('Worker', class {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let publish: (update: RuntimeReactiveUpdate) => void = () => {};
+    const session = {
+      isAvailable: true,
+      subscribe: (listener: typeof publish) => { publish = listener; },
+      initialize: async () => ({ failures: [{ id: elementBindingId('a'), error: 'Unexpected token' }] }),
+      invoke: async () => ({ value: {}, durationMs: 0 }),
+      setState: async () => publish({
+        kind: 'binding-error', id: elementBindingId('b'), error: 'name of undefined', dependencies: [], durationMs: 0,
+      }),
+      dispose: () => {},
+    };
+    const heading = (id: string) => ({
+      id, type: 'heading', name: id, props: { text: id, level: 1 }, elementCode: constrainElementCode(),
+    });
+    const wrapper = mount(CoarPageBuilder, {
+      props: {
+        modelValue: { id: 'root', type: 'page', children: [heading('a'), heading('b')] } as PageNode,
+        authoringMode: 'code',
+        previewRuntimeHost: { createSession: () => session } as unknown as PageRuntimeHost,
+      },
+    });
+
+    await vi.waitFor(() => expect(wrapper.emitted('findings')?.at(-1)?.[0]).toEqual([
+      { nodeId: 'a', field: 'code', severity: 'error', message: 'Element Code does not compile: Unexpected token' },
+      { nodeId: 'b', field: 'code', severity: 'warning', message: 'Element Code failed: name of undefined' },
+    ]));
+    wrapper.unmount();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

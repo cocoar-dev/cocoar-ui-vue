@@ -459,6 +459,16 @@ route unknown action ids through `runtime.runPageAction`. If no host is passed,
 the package uses a no-capability host: there is no ambient `fetch`, `window`, DOM
 or application API inside tenant code.
 
+Code that fails affects its own element only: the element renders without its
+code, and everything else keeps working. `runtime.pageCodeErrors` lists the
+current failures (`nodeId`, `code`, `phase`, `message`) for logging; the Builder
+shows them as findings of the element.
+
+Synchronous code is ended after one second, and the page then renders its static
+values. An action may wait for a host method for as long as the method takes, so
+bound slow requests in the host (`withRuntimeEndowmentContext()` provides an
+`AbortSignal`). Fields and context keep updating the page meanwhile.
+
 The consuming Vite build emits the SES runtime as a same-origin
 `pageScriptRuntime.worker-<hash>.js` module asset. Keep the document CSP free of
 `unsafe-eval`; see `IDP_INTEGRATION.md` for the Worker-response CSP requirement.
