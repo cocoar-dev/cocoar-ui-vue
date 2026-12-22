@@ -13,7 +13,7 @@ import { useI18n, useLocalization } from '@cocoar/vue-localization';
 import { CURRENT_PAGE_SCHEMA_VERSION, type ElementNode, type PageBreakpoint, type PageNode, type PageRootNode, type PageConfig, type RuntimeExpressionValues, type PageCompositionReference } from './schema';
 import type { CoarScriptEditorExtraLib } from '@cocoar/vue-script-editor';
 import type { PageCodeRuntimeValues } from './pageCode';
-import { usePageCodeRuntime } from './runtime/usePageCodeRuntime';
+import { usePageCodeRuntime, type PageCodeError } from './runtime/usePageCodeRuntime';
 import type { PageRuntimeHost } from './runtime/PageRuntimeHost';
 import { PAGE_BREAKPOINT_WIDTHS, breakpointForWidth } from './responsive';
 import { usePageBuilder } from './builder/usePageBuilder';
@@ -186,7 +186,9 @@ watch(model, (next) => {
   builder.replaceSchema(normalizedFromModel(raw as PageNode));
 });
 
-const findings = useAuthoringFindings(builder.schema, configRef);
+// Filled by the preview runtime below: only running the code tells whether it works.
+const codeFindings = ref<AuthoringFinding[]>([]);
+const findings = useAuthoringFindings(builder.schema, configRef, codeFindings);
 
 // Every schema mutation produces a fresh array, so identity alone would emit on
 // each keystroke. Hosts get the list only when its CONTENT moves.
@@ -413,6 +415,21 @@ const previewRuntime = usePageCodeRuntime({
   enabled: hasEffectivePreviewContract,
   runtimeHost: props.previewRuntimeHost,
 });
+const CODE_NAMES: Record<PageCodeError['code'], string> = {
+  element: 'Element Code',
+  root: 'Page Code',
+  state: 'Page State',
+  runtime: 'Page runtime',
+};
+watch(previewRuntime.pageCodeErrors, (errors) => {
+  codeFindings.value = errors.map((error) => ({
+    nodeId: error.nodeId,
+    field: 'code',
+    // A failing run can also come from the sample context, so it does not count as an error.
+    severity: error.phase === 'run' && error.code !== 'runtime' ? 'warning' : 'error',
+    message: `${CODE_NAMES[error.code]} ${error.phase === 'compile' ? 'does not compile' : 'failed'}: ${error.message}`,
+  }));
+}, { immediate: true });
 const effectivePreviewPageCodeValues = computed(() => hasEffectivePreviewContract.value
   ? previewRuntime.pageCodeValues.value
   : undefined);

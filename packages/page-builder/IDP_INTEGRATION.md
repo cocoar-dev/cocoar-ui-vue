@@ -225,6 +225,16 @@ Auth Customization Lab is the executable reference wiring. Each composable
 instance creates an isolated SES Worker session. Pages never share script
 globals or Page State. Unmounting the owning Vue component disposes the session.
 
+Code that fails affects its own element only: the element renders without its
+code, and everything else keeps working. The composable's `pageCodeErrors` lists the
+current failures (`nodeId`, `code`, `phase`, `message`) for logging; the Builder
+shows them as findings of the element.
+
+Synchronous code is ended after one second, and the page then renders its static
+values. An action may wait for a host method for as long as the method takes, so
+bound slow requests in the host (`withRuntimeEndowmentContext()` provides an
+`AbortSignal`). Fields and context keep updating the page meanwhile.
+
 ## 6. Keep navigation and authentication as host actions
 
 Page documents may configure presentation, validation, element actions and

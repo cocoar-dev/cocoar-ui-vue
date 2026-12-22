@@ -34,6 +34,8 @@ export interface AuthoringFinding {
 export function useAuthoringFindings(
   schema: Ref<PageNode>,
   config: Ref<PageConfig | undefined>,
+  /** Findings from outside the document walk, such as the errors of a running preview. */
+  additional?: Readonly<Ref<readonly AuthoringFinding[]>>,
 ) {
   // Runs in component setup, so the inject inside resolves normally.
   const elements = useMergedElements(config);
@@ -491,6 +493,7 @@ export function useAuthoringFindings(
       out.push({ nodeId, field: issue.field, severity: 'error', message: issue.message });
     }
 
+    out.push(...(additional?.value ?? []));
     return out;
   });
 

@@ -41,6 +41,30 @@ test.describe('PageBuilder element code authoring', () => {
     expect(passwordWidth).toBe(240)
   })
 
+  test('enables the button when the browser fills username and password together (#122)', async ({ page }) => {
+    await page.goto('/page-builder')
+    const builder = page.locator('.pb-builder')
+    await builder.getByRole('tab', { name: 'Preview', exact: true }).click()
+    const preview = builder.getByRole('tabpanel', { name: 'Preview' })
+    await expect(preview.getByText('Runtime items: 1', { exact: true })).toBeVisible()
+    const submit = preview.getByRole('button', { name: 'Sign in', exact: true })
+    await expect(submit).toBeDisabled()
+
+    // Two input events whose Vue updates run separately, but before the next timer.
+    const username = await preview.getByRole('textbox', { name: 'Username' }).elementHandle()
+    const password = await preview.getByRole('textbox', { name: 'Password' }).elementHandle()
+    await page.evaluate(async (inputs) => {
+      const fill = (input: unknown, value: string) => {
+        (input as HTMLInputElement).value = value
+        ;(input as HTMLInputElement).dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      fill(inputs[0], 'alice')
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve()
+      fill(inputs[1], 'secret123')
+    }, [username, password])
+    await expect(submit).toBeEnabled()
+  })
+
   test('keeps the Properties panel structural in code mode', async ({ page }) => {
     await page.goto('/page-builder')
     const builder = page.locator('.pb-builder')

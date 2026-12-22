@@ -58,7 +58,16 @@ export interface RuntimeInvocation<T extends RuntimeValue = RuntimeValue> {
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
-  timeout: ReturnType<typeof setTimeout>;
+  timeoutMs: number;
+  timeout?: ReturnType<typeof setTimeout>;
+  /** Host calls in flight for this invocation. Their duration belongs to the host, not to the script. */
+  hostCalls: number;
+}
+
+/** The request behind an endowment call of a script invocation; undefined for a resource. */
+function invocationRequestId(ownerId: string): number | undefined {
+  const match = /^invoke:(\d+)$/.exec(ownerId);
+  return match ? Number(match[1]) : undefined;
 }
 
 const FORBIDDEN_ENDOWMENT_MEMBERS = new Set(['__proto__', 'prototype', 'constructor']);
@@ -174,6 +183,11 @@ export class PageScriptRuntime {
     );
   }
 
+  /**
+   * `timeoutMs` limits the script itself. While it waits for a host method the
+   * limit is suspended, and it starts anew when the method settles: a slow
+   * request is the host's to bound, a script that never yields still ends.
+   */
   invoke<T extends RuntimeValue = RuntimeValue>(
     scriptId: string,
     input: unknown,
@@ -234,18 +248,40 @@ export class PageScriptRuntime {
     if (this.stopped) return Promise.reject(new Error('Script runtime is not available.'));
     const requestId = this.nextRequestId++;
     return new Promise<T>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this.pending.delete(requestId);
-        this.terminate(`Script runtime exceeded its ${timeoutMs} ms limit.`);
-        reject(new Error(`Script runtime exceeded its ${timeoutMs} ms limit.`));
-      }, timeoutMs);
-      this.pending.set(requestId, {
+      // First: a value the boundary refuses rejects this request only.
+      const message = createMessage(requestId);
+      const request: PendingRequest = {
         resolve: resolve as (value: unknown) => void,
         reject,
-        timeout,
-      });
-      this.worker.postMessage(createMessage(requestId));
+        timeoutMs,
+        hostCalls: 0,
+      };
+      this.pending.set(requestId, request);
+      this.startRequestTimeout(request);
+      this.worker.postMessage(message);
     });
+  }
+
+  private startRequestTimeout(request: PendingRequest) {
+    // terminate() rejects every pending request, this one included.
+    request.timeout = setTimeout(
+      () => this.terminate(`Script runtime exceeded its ${request.timeoutMs} ms limit.`),
+      request.timeoutMs,
+    );
+  }
+
+  private hostCallStarted(ownerId: string) {
+    const request = this.pending.get(invocationRequestId(ownerId) ?? -1);
+    if (!request) return;
+    request.hostCalls += 1;
+    clearTimeout(request.timeout);
+  }
+
+  private hostCallEnded(ownerId: string) {
+    const request = this.pending.get(invocationRequestId(ownerId) ?? -1);
+    if (!request) return;
+    request.hostCalls -= 1;
+    if (request.hostCalls === 0) this.startRequestTimeout(request);
   }
 
   private settle(requestId: number, value: unknown, error?: string) {
@@ -333,6 +369,7 @@ export class PageScriptRuntime {
 
     const controller = new AbortController();
     this.endowmentCalls.set(message.callId, controller);
+    this.hostCallStarted(message.ownerId);
     try {
       const context: RuntimeEndowmentContext = {
         signal: controller.signal,
@@ -341,16 +378,18 @@ export class PageScriptRuntime {
         pageId: this.context.pageId,
         tenantId: this.context.tenantId,
       };
-      const value = isContextualMethod(method)
+      // Copied before the call is closed, so that a value the boundary refuses
+      // still answers the script, with an error.
+      const value = cloneRuntimeValue(isContextualMethod(method)
         ? await method.invoke(context, ...message.args)
-        : await Reflect.apply(method, endowment, message.args);
+        : await Reflect.apply(method, endowment, message.args));
       if (this.endowmentCalls.get(message.callId) !== controller) return;
       this.endowmentCalls.delete(message.callId);
       this.worker.postMessage({
         type: 'endowment-result',
         callId: message.callId,
         ok: true,
-        value: cloneRuntimeValue(value),
+        value,
       } satisfies MainToRuntimeMessage);
     } catch (error) {
       if (this.endowmentCalls.get(message.callId) !== controller) return;
@@ -361,6 +400,8 @@ export class PageScriptRuntime {
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       } satisfies MainToRuntimeMessage);
+    } finally {
+      this.hostCallEnded(message.ownerId);
     }
   }
 

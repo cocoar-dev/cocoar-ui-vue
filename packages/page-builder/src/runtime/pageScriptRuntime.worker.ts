@@ -3,6 +3,7 @@ import type {
   MainToRuntimeMessage,
   RuntimeBindingDefinition,
   RuntimeDefinition,
+  RuntimeDefinitionFailure,
   RuntimeEndowmentDescriptor,
   RuntimeEndowmentGrants,
   RuntimePath,
@@ -15,7 +16,7 @@ import type {
   RuntimeToMainMessage,
   RuntimeValue,
 } from './runtimeProtocol';
-import { cloneRuntimeValue } from './runtimeProtocol';
+import { cloneRuntimeValue, runtimeValuesEqual } from './runtimeProtocol';
 
 type ScriptEndowments = Readonly<Record<string, unknown>>;
 type ScriptFunction = (input: RuntimeValue, endowments?: ScriptEndowments) => unknown;
@@ -245,20 +246,6 @@ function scopeSnapshot(): RuntimeValue {
   return scope;
 }
 
-function runtimeValuesEqual(left: RuntimeValue, right: RuntimeValue): boolean {
-  if (Object.is(left, right)) return true;
-  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
-  if (Array.isArray(left) || Array.isArray(right)) {
-    return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
-      left.every((entry, index) => runtimeValuesEqual(entry, right[index]));
-  }
-  const leftEntries = Object.entries(left);
-  const rightEntries = Object.entries(right);
-  return leftEntries.length === rightEntries.length && leftEntries.every(([key, value]) =>
-    Object.hasOwn(right, key) && runtimeValuesEqual(value, right[key]),
-  );
-}
-
 function emitUpdate(update: RuntimeReactiveUpdate) {
   post({ type: 'reactive-update', update });
 }
@@ -352,10 +339,28 @@ function evaluateResourceInputs(resource: ResourceRuntime, snapshot: RuntimeValu
 function evaluateBinding(binding: BindingRuntime, snapshot: RuntimeValue) {
   const started = performance.now();
   const tracked = createTrackingScope(snapshot);
-  const value = cloneRuntimeValue(binding.evaluate(tracked.scope));
+  let value: RuntimeValue;
+  let failure: string | undefined;
+  try {
+    value = cloneRuntimeValue(binding.evaluate(tracked.scope));
+  } catch (error) {
+    // One faulty binding must not keep the others from running.
+    failure = errorMessage(error);
+  }
+  // Also after a failure: what it read up to there is what can make it succeed.
   binding.dependencies = tracked.dependencies();
   binding.hasRun = true;
   activeMetrics?.evaluatedBindings.push(binding.definition.id);
+  if (failure !== undefined) {
+    emitUpdate({
+      kind: 'binding-error',
+      id: binding.definition.id,
+      error: failure,
+      dependencies: binding.dependencies,
+      durationMs: performance.now() - started,
+    });
+    return;
+  }
   emitUpdate({
     kind: 'binding',
     id: binding.definition.id,
@@ -475,6 +480,10 @@ async function initialize(
 
     const compileStarted = performance.now();
     const ids = new Set<string>();
+    const bindingIds = new Set(definitions
+      .filter((definition) => definition.kind === 'binding')
+      .map((definition) => definition.id));
+    const failures: RuntimeDefinitionFailure[] = [];
     const nextScripts = new Map<string, ScriptFunction>();
     const nextBindings = new Map<string, BindingRuntime>();
     const nextResources = new Map<string, ResourceRuntime>();
@@ -513,12 +522,16 @@ async function initialize(
     for (const definition of definitions) {
       assertDefinitionId(definition.id, ids);
       if (definition.kind === 'binding') {
-        nextBindings.set(definition.id, {
-          definition,
-          evaluate: compileFunction<ScopeFunction>(compartment, definition.id, definition.source),
-          dependencies: [],
-          hasRun: false,
-        });
+        try {
+          nextBindings.set(definition.id, {
+            definition,
+            evaluate: compileFunction<ScopeFunction>(compartment, definition.id, definition.source),
+            dependencies: [],
+            hasRun: false,
+          });
+        } catch (error) {
+          failures.push({ id: definition.id, error: errorMessage(error) });
+        }
       } else if (definition.kind === 'resource') {
         nextResources.set(definition.id, {
           definition,
@@ -535,10 +548,14 @@ async function initialize(
         });
       } else {
         const script = definition as RuntimeScriptDefinition;
-        nextScripts.set(
-          script.id,
-          compileFunction<ScriptFunction>(compartment, script.id, script.source),
-        );
+        try {
+          nextScripts.set(
+            script.id,
+            compileFunction<ScriptFunction>(compartment, script.id, script.source),
+          );
+        } catch (error) {
+          failures.push({ id: script.id, error: errorMessage(error) });
+        }
       }
     }
 
@@ -546,7 +563,7 @@ async function initialize(
       if (!ids.has(definitionId)) {
         throw new Error(`Endowments were granted to unknown definition "${definitionId}".`);
       }
-      if (grantedEndowments.length > 0 && nextBindings.has(definitionId)) {
+      if (grantedEndowments.length > 0 && bindingIds.has(definitionId)) {
         throw new Error(`Bindings cannot receive host endowments ("${definitionId}").`);
       }
     }
@@ -567,6 +584,7 @@ async function initialize(
         scriptCount: scripts.size,
         bindingCount: bindings.size,
         resourceCount: resources.size,
+        failures,
       },
     });
   } catch (error) {
