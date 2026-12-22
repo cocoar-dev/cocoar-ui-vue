@@ -80,7 +80,9 @@ describe('complete preset boundary contract', () => {
     };
     const { execPath } = await import(/* @vite-ignore */ processModule) as { execPath: string };
     const directory = decodeURIComponent(import.meta.url)
-      .replace(/^file:\/\//, '').replace(/\/[^/]*$/, '');
+      .replace(/^file:\/\//, '')
+      .replace(/^\/([A-Za-z]:)/, '$1')
+      .replace(/\/[^/]*$/, '');
     expect(() => execFileSync(execPath, [
       '--experimental-strip-types', `${directory}/../../scripts/write-role-input-defaults.mjs`, '--check',
     ])).not.toThrow();
