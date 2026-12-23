@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { apcaContrast, APCA_TEXT_ON_THRESHOLD } from '../../../packages/ui/src/theme/color-contrast';
 import { COLOR_PALETTES } from '../../../packages/ui/src/theme/palette-inputs';
+import { viteFsUrl } from './helpers';
 
-const stateUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts')}`;
+const stateUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts'));
 const hues = ['#334155', '#15803d', '#be185d', '#facc15', '#1183cd'];
 const roles = ['accent', 'success', 'error', 'warning', 'info'] as const;
 

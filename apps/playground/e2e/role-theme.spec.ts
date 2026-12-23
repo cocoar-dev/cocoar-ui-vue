@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
+import { viteFsUrl } from './helpers';
 
-const themeUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts')}`;
-const compactUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/compact-theme.ts')}`;
+const themeUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts'));
+const compactUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/compact-theme.ts'));
 
 for (const outerMobile of [false, true]) {
   test(`explicit theme roles survive scheme, mobile and reset boundaries (outer mobile=${outerMobile}) @touch`, async ({ page }) => {

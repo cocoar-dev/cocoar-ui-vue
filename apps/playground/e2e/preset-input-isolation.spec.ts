@@ -1,7 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { resolve } from 'node:path';
+import { viteFsUrl } from './helpers';
 
-const themeDirectory = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme')}`;
+const themeDirectory = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme'));
 
 async function settled(surface: Locator): Promise<Buffer> {
   let previous = await surface.screenshot({ animations: 'disabled', caret: 'hide' });

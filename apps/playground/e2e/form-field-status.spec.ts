@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { viteFsUrl } from './helpers';
 
 // Phase 3.3 of .alta/plans/2026-12-14-calm-workspace.md: CoarFormField
 // `statusTrigger="click"`. The red icon sits before the label, the label moves a little,
@@ -12,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const evidence = process.env.SURFACE_EVIDENCE;
 const repo = resolve(import.meta.dirname, '../../..');
-const fs = (path: string) => `/@fs${resolve(repo, path)}`;
+const fs = (path: string) => viteFsUrl(resolve(repo, path));
 const stateUrl = fs('packages/ui/src/components/theme-editor/theme-editor-state.ts');
 const probeUrl = fs('apps/playground/e2e/fixtures/form-field-status-probe.ts');
 
