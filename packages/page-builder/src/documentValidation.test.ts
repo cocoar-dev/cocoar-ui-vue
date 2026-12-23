@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validatePageDocument } from './documentValidation'
 import type { PageConfig, PageNode } from './schema'
+import { setElementQuickProperty } from './pageCode'
 
 const config: PageConfig = {
   allowedElements: ['heading', 'repeat', 'checkbox'],
@@ -11,6 +12,19 @@ describe('runtime document activation', () => {
   it('accepts a contracted document', () => {
     const schema = { id: 'root', type: 'page', children: [{ id: 'warning', type: 'heading', name: 'warning', props: { text: 'Warning' } }] } as PageNode
     expect(validatePageDocument(schema, config)).toEqual({ valid: true, issues: [] })
+  })
+
+  it('checks a data source set in the panel like an authored one', () => {
+    const withSource = (path: string) => ({
+      id: 'root', type: 'page', children: [{
+        id: 'r', type: 'repeat', name: 'items', props: { contextPath: '', keyPath: 'id' }, children: [],
+        elementCode: setElementQuickProperty(undefined, 'props.contextPath', path),
+      }],
+    }) as unknown as PageNode
+    expect(validatePageDocument(withSource('items'), config).valid).toBe(true)
+    expect(validatePageDocument(withSource('secret'), config).issues).toEqual([
+      expect.objectContaining({ field: 'props.contextPath', message: expect.stringContaining('secret') }),
+    ])
   })
 
   it('rejects missing required nodes and unknown repeat paths', () => {

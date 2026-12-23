@@ -3,6 +3,7 @@ import { defineComponent, ref } from 'vue';
 import { useAuthoringFindings } from './useAuthoringFindings';
 import type { PageConfig, PageNode } from '../schema';
 import { elementNameBase } from './nodeDefaults';
+import { constrainElementCode, setElementQuickProperty } from '../pageCode';
 
 function validate(schema: PageNode, config?: PageConfig) {
   return useAuthoringFindings(ref(schema), ref(config)).findings.value;
@@ -32,6 +33,19 @@ describe('useAuthoringFindings', () => {
       { id: 'b', type: 'button', props: { label: 'Go', action: 'go' } },
     ]));
     expect(issues).toEqual([]);
+  });
+
+  it('judges values set in the panel like authored ones', () => {
+    const config: PageConfig = { availableActions: [{ id: 'go', label: 'Go' }] };
+    const button = (elementCode?: string) => page([
+      { id: 'b', type: 'button', props: { label: 'Go' }, elementCode } as PageNode,
+      { id: 'i', type: 'image', props: { assetId: '' }, elementCode: setElementQuickProperty(undefined, 'props.assetId', 'logo') } as PageNode,
+    ]);
+    const messages = (elementCode?: string) => validate(button(elementCode), config).map((issue) => issue.message);
+    expect(messages()).toEqual([expect.stringContaining('has no Action')]);
+    expect(messages(setElementQuickProperty(undefined, 'props.action', 'go'))).toEqual([]);
+    expect(messages(setElementQuickProperty(undefined, 'props.action', 'other'))).toEqual([expect.stringContaining('"other" is not in')]);
+    expect(messages(constrainElementCode('defineElement({ actions: { async click(element, page, action) { page.state.n = 1 } } })'))).toEqual([]);
   });
 
   it('warns that a size on the page root is ignored', () => {

@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useI18n } from '@cocoar/vue-localization';
 import {
   CoarButton,
   CoarFormField,
-  CoarSelect,
   CoarTextInput,
-  type CoarSelectOption,
 } from '@cocoar/vue-ui';
 import type { ActionProps, ElementNode, PageNode } from '../../schema';
 import { isBindableActionValueField, isJsonSafeActionValue, isSafeActionValueField } from '../../actionValues';
-import { BUILDER_CONFIG } from '../builderContext';
 import BuilderFxButton from '../BuilderFxButton.vue';
+import ActionField from './ActionField.vue';
 
 type ActionNode = ElementNode<string, ActionProps>;
 
@@ -21,29 +19,6 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const config = inject(BUILDER_CONFIG);
-
-const actionOptions = computed<CoarSelectOption<string>[] | null>(() => {
-  const list = config?.value?.availableActions;
-  if (!list?.length) return null;
-  const seen = new Set<string>();
-  const options: CoarSelectOption<string>[] = [
-    { value: '', label: t('coar.pageBuilder.props.none', undefined, '— none') },
-  ];
-  for (const action of list) {
-    if (seen.has(action.id)) continue;
-    seen.add(action.id);
-    options.push({ value: action.id, label: action.label });
-  }
-  const current = props.node.props.action;
-  if (current && !seen.has(current)) {
-    options.push({
-      value: current,
-      label: t('coar.pageBuilder.props.notConfigured', { id: current }, '{id} (not configured)'),
-    });
-  }
-  return options;
-});
 
 interface ValueRow {
   id: number;
@@ -239,20 +214,9 @@ function updateDynamicField(value: string) {
       :label="t('coar.pageBuilder.props.action', undefined, 'Action')"
       :hint="t('coar.pageBuilder.props.actionHint', undefined, 'Matched against the actions map at render time')"
     >
-      <CoarSelect
-        v-if="actionOptions"
-        size="s"
-        :model-value="props.node.props.action ?? ''"
-        :options="actionOptions"
-        @update:model-value="(value) => props.patch({ props: { action: (value as string) || undefined } } as Partial<PageNode>)"
-      />
-      <CoarTextInput
-        v-else
-        data-testid="action-id"
-        size="s"
-        :model-value="props.node.props.action ?? ''"
-        placeholder="e.g. auth:set-language"
-        @update:model-value="(value) => props.patch({ props: { action: value || undefined } } as Partial<PageNode>)"
+      <ActionField
+        :action="props.node.props.action"
+        @update:action="(action) => props.patch({ props: { action } } as Partial<PageNode>)"
       />
     </CoarFormField>
 

@@ -4,7 +4,8 @@ import { CoarIcon, type CoreIconName } from '@cocoar/vue-ui';
 import { useI18n } from '@cocoar/vue-localization';
 import { isElementAllowed, type PageNode } from '../schema';
 import { resolveNodeRuntime } from '../runtimeBindings';
-import { BUILDER_API, BUILDER_CONFIG, BUILDER_RUNTIME, BUILDER_FINDINGS } from './builderContext';
+import { BUILDER_API, BUILDER_CONFIG, BUILDER_FINDINGS, BUILDER_PAGE_CODE_VALUES, BUILDER_RUNTIME } from './builderContext';
+import { applyPageCodeValues } from '../pageCode';
 import { useMergedElements } from '../elements/useMergedElements';
 import { useBuilderDnd } from './useBuilderDnd';
 import type { NodePath } from './operations';
@@ -24,10 +25,12 @@ const { t } = useI18n();
 const builder = inject(BUILDER_API)!;
 const config = inject(BUILDER_CONFIG);
 const runtime = inject(BUILDER_RUNTIME);
+const pageCodeValues = inject(BUILDER_PAGE_CODE_VALUES);
 const findings = inject(BUILDER_FINDINGS);
 const dnd = useBuilderDnd();
 const elements = useMergedElements(config);
-const authoredNode = computed(() => resolveNodeRuntime(props.node, runtime?.value ?? { config: config?.value }));
+/** The node as the canvas shows it, so that both name it alike. */
+const authoredNode = computed(() => resolveNodeRuntime(applyPageCodeValues(props.node, pageCodeValues?.value), runtime?.value ?? { config: config?.value }));
 
 /** This node's registry definition (undefined for `page` and unknown types). */
 const def = computed(() => elements.value[props.node.type]);
@@ -107,7 +110,7 @@ const nodeLabel = computed(() => {
     return t('coar.pageBuilder.type.page', undefined, 'Page');
   }
   if (n.type === 'stack') {
-    return (n.props as { direction?: string } | undefined)?.direction === 'row'
+    return (n.style?.direction ?? (n.props as { direction?: string } | undefined)?.direction) === 'row'
       ? t('coar.pageBuilder.outline.row', undefined, 'Row')
       : t('coar.pageBuilder.outline.column', undefined, 'Column');
   }

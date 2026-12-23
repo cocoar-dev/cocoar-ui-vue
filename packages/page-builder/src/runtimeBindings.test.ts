@@ -48,6 +48,16 @@ describe('safe runtime bindings', () => {
     expect((resolveNodeRuntime(node, runtime) as ElementNode).props.text).toBe('Fallback copy')
   })
 
+  it('finds page texts without configured languages, as the Builder writes them', () => {
+    const binding = { source: 'translation', key: 'page.title.text', fallback: 'Heading' } as const
+    const translations = { en: { 'page.title.text': 'Welcome' } }
+    expect(resolvePropertyBinding(binding, { translations })).toBe('Welcome')
+    expect(resolvePropertyBinding(binding, { translations, locale: 'de' })).toBe('Welcome')
+    expect(resolvePropertyBinding(binding, {
+      translations: { de: { 'page.title.text': 'Willkommen' } }, config: { locales: [{ id: 'de', label: 'Deutsch' }] },
+    })).toBe('Willkommen')
+  })
+
   it('rejects undeclared item properties', () => {
     expect(resolvePropertyBinding({ source: 'item', path: 'label' }, {
       item: { label: 'Allowed', secret: 'Hidden' }, allowedItemPaths: new Set(['label']),

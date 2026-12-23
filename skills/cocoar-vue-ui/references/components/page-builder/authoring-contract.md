@@ -99,7 +99,7 @@ through the runtime, not by eye.
 |---|---|
 | `id` | Canvas / Outline, builder-assigned — **named exception** |
 | `style` | Element Code (`element.style`), Quick Properties for the common keys |
-| `responsive` | Element Code (`element.responsive`) — **no Quick Property**, see gaps |
+| `responsive` | Element Code (`element.responsive`) — no Quick Property. Setting a style in the panel means one value for every breakpoint, so it replaces the document's overrides of that property |
 | `composition`, `compositionOrigins` | Compositions library — **named exception** |
 
 `NodeStyle` in full: presentation (`surface`, `foreground`, `borderTone`,
@@ -241,6 +241,17 @@ screen — enforces it where activation happens. The IDP contract already puts
 publication behind trusted server validation; that check runs on the document
 about to go live and cannot be reached from the browser.
 
+### The panel shows the important properties, not all
+
+A Quick Property exists for what most authors set on most pages: texts, the
+level of a heading, the options of a choice, the image and its alternative
+text, the action of a button or link, the data source of a repeater, `required`,
+`disabled` and the box geometry. Everything else — conditions, default values,
+the remaining props and rules — is set in Element Code. A list of every property
+would bury the ones that matter.
+
+**Cost:** a rarely used property needs the code editor and its IntelliSense.
+
 ### Token-backed style keys are code-only
 
 `surface`, `radius`, `elevation` and the typography keys have no Quick
@@ -254,19 +265,10 @@ Element Code still writes them, so nothing is out of reach.
 
 These violate the rules and are not exceptions.
 
-### Blocking the removal of properties mode
-
-| Gap | Evidence | Consequence |
-|---|---|---|
-| `visibleWhen` has no code-mode control | The Visibility section is legacy-only | Conditions become text-only. Acceptable under rule 1, but it is the single most-used non-style property. |
-| Element inspectors are legacy-only | Only `visual-markup` sets `inspectorInCodeMode` | Every per-element prop not covered by a Quick Property becomes text-only: `heading.level`, `note.variant`, `otp.length`, `select.options`, `button.icon`/`validates`/`default`, `image.alt`/`assetId`, `repeat.*`, action wiring. |
-
 ### Renderer beyond the builder
 
 | Gap | Evidence | Consequence |
 |---|---|---|
-| `repeat.maxItems` is not authorable anywhere | Renderer clamps to it (default 100, ceiling 500); no inspector field | A list longer than 100 items truncates and the author cannot say otherwise |
-| `repeat.itemAlias` is not authorable | Only read, to label the binding picker | Cosmetic; the alias is stuck at its default |
 | `feedback.emptyText` exists in the schema and nothing reads it | Neither renderer nor inspector | Dead field: implement it or remove it |
 
 ### Rule 2

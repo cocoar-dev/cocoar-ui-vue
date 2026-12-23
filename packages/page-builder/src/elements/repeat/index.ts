@@ -14,7 +14,7 @@ export const repeatElement = definePageElement<RepeatNode['props']>({
     inspector: RepeatInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.repeat', fallback: 'Repeat data' },
     quickProperties: [
-      quick.direction, quick.gap, box.paddingBox,
+      quick.contextArray, quick.direction, quick.gap, box.paddingBox,
       quick.size, box.widthBox, box.heightBox, quick.overflow, quick.hidden,
     ],
   },

@@ -14,7 +14,7 @@ export const imageElement = definePageElement<ImageNode['props']>({
     inspector: ImageInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.image', fallback: 'Image' },
     quickProperties: [
-      quick.size, box.widthBox, box.heightBox, quick.overflow, quick.hidden,
+      quick.asset, quick.alt, quick.size, box.widthBox, box.heightBox, quick.overflow, quick.hidden,
     ],
   },
 });

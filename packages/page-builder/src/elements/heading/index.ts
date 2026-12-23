@@ -10,7 +10,7 @@ export const headingElement = definePageElement<HeadingNode['props']>({
     label: { key: 'coar.pageBuilder.type.heading', fallback: 'Heading' },
     icon: 'heading',
     defaults: () => ({ text: 'Heading', level: 2 }),
-    quickProperties: [quick.text, quick.width, quick.hidden],
+    quickProperties: [quick.text, quick.level, quick.width, quick.hidden],
     preview: HeadingPreview,
     inspector: HeadingInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.heading', fallback: 'Heading' },

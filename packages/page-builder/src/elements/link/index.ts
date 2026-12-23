@@ -11,7 +11,7 @@ export const linkElement = definePageElement<LinkNode['props']>({
     label: { key: 'coar.pageBuilder.type.link', fallback: 'Link' },
     icon: 'link',
     defaults: () => ({ label: 'Link' }),
-    quickProperties: [quick.label, quick.width, quick.hidden],
+    quickProperties: [quick.label, quick.action, quick.width, quick.hidden],
     preview: LinkPreview,
     inspector: LinkInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.link', fallback: 'Link' },
