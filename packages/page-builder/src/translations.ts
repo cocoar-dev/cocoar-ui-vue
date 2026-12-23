@@ -1,5 +1,6 @@
 import { interpolate } from '@cocoar/vue-localization'
 import type {
+  PageConfig,
   PageTranslations,
   TranslationBinding,
 } from './schema'
@@ -26,6 +27,15 @@ export function translation(
     ...(params ? { params } : {}),
     ...(fallback !== undefined ? { fallback } : {}),
   }
+}
+
+/**
+ * The language the page's own texts are written in. The Builder stores texts
+ * under it and the renderer falls back to it, so both must use this rule: an
+ * application without configured languages writes and reads `en`.
+ */
+export function defaultPageLocale(config: PageConfig | undefined): string {
+  return config?.defaultLocale ?? config?.locales?.[0]?.id ?? 'en'
 }
 
 function localeCandidates(locale?: string, defaultLocale?: string): string[] {

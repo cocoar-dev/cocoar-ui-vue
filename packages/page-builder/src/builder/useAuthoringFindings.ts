@@ -8,6 +8,7 @@ import { useMergedElements } from '../elements/useMergedElements';
 import { isFieldCompatible } from '../elements/fieldContract';
 import { validatePageDocument } from '../documentValidation';
 import { isValidElementName } from './nodeDefaults';
+import { applyPageCodeValues, elementCodeHasClickAction } from '../pageCode';
 
 export type FindingSeverity = 'warning' | 'error';
 
@@ -41,6 +42,8 @@ export function useAuthoringFindings(
   const elements = useMergedElements(config);
 
   const findings = computed<AuthoringFinding[]>(() => {
+    // Values set in the panel live in the code; judge the document with them applied.
+    const page = applyPageCodeValues(schema.value);
     const out: AuthoringFinding[] = [];
     const namedElements: Array<{ node: PageNode; name: string }> = [];
     const namedFields: Array<{ node: PageNode; name: string }> = [];
@@ -81,9 +84,9 @@ export function useAuthoringFindings(
         for (const child of current.children) indexBindingScope(child, nextRepeat);
       }
     };
-    indexBindingScope(schema.value);
+    indexBindingScope(page);
 
-    walk(schema.value, (n) => {
+    walk(page, (n) => {
       if (n.type !== 'page') {
         const name = (n as ElementNode).name;
         if (typeof name === 'string' && isUnsafeFieldName(name)) {
@@ -163,7 +166,9 @@ export function useAuthoringFindings(
         const actionProps = (n as ElementNode<string, ActionProps>).props;
         const action = actionProps.action;
         const label = def.builder?.label.fallback ?? n.type;
-        if (!action) {
+        if (!action && elementCodeHasClickAction((n as ElementNode).elementCode ?? '')) {
+          // Its click code is the action.
+        } else if (!action) {
           out.push({
             nodeId: n.id,
             field: 'action',

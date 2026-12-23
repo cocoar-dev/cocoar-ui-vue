@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
+import { CoarSelect } from '@cocoar/vue-ui';
 import { mount } from '@vue/test-utils';
 import CoarPageBuilder from '../CoarPageBuilder.vue';
-import type { PageNode } from '../schema';
-import { DEFAULT_ELEMENT_CODE, setElementQuickProperty } from '../pageCode';
+import type { ElementNode, PageConfig, PageNode } from '../schema';
+import { DEFAULT_ELEMENT_CODE, constrainElementCode, readElementQuickProperties, setElementQuickProperty } from '../pageCode';
 
 /**
  * Quick Properties sit next to the canvas and are read as a description of what
@@ -11,14 +12,14 @@ import { DEFAULT_ELEMENT_CODE, setElementQuickProperty } from '../pageCode';
  * them contradict it: a node hidden on Compact and revealed on Desktop read
  * "Hidden = on" while sitting plainly visible in front of the author.
  */
-function mountBuilder(schema: PageNode) {
+function mountBuilder(schema: PageNode, config?: PageConfig) {
   const Host = defineComponent({
     components: { CoarPageBuilder },
     setup() {
       const model = ref<PageNode | undefined>(schema);
-      return { model };
+      return { model, config };
     },
-    template: '<div style="height: 600px"><CoarPageBuilder v-model="model" authoring-mode="code" /></div>',
+    template: '<div style="height: 600px"><CoarPageBuilder v-model="model" :config="config" authoring-mode="code" /></div>',
   });
   return mount(Host);
 }
@@ -115,7 +116,7 @@ describe('Quick Properties — responsive resolution', () => {
     expect(row.find('.pb-props__quick-from').exists()).toBe(false);
   });
 
-  it('an explicit Quick Property assignment still wins over the cascade', async () => {
+  it('shows the override that wins over an assignment in an older document, and replaces it on edit', async () => {
     const wrapper = mountBuilder({
       id: 'r',
       type: 'page',
@@ -132,9 +133,116 @@ describe('Quick Properties — responsive resolution', () => {
     await nextTick();
     await selectLastNode(wrapper);
 
-    const row = quickRow(wrapper, 'Hidden')!;
-    expect((row.get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true);
-    // The assignment applies everywhere, so there is no override to point at.
-    expect(row.find('.pb-props__quick-from').exists()).toBe(false);
+    const row = () => quickRow(wrapper, 'Hidden')!;
+    const box = () => row().get('input[type="checkbox"]');
+    expect((box().element as HTMLInputElement).checked).toBe(false);
+    expect(row().find('.pb-props__quick-from').text()).toBe('Desktop');
+
+    await box().setValue(true);
+    await nextTick();
+    expect((box().element as HTMLInputElement).checked).toBe(true);
+    expect(row().find('.pb-props__quick-from').exists()).toBe(false);
+    expect((wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!.responsive).toBeUndefined();
+  });
+});
+
+describe('Quick Properties — one value for every breakpoint', () => {
+  it('replaces only the overrides of the edited property, in one history step', async () => {
+    const wrapper = mountBuilder({
+      id: 'r', type: 'page', children: [{
+        id: 'h', type: 'heading', name: 'title', props: { text: 'Hello', level: 2 },
+        responsive: { tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } },
+      }],
+    } as unknown as PageNode);
+    await nextTick();
+    await selectLastNode(wrapper);
+    const node = () => (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
+
+    await quickRow(wrapper, 'Width')!.get('input').setValue('240px');
+    await nextTick();
+    expect(readElementQuickProperties(node().elementCode)).toMatchObject({ 'style.width': '240px' });
+    expect(node().responsive).toEqual({ desktop: { gap: '4px' } });
+
+    await wrapper.get('button[title^="Undo"]').trigger('click');
+    await nextTick();
+    expect(node().elementCode).toBeUndefined();
+    expect(node().responsive).toEqual({ tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } });
+  });
+});
+
+describe('Quick Properties — outline', () => {
+  it('names an element by the text set in the panel', async () => {
+    const wrapper = mountBuilder({
+      id: 'r', type: 'page', children: [{ id: 'h', type: 'heading', name: 'title', props: { text: 'Heading', level: 2 } }],
+    } as unknown as PageNode);
+    await nextTick();
+    await selectLastNode(wrapper);
+    await quickRow(wrapper, 'Text')!.get('input').setValue('Welcome');
+    await nextTick();
+    expect(wrapper.findAll('.pb-tree-row').at(-1)!.text()).toContain('Welcome');
+  });
+});
+
+describe('Quick Properties — element content', () => {
+  const config: PageConfig = {
+    availableActions: [{ id: 'auth:login', label: 'Log in' }],
+    contextFields: [{ path: 'orders', type: 'array' }, { path: 'user.name', type: 'string' }],
+    pickAsset: async () => 'logo-1',
+  };
+
+  async function edit(node: Record<string, unknown>, hostConfig: PageConfig | undefined, label: string) {
+    const wrapper = mountBuilder(
+      { id: 'r', type: 'page', children: [{ id: 'n', name: 'n', ...node }] } as unknown as PageNode,
+      hostConfig,
+    );
+    await nextTick();
+    await selectLastNode(wrapper);
+    return {
+      row: quickRow(wrapper, label)!,
+      assigned: async () => {
+        await nextTick();
+        await nextTick();
+        const page = wrapper.vm.model as unknown as { children: ElementNode[] };
+        return readElementQuickProperties(page.children[0]!.elementCode);
+      },
+    };
+  }
+
+  it.each([
+    ['heading level as a number', { type: 'heading', props: { text: 'A', level: 2 } }, 'Level', 3, { 'props.level': 3 }],
+    ['action from the list of the host', { type: 'button', props: { label: 'A' } }, 'Action', 'auth:login', { 'props.action': 'auth:login' }],
+    ['array for a repeater', { type: 'repeat', props: {}, children: [] }, 'Data source', 'orders', { 'props.contextPath': 'orders' }],
+  ])('writes the %s', async (_name, node, label, value, expected) => {
+    const { row, assigned } = await edit(node, config, label);
+    const select = row.getComponent(CoarSelect);
+    expect(select.props('options')!.map((option: { value: unknown }) => option.value)).toContain(value);
+    expect(select.props('options')!.map((option: { value: unknown }) => option.value)).not.toContain('user.name');
+    select.vm.$emit('update:modelValue', value);
+    expect(await assigned()).toEqual(expected);
+  });
+
+  it('writes the options of a choice element', async () => {
+    const options = [{ value: 'a', label: 'A' }];
+    const { row, assigned } = await edit({ type: 'select', props: { options } }, undefined, 'Options');
+    await row.get('.pb-select-options__add').trigger('click');
+    expect(await assigned()).toEqual({ 'props.options': [...options, { value: 'option-2', label: 'Option 2' }] });
+  });
+
+  it('uses the asset picker of the host', async () => {
+    const { row, assigned } = await edit({ type: 'image', props: { assetId: '' } }, config, 'Image');
+    await row.get('button').trigger('click');
+    expect(await assigned()).toEqual({ 'props.assetId': 'logo-1' });
+  });
+
+  it('takes ids as text when the host offers no choices', async () => {
+    const { row, assigned } = await edit({ type: 'link', props: { label: 'A' } }, undefined, 'Action');
+    await row.get('input').setValue('open:help');
+    expect(await assigned()).toEqual({ 'props.action': 'open:help' });
+  });
+
+  it('says that click code takes the place of the action', async () => {
+    const elementCode = constrainElementCode('defineElement({ actions: { async click(element, page, action) { page.state.n = 1 } } })');
+    const { row } = await edit({ type: 'button', props: { label: 'A' }, elementCode }, config, 'Action');
+    expect(row.text()).toContain('click code');
   });
 });

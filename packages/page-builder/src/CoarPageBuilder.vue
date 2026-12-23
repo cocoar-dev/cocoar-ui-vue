@@ -49,6 +49,7 @@ import CoarPageRenderer from './CoarPageRenderer.vue';
 import type { ActionHandler } from './context';
 import type { ActionValues } from './context';
 import { isExpressionBinding } from './runtimeBindings';
+import { defaultPageLocale } from './translations';
 import type { NodePath } from './builder/operations';
 import type { PageCompositionRepository } from './compositions';
 import { usePageCompositions, type PageCompositionManagement } from './builder/usePageCompositions';
@@ -392,9 +393,7 @@ const previewViewportWidth = computed(() =>
 const effectivePreviewContext = computed(() => props.previewContext);
 const effectivePreviewLocale = computed(() => previewLocaleOverride.value || props.previewLocale);
 const effectiveAuthoringLocale = computed(() => effectivePreviewLocale.value
-  || props.config?.defaultLocale
-  || props.config?.locales?.[0]?.id
-  || 'en');
+  || defaultPageLocale(props.config));
 provide(BUILDER_LOCALE, {
   active: effectiveAuthoringLocale,
   setActive(locale) {

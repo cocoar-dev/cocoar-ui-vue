@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { CoarButton, CoarFormField, CoarIcon, CoarSelect, CoarTextInput, type CoarSelectOption } from '@cocoar/vue-ui'
 import type { ElementNode, PageNode, PageRootNode, PageTranslations } from '../schema'
 import { BUILDER_API, BUILDER_CONFIG, BUILDER_LOCALE } from './builderContext'
-import { isTranslationBinding } from '../translations'
+import { defaultPageLocale, isTranslationBinding } from '../translations'
 import { readElementQuickProperties } from '../pageCode'
 
 const props = defineProps<{ focusKey?: string }>()
@@ -31,10 +31,7 @@ const localeOptions = computed<CoarSelectOption<string>[]>(() => locales.value.m
   value: locale.id,
   label: locale.label,
 })))
-const activeLocale = computed(() => localeContext?.active.value
-  ?? config?.value?.defaultLocale
-  ?? locales.value[0]?.id
-  ?? 'en')
+const activeLocale = computed(() => localeContext?.active.value ?? defaultPageLocale(config?.value))
 
 function setLocale(value: string | null) {
   if (value) localeContext?.setActive(value)

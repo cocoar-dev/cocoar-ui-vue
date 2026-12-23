@@ -11,7 +11,7 @@ import type {
   RuntimeTemplate,
   PageTranslations,
 } from './schema'
-import { isTranslationBinding, resolveTranslation } from './translations'
+import { defaultPageLocale, isTranslationBinding, resolveTranslation } from './translations'
 
 const SAFE_SEGMENT = /^[A-Za-z_][A-Za-z0-9_-]*$/
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor'])
@@ -130,7 +130,7 @@ export function resolvePropertyBinding(binding: PropertyBinding, runtime: Runtim
       binding,
       runtime.translations,
       runtime.locale,
-      runtime.config?.defaultLocale,
+      defaultPageLocale(runtime.config),
       runtime.hostTranslation,
     )
   }
@@ -140,10 +140,10 @@ export function resolvePropertyBinding(binding: PropertyBinding, runtime: Runtim
         binding.template,
         runtime.translations,
         runtime.locale,
-        runtime.config?.defaultLocale,
+        defaultPageLocale(runtime.config),
         runtime.hostTranslation,
       )
-    : resolveLocalizedValue(binding.template, runtime.locale, runtime.config?.defaultLocale)
+    : resolveLocalizedValue(binding.template, runtime.locale, defaultPageLocale(runtime.config))
   const template = typeof rawTemplate === 'string' ? rawTemplate : ''
   return template.replace(/\{([A-Za-z_][A-Za-z0-9_-]*)\}/g, (match, name: string) => {
     const placeholder = binding.placeholders[name]
@@ -164,10 +164,10 @@ export function resolveNodeRuntime(node: PageNode, runtime: RuntimeResolutionCon
           value,
           runtime.translations,
           runtime.locale,
-          runtime.config?.defaultLocale,
+          defaultPageLocale(runtime.config),
           runtime.hostTranslation,
         )
-      : resolveLocalizedValue(value, runtime.locale, runtime.config?.defaultLocale)
+      : resolveLocalizedValue(value, runtime.locale, defaultPageLocale(runtime.config))
   }
   const assignBindingValue = (target: string, value: unknown) => {
     const actionValueTarget = /^actionValues\.([A-Za-z_][A-Za-z0-9_-]*)$/.exec(target)

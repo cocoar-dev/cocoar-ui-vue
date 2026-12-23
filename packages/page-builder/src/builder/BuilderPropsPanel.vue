@@ -22,7 +22,7 @@ import ActionPropsEditor from './props/ActionPropsEditor.vue';
 import { isExpressionBinding } from '../runtimeBindings';
 import { expressionLiteral } from './expressionAuthoring';
 import { collectElementNames, elementNameBase, uniqueElementName } from './nodeDefaults';
-import { readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
+import { elementCodeHasClickAction, readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
 import {
   PAGE_ROOT_QUICK_PROPERTIES,
   isQuickCompound,
@@ -31,7 +31,10 @@ import {
   type PageElementQuickProperty,
 } from '../elements/registry';
 import CompoundLengthProperty from './props/CompoundLengthProperty.vue';
-import { isTranslationBinding, pageTranslationTemplate, translation, translationKeyFor } from '../translations';
+import ActionField from './props/ActionField.vue';
+import AssetField from './props/AssetField.vue';
+import OptionsEditor, { type EditorOption } from './props/OptionsEditor.vue';
+import { defaultPageLocale, isTranslationBinding, pageTranslationTemplate, translation, translationKeyFor } from '../translations';
 import { isBindableActionValueField } from '../actionValues';
 
 defineOptions({ name: 'BuilderPropsPanel' });
@@ -130,6 +133,20 @@ function patchStyle(update: Partial<NodeStyle>) {
 }
 
 /**
+ * The selected node with its assigned style values. An assignment sets the
+ * base value; a breakpoint override of the document still wins over it.
+ */
+const styledNode = computed<Pick<PageNode, 'style' | 'responsive'> | null>(() => {
+  const current = pageNode.value ?? elementNode.value;
+  if (!current) return null;
+  const style: Record<string, unknown> = { ...current.style };
+  for (const [path, value] of Object.entries(quickPropertyValues.value)) {
+    if (path.startsWith('style.')) style[path.slice('style.'.length)] = value;
+  }
+  return { style: style as NodeStyle, responsive: current.responsive };
+});
+
+/**
  * Style values cascade mobile-first, so the BASE value is not what the canvas
  * shows once an override exists: a node hidden on Compact and revealed on
  * Desktop read as "hidden" while sitting plainly visible in front of the
@@ -137,8 +154,7 @@ function patchStyle(update: Partial<NodeStyle>) {
  * the canvas and the renderer use — so the field agrees with the canvas.
  */
 function documentStyleValue(key: keyof NodeStyle): unknown {
-  const current: Pick<PageNode, 'style' | 'responsive'> | null = pageNode.value ?? elementNode.value;
-  return current ? resolveNodeStyle(current, activeBreakpoint.value)[key] : undefined;
+  return styledNode.value ? resolveNodeStyle(styledNode.value, activeBreakpoint.value)[key] : undefined;
 }
 
 /**
@@ -148,9 +164,7 @@ function documentStyleValue(key: keyof NodeStyle): unknown {
  */
 function isBreakpointInherited(path: string): boolean {
   if (!path.startsWith('style.')) return false;
-  // An explicit assignment wins over the document at every breakpoint alike.
-  if (Object.prototype.hasOwnProperty.call(quickPropertyValues.value, path)) return false;
-  const current: Pick<PageNode, 'style' | 'responsive'> | null = pageNode.value ?? elementNode.value;
+  const current = styledNode.value;
   if (!current) return false;
   const key = path.slice('style.'.length) as keyof NodeStyle;
   return resolveNodeStyle(current, activeBreakpoint.value)[key] !== (current.style ?? {})[key];
@@ -179,8 +193,8 @@ function breakpointSourceLabel(path: string): string {
 
 function quickPropertyRawValue(property: PageElementQuickProperty): unknown {
   const authored = quickPropertyValues.value;
-  if (Object.prototype.hasOwnProperty.call(authored, property.path)) return authored[property.path];
   const [root, key] = property.path.split('.') as [string, string];
+  if (root !== 'style' && Object.prototype.hasOwnProperty.call(authored, property.path)) return authored[property.path];
   // No assignment yet: show the value the document already carries, so the
   // field reflects what the canvas renders instead of looking unset.
   if (pageNode.value) {
@@ -195,9 +209,7 @@ function quickPropertyRawValue(property: PageElementQuickProperty): unknown {
 }
 
 const activeBuilderLocale = computed(() => builderLocale?.active.value
-  ?? config?.value?.defaultLocale
-  ?? config?.value?.locales?.[0]?.id
-  ?? 'en');
+  ?? defaultPageLocale(config?.value));
 const pageTranslations = computed(() => builder.schema.value.type === 'page'
   ? (builder.schema.value as PageRootNode).translations ?? {}
   : {});
@@ -220,35 +232,67 @@ function quickPropertyValue(property: PageElementQuickProperty): unknown {
       pageTranslations.value,
       value.key,
       activeBuilderLocale.value,
-      config?.value?.defaultLocale,
+      defaultPageLocale(config?.value),
     ) ?? value.fallback ?? value.key;
   }
   return isLocalized(value) ? localizedText(value) : value;
 }
 
-function quickPropertyOptions(property: PageElementQuickProperty): CoarSelectOption<string>[] {
+function quickPropertyText(property: PageElementQuickProperty): string {
+  return String(quickPropertyValue(property) ?? '');
+}
+
+function quickSelectValue(property: PageElementQuickProperty): string | number {
+  const value = quickPropertyValue(property);
+  return typeof value === 'number' ? value : String(value ?? '');
+}
+
+function quickOptionList(property: PageElementQuickProperty): EditorOption[] {
+  const value = quickPropertyValue(property);
+  return Array.isArray(value) ? value as EditorOption[] : [];
+}
+
+function quickPropertyOptions(property: PageElementQuickProperty): CoarSelectOption<string | number>[] {
   return (property.options ?? []).map((option) => ({
     value: option.value,
     label: t(option.label.key, undefined, option.label.fallback),
   }));
 }
 
+/** Arrays of the host context a repeater can run over; null without a declared one. */
+const contextArrayOptions = computed<CoarSelectOption<string>[] | null>(() => {
+  const arrays = config?.value?.contextFields?.filter((field) => field.type === 'array') ?? [];
+  return arrays.length > 0 ? arrays.map(({ path }) => ({ value: path, label: path })) : null;
+});
+
+/** The array options, plus a current path the host does not declare. */
+function contextArrayChoices(property: PageElementQuickProperty): CoarSelectOption<string>[] {
+  const options = contextArrayOptions.value ?? [];
+  const current = quickPropertyText(property);
+  return !current || options.some((option) => option.value === current)
+    ? options
+    : [...options, {
+        value: current,
+        label: t('coar.pageBuilder.props.notConfigured', { id: current }, '{id} (not configured)'),
+      }];
+}
+
+/** Click code of the element replaces its action, so choosing one would do nothing. */
+const hasClickCode = computed(() => elementCodeHasClickAction(elementNode.value?.elementCode ?? ''));
+
 function updateQuickProperty(property: PageElementQuickProperty, value: unknown) {
-  if (pageNode.value) {
-    patch({
-      rootCode: setPageRootQuickProperty(pageNode.value.rootCode, property.path, value),
-    } as Partial<PageNode>);
+  const current = elementNode.value;
+  if (!current || property.path.startsWith('style.')) {
+    writeQuickAssignment(property.path, value);
     return;
   }
-  const current = elementNode.value;
-  if (!current) return;
   const existing = quickPropertyRawValue(property);
   let nextValue = value;
   if (property.valueKind === 'localized-text') {
     const key = isTranslationBinding(existing)
       ? existing.key
       : translationKeyFor(current.name ?? current.id, property.path);
-    const defaultLocale = config?.value?.defaultLocale ?? config?.value?.locales?.[0]?.id ?? 'en';
+    const defaultLocale = defaultPageLocale(config?.value);
     const messages: PageTranslations = { ...pageTranslations.value };
     if (isLocalized(existing)) {
       for (const [locale, text] of Object.entries(existing.localized)) {
@@ -280,17 +324,7 @@ function quickTranslationBinding(property: PageElementQuickProperty): Translatio
 }
 
 function resetQuickProperty(property: PageElementQuickProperty) {
-  if (pageNode.value) {
-    patch({
-      rootCode: setPageRootQuickProperty(pageNode.value.rootCode, property.path, undefined),
-    } as Partial<PageNode>);
-    return;
-  }
-  const current = elementNode.value;
-  if (!current) return;
-  patch({
-    elementCode: setElementQuickProperty(current.elementCode, property.path, undefined),
-  } as Partial<PageNode>);
+  writeQuickAssignment(property.path, undefined);
 }
 
 function hasQuickProperty(property: PageElementQuickProperty): boolean {
@@ -312,11 +346,6 @@ function compoundPaths(compound: PageElementQuickCompound): string[] {
  * the document already carries so the summary matches what the canvas renders.
  */
 function readStylePath(path: string): string {
-  const authored = quickPropertyValues.value;
-  if (Object.prototype.hasOwnProperty.call(authored, path)) {
-    const value = authored[path];
-    return value === undefined || value === null ? '' : String(value);
-  }
   const value = documentStyleValue(path.slice('style.'.length) as keyof NodeStyle);
   return value === undefined || value === null ? '' : String(value);
 }
@@ -325,15 +354,31 @@ function writeStylePath(path: string, value: string) {
   writeQuickAssignment(path, value === '' ? '' : value);
 }
 
-/** Compounds are style-only, so both node kinds route through their own code draft. */
+/** The document's breakpoint overrides without `key`; undefined when none is left. */
+function responsiveWithout(node: PageNode, key: string): PageNode['responsive'] {
+  const next = Object.entries(node.responsive ?? {}).flatMap(([breakpoint, style]) => {
+    const rest = Object.entries(style ?? {}).filter(([name]) => name !== key);
+    return rest.length > 0 ? [[breakpoint, Object.fromEntries(rest)]] : [];
+  });
+  return next.length > 0 ? Object.fromEntries(next) as PageNode['responsive'] : undefined;
+}
+
+/**
+ * Writes one assignment into the node's code. A style value is meant for every
+ * breakpoint, so it also takes the place of the document's overrides, in the
+ * same step of the history.
+ */
 function writeQuickAssignment(path: string, value: unknown) {
-  if (pageNode.value) {
-    patch({ rootCode: setPageRootQuickProperty(pageNode.value.rootCode, path, value) } as Partial<PageNode>);
-    return;
-  }
-  const current = elementNode.value;
+  const current = node.value;
   if (!current) return;
-  patch({ elementCode: setElementQuickProperty(current.elementCode, path, value) } as Partial<PageNode>);
+  const code = pageNode.value
+    ? { rootCode: setPageRootQuickProperty(pageNode.value.rootCode, path, value) }
+    : { elementCode: setElementQuickProperty(elementNode.value?.elementCode, path, value) };
+  const flatten = value !== undefined && path.startsWith('style.') && current.responsive;
+  patch({
+    ...code,
+    ...(flatten ? { responsive: responsiveWithout(current, path.slice('style.'.length)) } : {}),
+  } as Partial<PageNode>);
 }
 
 function hasCompound(compound: PageElementQuickCompound): boolean {
@@ -563,31 +608,6 @@ const selectedContractFieldName = computed(() => {
 
 const customNameActive = computed(() => !!fieldNode.value && selectedContractFieldName.value === null);
 const customNameInputId = computed(() => `pb-custom-name-${node.value?.id ?? 'element'}`);
-const defaultElementProps = computed<Record<string, unknown>>(() =>
-  (def.value?.builder?.defaults?.() as Record<string, unknown> | undefined) ?? {},
-);
-const customNameSupportsLabel = computed(() => {
-  if (!fieldNode.value) return false;
-  return 'label' in (fieldNode.value.props ?? {}) || 'label' in defaultElementProps.value;
-});
-const customNameLabel = computed(() => {
-  const value = fieldNode.value?.props?.label;
-  if (typeof value === 'string') return value;
-  if (isTranslationBinding(value)) {
-    return pageTranslationTemplate(pageTranslations.value, value.key, activeBuilderLocale.value, config?.value?.defaultLocale)
-      ?? value.fallback
-      ?? value.key;
-  }
-  if (isLocalized(value)) {
-    const defaultLocale = config?.value?.defaultLocale;
-    return (defaultLocale && value.localized[defaultLocale])
-      ?? value.fallback
-      ?? Object.values(value.localized)[0]
-      ?? '';
-  }
-  const fallback = defaultElementProps.value.label;
-  return typeof fallback === 'string' ? fallback : '';
-});
 const nameSourceOptions = computed<CoarSelectOption<string>[]>(() => [
   ...fieldOptions.value,
   {
@@ -986,17 +1006,6 @@ v-if="elementNode"
                 >{{ t('coar.pageBuilder.props.customName', undefined, 'Custom name') }}</label>
               </div>
             </CoarFormField>
-            <CoarFormField
-v-if="customNameActive && customNameSupportsLabel"
-              layout="inline"
-              :label="t('coar.pageBuilder.props.label', undefined, 'Label')"
-            >
-              <CoarTextInput
-                size="xs"
-                :model-value="customNameLabel"
-                @update:model-value="(v) => patch({ props: { label: v } } as Partial<PageNode>)"
-              />
-            </CoarFormField>
             <p class="pb-props__hint">
               All other values belong to this element's code. Code cannot change its type or name.
             </p>
@@ -1044,14 +1053,47 @@ v-if="customNameActive && customNameSupportsLabel"
                 :label="quickPropertyLabel(property)"
                 @update:model-value="(v) => updateQuickProperty(property, v)"
               />
-              <CoarFormField v-else layout="inline" :label="quickPropertyLabel(property)">
+              <OptionsEditor
+                v-else-if="property.control === 'options'"
+                size="xs"
+                :options="quickOptionList(property)"
+                @update:options="(v) => updateQuickProperty(property, v)"
+              />
+              <CoarFormField
+                v-else
+                layout="inline"
+                :label="quickPropertyLabel(property)"
+                :hint="property.control === 'action' && hasClickCode
+                  ? t('coar.pageBuilder.quick.actionInCode', undefined, 'The click code of this element runs instead.')
+                  : undefined"
+              >
                 <CoarSelect
                   v-if="property.control === 'select'"
                   size="xs"
-                  :model-value="String(quickPropertyValue(property) ?? '')"
+                  :model-value="quickSelectValue(property)"
                   :options="quickPropertyOptions(property)"
                   sort-options="none"
                   @update:model-value="(v) => updateQuickProperty(property, v)"
+                />
+                <AssetField
+                  v-else-if="property.control === 'asset'"
+                  size="xs"
+                  :asset-id="quickPropertyText(property)"
+                  @update:asset-id="(v) => updateQuickProperty(property, v)"
+                />
+                <ActionField
+                  v-else-if="property.control === 'action'"
+                  size="xs"
+                  :action="quickPropertyText(property)"
+                  @update:action="(v) => updateQuickProperty(property, v)"
+                />
+                <CoarSelect
+                  v-else-if="property.control === 'context-array' && contextArrayOptions"
+                  size="xs"
+                  :model-value="quickPropertyText(property)"
+                  :options="contextArrayChoices(property)"
+                  sort-options="none"
+                  @update:model-value="(v) => updateQuickProperty(property, v ?? undefined)"
                 />
                 <CoarTextInput
                   v-else

@@ -20,7 +20,7 @@ export const radioGroupElement = definePageElement<RadioGroupNode['props']>({
         { value: 'b', label: 'Option B' },
       ],
     }),
-    quickProperties: [quick.label, quick.disabled, quick.required, quick.width],
+    quickProperties: [quick.label, quick.options, quick.disabled, quick.required, quick.width],
     preview: RadioGroupPreview,
     inspector: RadioGroupInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.radioGroup', fallback: 'Radio group' },

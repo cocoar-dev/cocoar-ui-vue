@@ -3,6 +3,7 @@ import { isElementAllowed } from './schema'
 import { isValidElementName } from './builder/nodeDefaults'
 import { isJsonSafeActionValue, isJsonSafeActionValues, isSafeActionValueField } from './actionValues'
 import { BUILTIN_ELEMENTS } from './elements/builtins'
+import { applyPageCodeValues } from './pageCode'
 
 export interface PageDocumentIssue {
   nodeId?: string
@@ -32,9 +33,11 @@ function containsElementCode(node: PageNode): boolean {
   return 'children' in node && Array.isArray(node.children) && node.children.some(containsElementCode)
 }
 
-export function validatePageDocument(schema: PageNode, config?: PageConfig): PageDocumentValidationResult {
+export function validatePageDocument(document: PageNode, config?: PageConfig): PageDocumentValidationResult {
   const issues: PageDocumentIssue[] = []
-  if (!schema || schema.type !== 'page') return { valid: false, issues: [{ field: 'root', message: 'Document root must be a page.' }] }
+  if (!document || document.type !== 'page') return { valid: false, issues: [{ field: 'root', message: 'Document root must be a page.' }] }
+  // Values set in the panel live in the code and count like authored ones.
+  const schema = applyPageCodeValues(document)
   const maxNodes = Math.min(Math.max(config?.documentLimits?.maxNodes ?? 1000, 1), 10_000)
   const maxDepth = Math.min(Math.max(config?.documentLimits?.maxDepth ?? 40, 1), 100)
   const ids = new Set<string>()

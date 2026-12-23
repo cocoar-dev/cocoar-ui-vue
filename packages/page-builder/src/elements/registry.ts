@@ -83,7 +83,7 @@ export interface ElementLintIssue {
 }
 
 export interface PageElementQuickPropertyOption {
-  value: string;
+  value: string | number;
   label: I18nText;
 }
 
@@ -97,7 +97,13 @@ export type QuickPropertyPath = `props.${string}` | `style.${string}` | `validat
 export interface PageElementQuickProperty {
   path: QuickPropertyPath;
   label: I18nText;
-  control: 'text' | 'boolean' | 'select';
+  /**
+   * - `options`: list of `{ value, label }` rows
+   * - `asset`: the host's asset picker (`config.pickAsset`), else the asset id as text
+   * - `action`: `config.availableActions`, else the action id as text
+   * - `context-array`: the array fields of `config.contextFields`, else the path as text
+   */
+  control: 'text' | 'boolean' | 'select' | 'options' | 'asset' | 'action' | 'context-array';
   /** Explicit authoring contract; never inferred from the current value. */
   valueKind?: 'literal' | 'localized-text';
   options?: readonly PageElementQuickPropertyOption[];
@@ -152,6 +158,15 @@ export const QUICK_PROPERTY_PRESETS = {
   placeholder: { path: 'props.placeholder', label: quickLabel('Placeholder'), control: 'text', valueKind: 'localized-text' },
   disabled: { path: 'props.disabled', label: quickLabel('Disabled'), control: 'boolean' },
   required: { path: 'validation.required', label: quickLabel('Required'), control: 'boolean' },
+  options: { path: 'props.options', label: quickLabel('Options'), control: 'options' },
+  level: {
+    path: 'props.level', label: quickLabel('Level'), control: 'select',
+    options: [1, 2, 3, 4, 5, 6].map((value) => ({ value, label: quickLabel(`H${value}`) })),
+  },
+  asset: { path: 'props.assetId', label: quickLabel('Image'), control: 'asset' },
+  alt: { path: 'props.alt', label: quickLabel('Alt text'), control: 'text', valueKind: 'localized-text' },
+  action: { path: 'props.action', label: quickLabel('Action'), control: 'action' },
+  contextArray: { path: 'props.contextPath', label: quickLabel('Data source'), control: 'context-array' },
   width: { path: 'style.width', label: quickLabel('Width'), control: 'text' },
   hidden: { path: 'style.hidden', label: quickLabel('Hidden'), control: 'boolean' },
   // Box geometry: no design-system semantics, constantly touched while laying

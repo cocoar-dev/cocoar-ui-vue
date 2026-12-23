@@ -11,7 +11,7 @@ export const buttonElement = definePageElement<ButtonNode['props']>({
     label: { key: 'coar.pageBuilder.type.button', fallback: 'Button' },
     icon: 'zap',
     defaults: () => ({ label: 'Button' }),
-    quickProperties: [quick.label, quick.variant, quick.disabled, quick.width],
+    quickProperties: [quick.label, quick.action, quick.variant, quick.disabled, quick.width],
     preview: ButtonPreview,
     inspector: ButtonInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.button', fallback: 'Button' },

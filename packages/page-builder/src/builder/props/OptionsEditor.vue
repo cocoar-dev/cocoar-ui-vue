@@ -12,9 +12,10 @@ export interface EditorOption {
   label: string;
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   options: EditorOption[];
-}>();
+  size?: 'xs' | 's';
+}>(), { size: 's' });
 
 const emit = defineEmits<{
   'update:options': [next: EditorOption[]];
@@ -53,13 +54,13 @@ function moveOption(index: number, delta: -1 | 1) {
       class="pb-select-options__row"
     >
       <CoarTextInput
-        size="s"
+        :size="size"
         :model-value="opt.value"
         :placeholder="t('coar.pageBuilder.props.optionValuePlaceholder', undefined, 'value')"
         @update:model-value="(v) => updateOption(i, 'value', v)"
       />
       <CoarTextInput
-        size="s"
+        :size="size"
         :model-value="opt.label"
         :placeholder="t('coar.pageBuilder.props.optionLabelPlaceholder', undefined, 'label')"
         @update:model-value="(v) => updateOption(i, 'label', v)"
@@ -113,7 +114,7 @@ function moveOption(index: number, delta: -1 | 1) {
 
 .pb-select-options__row {
   display: grid;
-  grid-template-columns: 1fr 1fr auto auto auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(3, auto);
   gap: 4px;
   align-items: center;
 }

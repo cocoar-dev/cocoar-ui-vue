@@ -103,6 +103,9 @@ test.describe('PageBuilder element code authoring', () => {
     await expect(codeDialog.getByText('defineElement({', { exact: false })).toBeVisible()
     await codeDialog.getByRole('button', { name: 'Cancel' }).click()
 
+    const quick = properties.locator('.pb-props__section').filter({ hasText: 'Quick properties' })
+    await quick.getByRole('textbox', { name: 'Label', exact: true }).fill('Custom password')
+
     const nameField = properties.locator('.coar-form-field').filter({ hasText: 'Name' })
     await expect(nameField.getByText('Password (password)', { exact: true })).toBeVisible()
     await expect(properties.getByRole('textbox', { name: 'Name', exact: true })).toHaveCount(0)
@@ -110,9 +113,6 @@ test.describe('PageBuilder element code authoring', () => {
     await nameField.locator('.coar-select-trigger').click()
     await page.getByRole('option', { name: 'Custom name…', exact: true }).click()
     await expect(properties.getByRole('textbox', { name: 'Custom name', exact: true })).toHaveValue('passwordInput')
-    await expect(structure.getByRole('textbox', { name: 'Label', exact: true })).toHaveValue('Password')
-    await structure.getByRole('textbox', { name: 'Label', exact: true }).fill('Custom password')
-    await expect(structure.getByRole('textbox', { name: 'Label', exact: true })).toHaveValue('Custom password')
     await properties.getByRole('textbox', { name: 'Custom name', exact: true }).fill('customPassword')
     await expect(builder.getByRole('treeitem', { name: 'Custom password customPassword', exact: true })).toBeVisible()
 
@@ -122,7 +122,6 @@ test.describe('PageBuilder element code authoring', () => {
     await expect(structure.getByRole('textbox', { name: 'Label', exact: true })).toHaveCount(0)
     await expect(builder.getByRole('treeitem', { name: 'Custom password password', exact: true })).toBeVisible()
 
-    const quick = properties.locator('.pb-props__section').filter({ hasText: 'Quick properties' })
     await quick.getByRole('textbox', { name: 'Label', exact: true }).fill('Quick password')
     await expect(quick.getByRole('button', { name: 'Reset', exact: true }).first()).toBeVisible()
     await properties.getByRole('button', { name: 'Edit element code' }).click()

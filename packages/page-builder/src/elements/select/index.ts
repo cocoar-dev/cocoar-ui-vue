@@ -21,7 +21,7 @@ export const selectElement = definePageElement<SelectNode['props']>({
         { value: 'b', label: 'Option B' },
       ],
     }),
-    quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
+    quickProperties: [quick.label, quick.placeholder, quick.options, quick.disabled, quick.required, quick.width],
     preview: SelectPreview,
     inspector: SelectInspector,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.select', fallback: 'Select' },
