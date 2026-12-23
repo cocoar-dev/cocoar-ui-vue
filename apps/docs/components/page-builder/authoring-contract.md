@@ -27,14 +27,9 @@ surface that writes it, and — where a surface is missing — whether that is a
 An exception to any of these is legitimate **only if it is named on this
 page**. An unnamed exception is a bug.
 
-## Two modes, one of them on the way out
+## The surfaces
 
-`authoringMode="properties"` is the **legacy** mode. It writes values directly
-into the document (`node.style`, `node.props`, `node.visibleWhen`) through
-per-element inspectors, a Style section, a Visibility section and a Field
-section. It is scheduled for removal.
-
-`authoringMode="code"` is the target. Everything is authored as code:
+Everything is authored as code, or as structure:
 
 | Surface | Writes | Notes |
 |---|---|---|
@@ -44,13 +39,9 @@ section. It is scheduled for removal.
 | **Page Code / Page State** | shared state, repeat `items`, cross-element logic | |
 | **Structure section** | `type` (representation switch), `name` (free or contract-bound) | Structural — deliberately not code |
 | **Canvas / Outline** | `children`, tree order, `id` | Structural |
-| **Logic tab** | `bindings`, expressions | |
+| **Logic tab** | `stateCode` | Page State |
 | **Translations tab** | `translations` | |
 | **JSON tab** | everything, as a paste-and-apply convenience | Never the only way |
-
-The inventory below is written against the **target** state. Where a capability
-today has only a legacy-mode control, that is called out — it is a gap that
-opens the day properties mode is removed, not a gap you can see now.
 
 ## Custom code needs the sandbox
 
@@ -97,7 +88,7 @@ through the runtime, not by eye.
 
 ### Every node
 
-| Field | Target-state surface |
+| Field | Surface |
 |---|---|
 | `id` | Canvas / Outline, builder-assigned — **named exception** |
 | `style` | Element Code (`element.style`), Quick Properties for the common keys |
@@ -117,21 +108,21 @@ would invite authors to bypass.
 
 ### Elements
 
-| Field | Target-state surface |
+| Field | Surface |
 |---|---|
 | `type` | Palette; Structure section for a representation switch |
 | `name` | Structure section (free text, or a select over the field contract) |
 | `props` | Element Code; Quick Properties for the common ones |
 | `defaultValue` | Element Code (`element.defaultValue`) — no Quick Property. Applies while the field still holds its default; user input and the host's `initialValues` win |
 | `validation` | Element Code; Quick Property for `required` only |
-| `bindings` | Logic tab and the per-property *fx* buttons; Element Code |
+| `bindings` | Element Code (`element.bindings`). Editing a bound property in the panel replaces its binding |
 | `visibleWhen` | Element Code (`element.visibleWhen`), full grammar |
 | `elementCode` | Element Code dialog |
 | `children` | Canvas / Outline |
 
 ### Page root
 
-| Field | Target-state surface |
+| Field | Surface |
 |---|---|
 | `enterSubmits` | Page Root Code (`page.enterSubmits`) |
 | `style`, `responsive` | Page Root Code, Quick Properties |
@@ -271,18 +262,10 @@ These violate the rules and are not exceptions.
 
 | Gap | Evidence | Consequence |
 |---|---|---|
-| `feedback.emptyText` exists in the schema and nothing reads it | Neither renderer nor inspector | Dead field: implement it or remove it |
+| `feedback.emptyText` exists in the schema and nothing reads it | Neither renderer nor panel | Dead field: implement it or remove it |
 
 ### Rule 2
 
 | Gap | Evidence |
 |---|---|
 | Normalization heals instead of reporting | Duplicate names renamed, ids reassigned, heading levels clamped, legacy containers converted, non-object children dropped — on `v-model` assignment, initial value and JSON apply alike |
-
-### Legacy-mode wording, dying with the mode
-
-The Visibility section tells the author to "edit it in the JSON tab" for an
-`in` condition and for an `equals` against a multi-value field, and its operator
-list omits `in` / `notIn` although `conditions.ts` evaluates both. All three
-live only in properties mode. They are wrong today — Element Code expresses all
-of it — but they disappear with the mode rather than needing their own fix.

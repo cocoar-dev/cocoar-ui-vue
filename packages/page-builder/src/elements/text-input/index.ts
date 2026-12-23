@@ -2,7 +2,6 @@ import type { TextInputNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import TextInputRenderer from './TextInputRenderer.vue';
 import TextInputPreview from './TextInputPreview.vue';
-import TextInputInspector from './TextInputInspector.vue';
 
 export const textInputElement = definePageElement<TextInputNode['props']>({
   renderer: TextInputRenderer,
@@ -23,7 +22,5 @@ export const textInputElement = definePageElement<TextInputNode['props']>({
     defaults: () => ({ label: 'Label' }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: TextInputPreview,
-    inspector: TextInputInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.textInput', fallback: 'Text input' },
   },
 });

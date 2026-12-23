@@ -199,7 +199,7 @@ interface ActionProps {
 ```
 
 `actionValues` contains JSON-safe defaults. Every individual entry can be
-switched to **fx** or bound through `bindings["actionValues.<key>"]` to a host
+bound through `bindings["actionValues.<key>"]` to a host
 context value, customer Page State, form field, named Repeat selection, current
 Repeat item/index, or a sandbox expression. `actionValue` /
 `actionValueField` remain as the backwards-compatible single-dynamic-value
@@ -255,9 +255,7 @@ size, including responsive `width`, `height`, `minHeight`, `maxHeight`,
 `aspectRatio` and `size`.
 
 Select the node to edit its HTML and CSS source with the dedicated Monaco
-inspectors. These source editors remain available in code-driven authoring
-mode; ordinary computed properties still use Element Code and Quick
-Properties. Invalid source is reported on the node and in the inspector.
+inspectors. Invalid source is reported on the node and in the inspector.
 
 The host may inject only explicitly approved theme values and font files:
 
@@ -301,9 +299,8 @@ comes from the host for free. Element renderers wire their field state through
 `usePageElement()`.
 
 ```ts
-import { definePageElement, type PageConfig } from '@cocoar/vue-page-builder';
+import { definePageElement, QUICK_PROPERTY_PRESETS, type PageConfig } from '@cocoar/vue-page-builder';
 import RatingRenderer from './RatingRenderer.vue';
-import RatingInspector from './RatingInspector.vue';
 
 const ratingElement = definePageElement<{ label: string; max: number }>({
   renderer: RatingRenderer, // receives { node }; field wiring via usePageElement()
@@ -312,12 +309,12 @@ const ratingElement = definePageElement<{ label: string; max: number }>({
     label: { key: 'app.pb.rating', fallback: 'Rating' },
     icon: 'star',
     defaults: () => ({ label: 'Rating', max: 5 }),
-    inspector: RatingInspector, // receives { node, patch }
+    quickProperties: [QUICK_PROPERTY_PRESETS.label, QUICK_PROPERTY_PRESETS.required], // shown in the panel
   },
 });
 
 const config: PageConfig = {
-  elements: { 'acme-rating': ratingElement }, // vendor-prefixed key
+  elementTypes: { 'acme-rating': ratingElement }, // vendor-prefixed key
   allowedElements: ['stack', 'heading', 'text-input', 'button', 'acme-rating'],
 };
 ```
@@ -385,12 +382,8 @@ readable for existing documents, but new authoring uses translation bindings.
 ## JavaScript property bindings
 
 Bindable properties can retain a static fallback and opt into a pure
-JavaScript expression. In the right-hand Properties panel, a compact `fx`
-control in the property's label row switches modes without opening an editor
-(struck through = static, accent colour = expression). Its explicit Edit action
-opens the shared lazy Monaco dialog. Disabled expressions remain persisted with
-`enabled: false`, so switching modes never loses authored code. The optional
-Logic overview opens that same dialog and edits the same record:
+JavaScript expression, kept in the document's `bindings`. New pages compute such
+values in Element Code; existing documents keep working:
 
 ```ts
 const submit = {

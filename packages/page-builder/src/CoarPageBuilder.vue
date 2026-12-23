@@ -32,12 +32,10 @@ import {
   BUILDER_BREAKPOINT,
   BUILDER_RUNTIME,
   BUILDER_LOGIC,
-  BUILDER_AUTHORING_MODE,
   BUILDER_PAGE_CODE_LIBS,
   BUILDER_PAGE_CODE_VALUES,
   BUILDER_LOCALE,
   BUILDER_COMPOSITIONS,
-  type PageBuilderAuthoringMode,
 } from './builder/builderContext';
 import BuilderOutline from './builder/BuilderOutline.vue';
 import BuilderCanvas from './builder/BuilderCanvas.vue';
@@ -48,7 +46,6 @@ import BuilderCompositionsPanel from './builder/BuilderCompositionsPanel.vue';
 import CoarPageRenderer from './CoarPageRenderer.vue';
 import type { ActionHandler } from './context';
 import type { ActionValues } from './context';
-import { isExpressionBinding } from './runtimeBindings';
 import { defaultPageLocale } from './translations';
 import type { NodePath } from './builder/operations';
 import type { PageCompositionRepository } from './compositions';
@@ -57,7 +54,6 @@ import { usePageCompositions, type PageCompositionManagement } from './builder/u
 // Monaco is authoring-only and expensive. Both components are lazy: opening
 // the builder and its property inspector does not request the editor chunk.
 const BuilderLogicPanel = defineAsyncComponent(() => import('./builder/BuilderLogicPanel.vue'));
-const BuilderExpressionDialog = defineAsyncComponent(() => import('./builder/BuilderExpressionDialog.vue'));
 const BuilderElementCodeDialog = defineAsyncComponent(() => import('./builder/BuilderElementCodeDialog.vue'));
 const BuilderPageRootCodeDialog = defineAsyncComponent(() => import('./builder/BuilderPageRootCodeDialog.vue'));
 
@@ -113,8 +109,6 @@ const props = defineProps<{
   previewFallbackSchema?: PageNode
   /** Sandbox results used by the embedded preview; source code is never evaluated by the builder itself. */
   previewExpressionValues?: RuntimeExpressionValues
-  /** Code-driven mode keeps the inspector structural and makes Page Code authoritative. */
-  authoringMode?: PageBuilderAuthoringMode
   /** @deprecated The Builder now owns its preview runtime. */
   previewPageCodeValues?: PageCodeRuntimeValues
   /** @deprecated Used only as a fallback for actions unknown to the Builder runtime. */
@@ -218,7 +212,6 @@ provideBuilderDnd(builder, {
 provide(BUILDER_API, builder);
 provide(BUILDER_CONFIG, configRef);
 provide(BUILDER_FINDINGS, findings);
-provide(BUILDER_AUTHORING_MODE, computed(() => props.authoringMode ?? 'properties'));
 provide(BUILDER_PAGE_CODE_LIBS, computed(() => props.pageCodeExtraLibs ?? []));
 provide(BUILDER_COMPOSITIONS, compositions);
 
@@ -227,7 +220,6 @@ provide(BUILDER_BREAKPOINT, authoringBreakpoint);
 
 // ── Tab ───────────────────────────────────────────────────────────────────────
 const activeTab = ref<string>('editor');
-const activeLogicBinding = ref<{ nodeId: string; target: string } | null>(null);
 const focusedTranslationKey = ref<string>();
 const dialog = useDialog();
 
@@ -242,7 +234,6 @@ function findNodeById(root: PageNode, nodeId: string): { node: PageNode; path: N
 }
 
 provide(BUILDER_LOGIC, {
-  activeBinding: activeLogicBinding,
   openPageState() {
     activeTab.value = 'logic';
   },
@@ -291,40 +282,6 @@ provide(BUILDER_LOGIC, {
     const latest = findNodeById(builder.schema.value, nodeId);
     if (!latest || latest.node.type === 'page') return false;
     builder.patch(latest.path, { elementCode: result || undefined } as Partial<PageNode>);
-    return true;
-  },
-  async openBinding(nodeId, target, initialExpression = 'undefined') {
-    activeLogicBinding.value = { nodeId, target };
-    const location = findNodeById(builder.schema.value, nodeId);
-    if (!location || location.node.type === 'page') return false;
-    const node = location.node as ElementNode;
-    const current = node.bindings?.[target];
-    const expression = current && isExpressionBinding(current)
-      ? current.expression
-      : initialExpression;
-    const editor = dialog.open<string>(BuilderExpressionDialog, {
-      title: `Expression · ${target}`,
-      size: 'l',
-      closeOnBackdropClick: false,
-    }, {
-      nodeId,
-      target,
-      expression,
-      config: props.config,
-    });
-    const result = await editor.result;
-    if (typeof result !== 'string') return false;
-
-    // Resolve again: the schema may have changed while the modal was open.
-    const latest = findNodeById(builder.schema.value, nodeId);
-    if (!latest || latest.node.type === 'page') return false;
-    const latestNode = latest.node as ElementNode;
-    const bindings = { ...(latestNode.bindings ?? {}) };
-    const latestBinding = bindings[target];
-    bindings[target] = latestBinding && isExpressionBinding(latestBinding)
-      ? { ...latestBinding, expression: result }
-      : { source: 'expression', enabled: true, expression: result };
-    builder.patch(latest.path, { bindings } as Partial<PageNode>);
     return true;
   },
 });

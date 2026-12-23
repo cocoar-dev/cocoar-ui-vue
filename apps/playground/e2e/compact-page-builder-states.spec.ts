@@ -343,7 +343,7 @@ const touchCensus = async (info: TestInfo, label: string, entries: Record<string
 test.describe('page builder compact · inspectors, canvas, outline, renderer', () => {
   test.describe.configure({ timeout: 90_000 });
 
-  test('stack, paragraph, image, button and select inspectors, selected by real clicks', async ({ page }, info) => {
+  test('the properties of stack, paragraph, image, button and select, selected by real clicks', async ({ page }, info) => {
     const problems = guard(page);
     for (const v of VARIANTS) {
       for (const profile of PROFILES) {
@@ -358,31 +358,25 @@ test.describe('page builder compact · inspectors, canvas, outline, renderer', (
         const props = builder.locator('.pb-props');
         const census: Record<string, { w: number; h: number }> = {};
 
-        // Stack: StackInspector.vue is not registered (stack/index.ts); the real control is the "Stack direction"
-        // CoarSelect of the Style section. Selection by a real option click; focus ring of the select trigger.
+        const field = (name: string) => props.locator('.coar-form-field')
+          .filter({ has: page.locator('label', { hasText: new RegExp(`^${name}$`) }) }).first();
+
+        // Stack: the direction select. Selection by a real option click; focus ring of the trigger.
         await selectNode(builder, 'formStack');
-        await expect(props.locator('.pb-props__section-title', { hasText: /^Stack$/ })).toHaveCount(0);
-        const directionField = props.locator('.coar-form-field').filter({ has: page.locator('label', { hasText: 'Stack direction' }) }).first();
-        const directionTrigger = directionField.locator('.coar-select-trigger').first();
-        await expect(directionTrigger).toContainText('Column');
+        const directionTrigger = field('Direction').locator('.coar-select-trigger').first();
+        await expect(directionTrigger).toContainText(/column/i);
         census['stack direction select'] = await rect(directionTrigger);
         await expectFocusRing(page, directionTrigger, `${label}: stack direction select`);
-        await directionTrigger.click();
-        await page.getByRole('option', { name: 'Row', exact: true }).click();
-        await expect(directionTrigger).toContainText('Row');
-        await directionTrigger.click();
-        await page.getByRole('option', { name: 'Column', exact: true }).click();
-        await expect(directionTrigger).toContainText('Column');
+        for (const direction of ['row', 'column']) {
+          await directionTrigger.click();
+          await page.getByRole('option', { name: direction, exact: true }).click();
+          await expect(directionTrigger).toContainText(direction);
+        }
 
-        // Paragraph: native textarea on the field role (13 → 14 / 16 in compact), edit reaches the canvas.
+        // Paragraph: an edit reaches the canvas.
         await selectNode(builder, 'introText');
-        const textarea = props.locator('.pb-prop-textarea');
-        expect.soft(await px(textarea, 'font-size'), `${label}: textarea font`).toBe(w.field);
-        await textarea.fill('Edited by the review');
+        await field('Text').getByRole('textbox').fill('Edited by the review');
         await expect(builder.locator('.pb-canvas__content .canvas-node__paragraph', { hasText: 'Edited by the review' })).toBeVisible();
-        await textarea.focus();
-        expect.soft((await css(textarea, 'outline-width'))['outline-width'], `${label}: textarea ring`).toBe('2px');
-        gate(`${label}: textarea ring contrast`, ratio(await paint(textarea, 'outline-color'), await backdrop(textarea)), 3);
 
         // Image: pickAsset variant, thumbnail geometry is asset geometry and stays 80x80 in every profile.
         await selectNode(builder, 'brandImage');
@@ -394,23 +388,11 @@ test.describe('page builder compact · inspectors, canvas, outline, renderer', (
         await expect(props.getByRole('button', { name: 'Change…' })).toBeVisible();
         census['image Change button'] = await rect(props.getByRole('button', { name: 'Change…' }));
 
-        // Button: action editor + fx switch (opens no dialog here: Monaco lives in the frame scenes).
+        // Button: the action comes from the list of the host.
         await selectNode(builder, 'saveButton');
-        const fx = props.getByRole('switch', { name: 'Use expression for Disabled' });
-        await expect(fx).toBeVisible();
-        census['fx switch'] = await rect(fx);
-        await expectFocusRing(page, fx, `${label}: fx switch`);
-        await fx.click();
-        await expect(props.getByRole('switch', { name: 'Use static value for Disabled' })).toHaveAttribute('aria-checked', 'true');
-        const expression = props.locator('.pb-bindable-property__expression');
-        await expect(expression).toBeVisible();
-        expect.soft(await px(expression.locator('span'), 'font-size'), `${label}: fx "Edit…" size`).toBe(w.meta);
-        await props.getByRole('switch', { name: 'Use static value for Disabled' }).click();
-        await expect(expression).toHaveCount(0);
-        const heading = props.locator('.pb-action-values__heading strong');
-        await expect(heading).toBeVisible();
-        expect.soft(await px(heading, 'font-size'), `${label}: action heading size`).toBe(w.label);
-        if (profile === 'compact') expect.soft((await css(heading, 'font-weight'))['font-weight']).toBe('600');
+        const actionTrigger = field('Action').locator('.coar-select-trigger').first();
+        await expect(actionTrigger).toContainText('Save (demo)');
+        census['action select'] = await rect(actionTrigger);
 
         // Select: OptionsEditor (public export) — ± buttons on the inline-button role, add, remove.
         await selectNode(builder, 'country');
@@ -429,8 +411,8 @@ test.describe('page builder compact · inspectors, canvas, outline, renderer', (
         await expect(rows).toHaveCount(3);
 
         // The inspector as a whole stays readable.
-        await expectReadable(props, info, `inspectors-${label}`);
-        await touchCensus(info, `inspectors-${label}`, census);
+        await expectReadable(props, info, `properties-${label}`);
+        await touchCensus(info, `properties-${label}`, census);
       }
     }
     expect(problems).toEqual([]);
@@ -723,10 +705,10 @@ test.describe('page builder compact · inspectors, canvas, outline, renderer', (
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Scene 2 · panes (Library covered above) + Logic, Translations, Compositions, JSON, Preview, Expression dialog
+// Scene 2 · panes (Library covered above) + Logic, Translations, Compositions, JSON, Preview
 // ═══════════════════════════════════════════════════════════════════════════════
 
-test.describe('page builder compact · panes and the expression dialog', () => {
+test.describe('page builder compact · panes', () => {
   test.describe.configure({ timeout: 120_000 });
 
   test('translations: header, table, edit, usage, empty state', async ({ page }, info) => {
@@ -882,7 +864,7 @@ test.describe('page builder compact · panes and the expression dialog', () => {
     expect(problems).toEqual([]);
   });
 
-  test('logic pane and expression dialog (Monaco) follow the profile', async ({ page }, info) => {
+  test('logic pane (Monaco) follows the profile', async ({ page }, info) => {
     const problems = guard(page);
     for (const { profile, variant: v } of MONACO_RUNS) {
       const label = `${profile} ${v.name}`;
@@ -904,43 +886,16 @@ test.describe('page builder compact · panes and the expression dialog', () => {
       expect.soft(luminance(monacoBg) < 0.2, `${label}: Monaco surface matches the ${v.mode} mode`).toBe(v.mode === 'dark');
       await expect(logic.getByRole('button', { name: 'Apply state' })).toBeDisabled();
       await expectReadable(logic.locator('.pb-page-code__toolbar'), info, `logic-${label}`);
-
-      // Expression dialog through a real fx binding on the selected button.
-      await tab(builder, 'Editor').click();
-      await selectNode(builder, 'saveButton');
-      const props = builder.locator('.pb-props');
-      await props.getByRole('switch', { name: 'Use expression for Disabled' }).click();
-      await props.locator('.pb-bindable-property__expression').click();
-      const dialog = page.getByRole('dialog', { name: 'Expression · disabled' });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator('.coar-script-editor')).toBeVisible({ timeout: 30_000 });
-      const root = dialog.locator('.pb-expression-dialog').first().or(page.locator('.pb-expression-dialog').first());
-      const probe = await root.evaluate((el) => ({
-        role: getComputedStyle(el).getPropertyValue('--coar-page-builder-font-size').trim(),
-        inCompact: !!el.closest('.coar-compact'),
-        scheme: getComputedStyle(el).colorScheme,
-      }));
-      expect.soft(probe.role !== '', `${label}: dialog root resolves the builder roles`).toBe(profile === 'compact');
-      expect.soft(probe.inCompact, `${label}: teleported dialog sits in the compact scope`).toBe(profile === 'compact');
-      if (profile === 'compact') {
-        expect.soft((await css(dialog.locator('.pb-expression-dialog__meta strong').first(), 'font-weight'))['font-weight']).toBe('600');
-        expect.soft(await px(dialog.locator('.pb-expression-dialog__hint').first(), 'font-size'), `${label}: dialog hint size`).toBe(s.caption);
-      }
-      const dialogBg = await paint(dialog.locator('.monaco-editor .monaco-editor-background').first(), 'background-color');
-      expect.soft(luminance(dialogBg) < 0.2, `${label}: dialog Monaco matches the ${v.mode} mode`).toBe(v.mode === 'dark');
-      await expectReadable(dialog, info, `expression-dialog-${label}`);
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
-      await expect(dialog).toHaveCount(0);
     }
     expect(problems).toEqual([]);
   });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Scene 3 · code-driven authoring: page/element code dialogs and the empty preview
+// Scene 3 · page/element code dialogs and the empty preview
 // ═══════════════════════════════════════════════════════════════════════════════
 
-test.describe('page builder compact · code mode dialogs and the empty preview', () => {
+test.describe('page builder compact · code dialogs and the empty preview', () => {
   test.describe.configure({ timeout: 120_000 });
 
   test('page code and element code dialogs open in the profile of their builder', async ({ page }, info) => {

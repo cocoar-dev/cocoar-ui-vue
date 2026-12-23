@@ -2,8 +2,6 @@ import type { CheckboxNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import CheckboxRenderer from './CheckboxRenderer.vue';
 import CheckboxPreview from './CheckboxPreview.vue';
-import CheckboxInspector from './CheckboxInspector.vue';
-import CheckboxDefaultInput from './CheckboxDefaultInput.vue';
 
 export const checkboxElement = definePageElement<CheckboxNode['props']>({
   renderer: CheckboxRenderer,
@@ -17,8 +15,5 @@ export const checkboxElement = definePageElement<CheckboxNode['props']>({
     defaults: () => ({ label: 'Checkbox' }),
     quickProperties: [quick.label, quick.disabled, quick.required, quick.width],
     preview: CheckboxPreview,
-    inspector: CheckboxInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.checkbox', fallback: 'Checkbox' },
-    defaultValueInput: CheckboxDefaultInput,
   },
 });

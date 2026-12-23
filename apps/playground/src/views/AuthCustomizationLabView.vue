@@ -914,7 +914,6 @@ const requirements = [
       </div>
       <CoarPageBuilder
         v-model="schema" :config="pageConfig" class="builder"
-        authoring-mode="code"
         @findings="builderFindings = $event"
         :preview-context="runtimeContext"
         :preview-initial-values="previewInitialValues"
@@ -1072,7 +1071,6 @@ const requirements = [
           v-model="compositionDraft"
           :config="compositionPageConfig"
           class="builder composition-builder"
-          authoring-mode="code"
           :preview-context="runtimeContext"
           :preview-locale="locale"
           :preview-actions="rendererActions"

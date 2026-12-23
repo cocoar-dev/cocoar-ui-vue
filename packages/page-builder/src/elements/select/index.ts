@@ -2,8 +2,6 @@ import type { SelectNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import SelectRenderer from './SelectRenderer.vue';
 import SelectPreview from './SelectPreview.vue';
-import SelectInspector from './SelectInspector.vue';
-import SelectDefaultInput from './SelectDefaultInput.vue';
 
 export const selectElement = definePageElement<SelectNode['props']>({
   renderer: SelectRenderer,
@@ -23,8 +21,5 @@ export const selectElement = definePageElement<SelectNode['props']>({
     }),
     quickProperties: [quick.label, quick.placeholder, quick.options, quick.disabled, quick.required, quick.width],
     preview: SelectPreview,
-    inspector: SelectInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.select', fallback: 'Select' },
-    defaultValueInput: SelectDefaultInput,
   },
 });

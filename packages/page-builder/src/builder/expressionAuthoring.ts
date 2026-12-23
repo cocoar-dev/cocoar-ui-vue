@@ -26,6 +26,10 @@ function contextFieldType(field: NonNullable<PageConfig['contextFields']>[number
       : 'unknown';
     return `readonly ${item}[]`;
   }
+  // A closed value set completes in the editor and flags a typo.
+  if (field.type === 'string' && field.allowedValues?.length) {
+    return field.allowedValues.map((value) => JSON.stringify(value)).join(' | ');
+  }
   if (field.type === 'object') return 'Readonly<Record<string, unknown>>';
   return field.type;
 }
@@ -95,23 +99,4 @@ interface PageViewport {
 }
 `,
   }];
-}
-
-export const EXPRESSION_PREAMBLE = `
-const fields = /** @type {Readonly<PageFields>} */ ({});
-const form = /** @type {Readonly<PageForm>} */ ({});
-const context = /** @type {Readonly<PageContext>} */ ({});
-const resources = /** @type {Readonly<PageResources>} */ ({});
-const viewport = /** @type {Readonly<PageViewport>} */ ({});
-`;
-
-export function expectedExpressionType(target: string): string {
-  if (target === 'disabled' || target === 'style.hidden' || target.endsWith('.disabled')) return 'boolean';
-  if (target.startsWith('style.') || /label|text|title|placeholder|alt/i.test(target)) return 'string';
-  return 'JSON value';
-}
-
-export function expressionLiteral(value: unknown): string {
-  if (value === undefined) return 'undefined';
-  return JSON.stringify(value) ?? 'undefined';
 }
