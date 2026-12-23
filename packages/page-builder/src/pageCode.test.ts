@@ -77,6 +77,11 @@ describe('Page Code data boundary', () => {
     expect(values.actionIds).toEqual(['addItem'])
   })
 
+  it('keeps the identity of everything code does not touch', () => {
+    expect(applyPageCodeValues(schema)).toBe(schema)
+    expect(applyPageCodeValues(schema, { nodes: {}, state: {}, actionIds: [] })).toBe(schema)
+  })
+
   it('builds one async dispatcher for compute and actions', () => {
     const source = pageCodeRuntimeSource('definePage({ state: {}, actions: {} })')
     expect(source).toContain("input.kind === 'action'")

@@ -161,6 +161,8 @@ credentialsNode.children.splice(2, 0, regionNode);
 const submitNode = (() => {
   const node = findNode(schema, 'submit');
   if (!node) throw new Error('Login spike schema is missing its submit button.');
+  // The bindings of this page drive the button; its own Element Code would win over them.
+  delete node.elementCode;
   return node;
 })();
 
@@ -216,6 +218,7 @@ function onRuntimeUpdate(update: RuntimeReactiveUpdate) {
     if (update.id === 'region-options') regionResource.value = update.state;
     return;
   }
+  if (update.kind === 'binding-error') return;
 
   lastBindingRoundtripMs.value = update.durationMs;
   lastEvaluatedBindings.value = [

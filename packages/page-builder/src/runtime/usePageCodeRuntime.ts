@@ -44,7 +44,7 @@ export interface PageCodeRuntimeOptions {
   runtimeHost?: PageRuntimeHost
 }
 
-/** Authored code that does not work. The element it belongs to renders without its code. */
+/** Authored code that does not work. The element it belongs to keeps its Properties-Panel values only. */
 export interface PageCodeError {
   /** Node of the code; the page root for Page Code, Page State and the runtime itself. */
   nodeId: string
@@ -282,7 +282,7 @@ export function usePageCodeRuntime(options: PageCodeRuntimeOptions) {
       await nextSession.setState({ ...sentScope, elements: drafts.elements })
     } catch (error) {
       if (currentGeneration !== generation) return
-      console.warn('[PageBuilder runtime] Page code could not start; static fallbacks remain active.', error)
+      console.warn('[PageBuilder runtime] Page code could not start; only Properties-Panel values apply.', error)
       failures.set('runtime', {
         nodeId: options.schema.value.id, code: 'runtime', phase: 'run', message: messageOf(error),
       })
@@ -322,7 +322,7 @@ export function usePageCodeRuntime(options: PageCodeRuntimeOptions) {
       // Authored code that throws leaves the session usable. A timeout or a
       // Worker crash ends it; rebuild once from the persisted definitions so a
       // transient failure does not disable the page. If that fails again,
-      // restart() keeps static fallbacks and waits for a document edit.
+      // restart() leaves the panel values and waits for a document edit.
       if (!currentSession.isAvailable) scheduleRestart()
     }
   }

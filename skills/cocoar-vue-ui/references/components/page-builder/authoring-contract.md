@@ -50,21 +50,20 @@ The inventory below is written against the **target** state. Where a capability
 today has only a legacy-mode control, that is called out — it is a gap that
 opens the day properties mode is removed, not a gap you can see now.
 
-## The sandbox is mandatory
+## Custom code needs the sandbox
 
-If code is the truth, then the code has to run. `CoarPageRenderer` never
-evaluates it: the host runs `usePageCodeRuntime()` against an isolated Worker
-session and passes the data-only result as `pageCodeValues`.
+A Quick Property is a line of Element Code that also carries its value as data.
+`CoarPageRenderer` reads these values itself, so they apply from the first
+render, before and without a runtime.
 
-Leaving it out does **not** produce an error. `applyPageCodeValues` returns the
-schema untouched when it gets no values, so the renderer draws the persisted
-document — a different page, silently. And the difference is not small, because
-Quick Properties write **only** into `elementCode`; no write path touches
-`node.style` or `node.props`. A page whose author set anything in code mode
-renders unconfigured without the runtime.
+Custom code has to run. The renderer never evaluates it: the host runs
+`usePageCodeRuntime()` against an isolated Worker session and passes the
+data-only result as `pageCodeValues`. It replaces the values read from the code
+once it arrives, and it is the same for everything custom code does not change.
 
-There is no realistic document that avoids this. A Quick Property *is* Element
-Code, and a page with a button or a validated field has one.
+Leaving the runtime out does **not** produce an error. The page shows its Quick
+Properties, but nothing custom code computes, and buttons with a click action do
+nothing.
 
 ```ts
 const runtime = usePageCodeRuntime({ schema, pageId, /* … */ });
@@ -79,16 +78,16 @@ const runtime = usePageCodeRuntime({ schema, pageId, /* … */ });
 />
 ```
 
-Code that fails affects its own element only: that element renders without its
-code. The Builder reports it as a finding, an error when the code does not
+Code that fails affects its own element only: that element renders with its
+Quick Properties only. The Builder reports it as a finding, an error when the code does not
 compile and a warning when it throws, because a throw can also come from the
 sample context. A host reads the same list from `runtime.pageCodeErrors`.
 
 Synchronous code is ended after one second. An action may wait for a host method
 for as long as the method takes; the host bounds its own requests.
 
-**Consequence to know about:** the persisted JSON on its own no longer
-describes the page. Static `style` values left over from earlier authoring can
+**Consequence to know about:** `props` and `style` in the persisted JSON do not
+describe the page on their own. Static `style` values left over from earlier authoring can
 disagree with the code that overrides them, and the code wins. Read a document
 through the runtime, not by eye.
 
