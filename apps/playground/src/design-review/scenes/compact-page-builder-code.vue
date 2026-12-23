@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Page builder · code-driven authoring (`authoring-mode="code"`), one document per profile
+ * Page builder · Element Code and Page Code, one document per profile
  * (Monaco is document-global). The inspector shows "Add Page Code" for the page root and
  * "Add element code" for an element; both open the teleported Monaco dialogs.
  *
@@ -20,6 +20,6 @@ onMounted(() => openStructureDrawer(root.value));
 
 <template>
   <section ref="root" class="vs-section" data-scene-part="builder" style="height: 760px">
-    <CoarPageBuilder v-model="schema" :config="config" authoring-mode="code" />
+    <CoarPageBuilder v-model="schema" :config="config" />
   </section>
 </template>

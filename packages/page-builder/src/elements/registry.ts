@@ -278,27 +278,14 @@ export interface PageElementBuilderDefinition<P extends ElementProps = ElementPr
    */
   preview?: Component;
   /**
-   * Element section of the props panel. Receives `{ node, patch }` where
-   * `patch(update)` merges into the props bag with delete-on-empty semantics.
-   * Absent → only the host-owned sections (Field/Style) are shown.
+   * Editor for content the element owns as a source of its own, such as the
+   * HTML and CSS of visual markup. Receives `{ node, patch }`; `patch(update)`
+   * merges into the props bag with delete-on-empty semantics. For ordinary
+   * props use `quickProperties`: they write Element Code.
    */
   inspector?: Component;
   inspectorTitle?: I18nText;
-  /**
-   * Keep the element-owned source inspector available in code authoring mode.
-   * Use this only for editors whose content is itself an authored resource
-   * (for example HTML/CSS), not as a second UI for ordinary computed props.
-   */
-  inspectorInCodeMode?: boolean;
-  /** Suppress the universal Style section (spacer-style minimal elements). */
-  hideStyleSection?: boolean;
-  /**
-   * Editor for the node-level `defaultValue` in the host-owned Field section
-   * (receives `{ modelValue, props }`, emits `update:modelValue`). Absent →
-   * the host offers a plain text input.
-   */
-  defaultValueInput?: Component;
-  /** Common code-backed controls shown in code authoring mode. */
+  /** The important properties, shown in the panel. Everything else is set in Element Code. */
   quickProperties?: readonly PageElementQuickEntry[];
   /** Authoring diagnostics, merged into the builder's validation panel. */
   lint?: (node: ElementNode<string, P>, config?: PageConfig) => ElementLintIssue[];
@@ -348,7 +335,6 @@ export function definePageElement<P extends ElementProps>(
   markRaw(def.renderer);
   if (def.builder?.preview) markRaw(def.builder.preview);
   if (def.builder?.inspector) markRaw(def.builder.inspector);
-  if (def.builder?.defaultValueInput) markRaw(def.builder.defaultValueInput);
   if (def.container && def.builder?.preview) {
     warnDev(
       'element definition declares `container: true` AND `builder.preview` — the canvas ' +

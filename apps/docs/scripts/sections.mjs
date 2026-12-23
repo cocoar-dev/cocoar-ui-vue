@@ -17,6 +17,7 @@ export const SECTIONS = [
       'guide/mobile.md',
       'guide/migration-4.md',
       'guide/migration.md',
+      'guide/migration-page-builder-5.md',
       'guide/migration-page-builder-3.md',
       'guide/migration-color-roles.md',
       'guide/migration-object-editor-values.md',

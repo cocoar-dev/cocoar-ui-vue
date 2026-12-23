@@ -2,8 +2,7 @@
 /*
  * Page builder · panes, profile-neutral, ONE DOCUMENT PER PROFILE (`isolation: 'frame'`):
  * Library drawer, Logic (Monaco), Translations, Compositions (real in-memory repository),
- * JSON and Preview (real CoarPageRenderer in the preview frame), plus the expression dialog
- * opened through an fx binding (Monaco, teleported). Monaco keeps one theme per document, so
+ * JSON and Preview (real CoarPageRenderer in the preview frame). Monaco keeps one theme per document, so
  * legacy and compact must not share a page.
  *
  * `preview-locale` is set, so the Preview tab renders the page; compact-page-builder-code.vue

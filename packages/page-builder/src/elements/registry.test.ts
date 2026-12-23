@@ -20,7 +20,6 @@ describe('definePageElement', () => {
     const renderer = Dummy();
     const preview = Dummy();
     const inspector = Dummy();
-    const defaultValueInput = Dummy();
     definePageElement({
       renderer,
       builder: {
@@ -28,10 +27,9 @@ describe('definePageElement', () => {
         defaults: () => ({}),
         preview,
         inspector,
-        defaultValueInput,
       },
     });
-    for (const c of [renderer, preview, inspector, defaultValueInput]) {
+    for (const c of [renderer, preview, inspector]) {
       expect((c as { __v_skip?: boolean }).__v_skip).toBe(true);
     }
   });

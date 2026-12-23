@@ -2,7 +2,6 @@ import type { ButtonNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import ButtonRenderer from './ButtonRenderer.vue';
 import ButtonPreview from './ButtonPreview.vue';
-import ButtonInspector from './ButtonInspector.vue';
 
 export const buttonElement = definePageElement<ButtonNode['props']>({
   renderer: ButtonRenderer,
@@ -13,7 +12,5 @@ export const buttonElement = definePageElement<ButtonNode['props']>({
     defaults: () => ({ label: 'Button' }),
     quickProperties: [quick.label, quick.action, quick.variant, quick.disabled, quick.width],
     preview: ButtonPreview,
-    inspector: ButtonInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.button', fallback: 'Button' },
   },
 });

@@ -34,7 +34,6 @@ A live builder with a small starting schema and a restricted `allowedElements` l
 | `previewActions` | `Record<string, ActionHandler>` | — | Optional live handlers for action testing in the embedded preview. |
 | `previewFallbackSchema` | `PageNode` | — | Host-owned fallback used by the preview when the customized document violates its contract. |
 | `previewExpressionValues` | `RuntimeExpressionValues` | — | Optional precomputed expression values for the embedded preview. Source code is never evaluated in the builder's main thread. |
-| `authoringMode` | `'properties' \| 'code'` | `'properties'` | In `code` mode the inspector stays structural and Page/Element Code is authoritative for configurable properties. |
 | `previewRuntimeHost` | `PageRuntimeHost` | no-capability host | Application capability catalogue for the Builder-owned isolated preview runtime. |
 | `previewRuntimePageId` | `string` | schema id | Stable page identity used by preview capability grants and diagnostics. |
 | `previewRuntimeTenantId` | `string` | — | Optional tenant identity supplied to preview capability grants. |
@@ -50,7 +49,7 @@ A live builder with a small starting schema and a restricted `allowedElements` l
 | `preview-values` | `ActionValues` | Current field-value snapshot from the embedded preview. |
 | `preview-runtime` | `{ fields, form }` | Reactive preview scope for host diagnostics; `form` contains valid, dirty, validating and submitting flags. |
 | `open-composition` | `PageCompositionReference` | Requests host navigation to the independently managed composition definition and exact pinned version. |
-| `validation` | `AuthoringFinding[]` | The authoring findings the builder draws in its own outline and props panel. Fires on mount and whenever the set changes in content, so an edit that leaves the findings alone stays quiet. The payload is a copy — mutating it cannot corrupt the builder. |
+| `findings` | `AuthoringFinding[]` | The authoring findings the builder draws in its own outline and props panel. Fires on mount and whenever the set changes in content, so an edit that leaves the findings alone stays quiet. The payload is a copy — mutating it cannot corrupt the builder. |
 
 ## Reaching the validation findings
 
@@ -104,14 +103,14 @@ const { findings, byNodeId } = useAuthoringFindings(schema, config);
 - **Pointer-based drag & drop** — built on pointer events rather than HTML5 drag events, so it works with mouse, touch **and** pen (tablet-first). Mouse drags start after a 5 px movement threshold, so plain clicks keep working; touch/pen drags arm after a 300 ms long-press. A ghost preview follows the pointer, scroll containers auto-scroll near their edges, and `Escape` cancels a drag in flight.
 - **Outline tree** — hierarchical node list with selection and real drag-to-reorder: every row except the root carries a grip handle, thin drop bars light up between rows while dragging, and container rows highlight for drop-**into**. Per-row actions: move up/down, duplicate, delete, plus an inline "Add child" menu. Stacks display "Column" or "Row" based on direction. Warning icons mark nodes with validation issues (hover for the full message).
 - **Canvas** — per-element preview components with dashed selection borders; each node's type tab doubles as its drag handle. A registered element without its own preview renders as a neutral icon+label chip; unregistered or disallowed element types get a red "skipped at runtime" treatment, so the canvas never pretends the runtime renderer will show them. Switches to live preview in the **Preview** tab and to a paste-and-apply JSON editor in the **JSON** tab.
-- **Properties panel** — the lower-left inspector is resolved from the element registry: each definition ships its own inspector component. Value-producing elements additionally get a host-owned **Field** section (field name, Required, default value — with a per-element default-value editor when the definition provides one, e.g. "Checked by default" for checkboxes). With a [field contract](./#field-contract), the field-name input becomes a select over the contract fields the element can edit (clearing it unbinds; binding carries the contract label and required along), an **Element** select switches the node to another representation of the same field, and `allowCustomFields` adds a free-text custom-name input. Every non-page node also gets a host-owned **Visibility** section authoring [`visibleWhen`](./coar-page-renderer#conditional-visibility-visiblewhen): a "Visible when" select over the page's named fields plus a typed `equals` editor (checked/unchecked for boolean controllers, the option list for choice controllers, free text otherwise; a JSON-authored `in` condition is surfaced read-only) — conditional nodes carry an **eye marker** on their canvas tab. Selecting the page root shows a **Page** section with the [Enter-to-submit](./coar-page-renderer#enter-to-submit) checkbox; the button inspector offers the matching "Default button" checkbox. The choice inputs' inspectors take an **Options source ID** for [API-backed option lists](./coar-page-renderer#dynamic-options-optionssource). A linked composition root additionally shows its name, pinned version, version selector, update-to-latest, detach and open actions. Validation issues for the selected node are surfaced at the top with colored banners. Option-based inputs share an **options editor** (add / remove / reorder options; a removed option clears a default that pointed at it).
+- **Properties panel** — shows the important properties of the selected element, not all of them: its texts, the options of a choice, the image, the action, `Required`, `Disabled` and the box geometry. Each control writes one locked line into the [Element Code](./authoring-contract), ahead of the custom code, so custom code can override it. Everything else — conditions, default values, the remaining props and rules — is set in Element Code, one click away. The **Structure** section holds what code cannot change: the element's name, and with a [field contract](./#field-contract) the field it is bound to and its representation. A small chip marks a value that comes from a breakpoint override or follows bound data; editing it replaces that with one fixed value. Conditional nodes carry an **eye marker** on their canvas tab.
 - **Reusable compositions** — repository-backed definitions appear beside normal elements and materialize through the same drag-and-drop pipeline. No runtime wrapper or persisted composition element type is introduced: the inserted subtree stays ordinary PageBuilder JSON plus builder-only origin metadata. Version changes are explicit; runtime compilation removes repository metadata and needs no repository access.
 - **Duplicate** — available as an outline row action and a canvas button. Deep-clones the subtree with fresh ids on every node; colliding field names are flagged by the duplicate-name validation.
-- **Stack direction toggle** — change a stack from column to row direction without re-creating it. Children stay put.
-- **Layout controls** — every node's Style section exposes the flex model: container `Justify` (main axis) + `Align items` (cross axis), and per-node `Align self`, `Size` (Fit / Fill / Fixed → Width) and `Min height`. Center a single element, distribute a row, or build a full-screen centered page — and the Editor canvas mirrors the result 1:1 with the Preview.
+- **Stack direction** — change a stack from column to row without re-creating it. Children stay put.
+- **Layout controls** — containers offer direction, gap, padding, `Justify` (main axis) and `Align` (cross axis) in the panel, elements their size, width and height. Together they center a single element, distribute a row, or build a full-screen centered page — and the Editor canvas mirrors the result 1:1 with the Preview.
 - **Asset picker entry point** — when `config.pickAsset` is set, the image element shows a thumbnail + "Choose…" button that defers to your own picker UI.
-- **Responsive authoring and preview** — Mobile-first base styles plus Phone, Tablet and Desktop overrides. The exact Compact 320×568, Phone 390×844, Tablet 768×1024 and Desktop 1280×800 frames use the same resolver as runtime; each override can be reset independently. `hidden` removes the node from rendering, validation and action payloads at that breakpoint. Both the Style section and the code-mode **Quick Properties** show the value that applies at the breakpoint being authored, not the base — a node hidden on Compact and revealed on Desktop reads as visible while you are on Desktop. Where that value came from an override, the Quick Property carries a small breakpoint chip, because editing it writes one assignment that applies everywhere and would flatten the difference.
-- **Runtime bindings and localization** — bind supported element props and individual `actionValues.<key>` entries to allow-listed context paths, customer Page State, named form fields/selections, or the current repeater item/index. Safe expressions use the same targets. Properties explicitly registered as `valueKind: 'localized-text'` reference stable keys; the central **Translations** tab edits the page-owned catalogue for every configured locale and flags unused keys. Legacy embedded `LocalizedValue` objects remain readable.
+- **Responsive authoring and preview** — Mobile-first base styles plus Phone, Tablet and Desktop overrides. The exact Compact 320×568, Phone 390×844, Tablet 768×1024 and Desktop 1280×800 frames use the same resolver as runtime. Overrides are written in Element Code (`element.responsive`). `hidden` removes the node from rendering, validation and action payloads at that breakpoint. The panel shows the value that applies at the breakpoint being authored, not the base — a node hidden on Compact and revealed on Desktop reads as visible while you are on Desktop. Where that value came from an override, it carries a small breakpoint chip, because editing it writes one value for every breakpoint and replaces the override.
+- **Runtime bindings and localization** — `element.bindings` in Element Code binds element props and individual `actionValues.<key>` entries to allow-listed context paths, customer Page State, named form fields/selections, or the current repeater item/index.  Properties explicitly registered as `valueKind: 'localized-text'` reference stable keys; the central **Translations** tab edits the page-owned catalogue for every configured locale and flags unused keys. Legacy embedded `LocalizedValue` objects remain readable.
 - **Conditions, repeaters and feedback zones** — `visibleWhen` supports field/context/state/item sources and bounded `all`/`any` composition. A generic `repeat` renders a child template for an allow-listed context array and can emit a selected-key array under any configured output name. A `feedback` node places form errors, status, loading or authored messages inside the layout.
 - **Host-supplied preview inputs** — the embedded preview and its sandbox session run against `previewContext` and `previewLocale`. Until the host supplies whatever its own `config` declares (`contextFields`, `locales`), the preview stays off and says so rather than rendering against invented data. Swapping `previewContext` restarts the sandbox against the new contract, so a host that wants an “empty / typical / 50 items” picker builds it in its own chrome and simply binds the chosen sample.
 - **Page Root Code** — selecting the page root exposes a separate constrained code editor. It can reactively configure only `page.style`, `page.responsive`, and `page.enterSubmits`; structure, children, ids, types and names remain visual-builder owned. Shared mutable data stays in the independent Page State editor.
@@ -179,13 +178,12 @@ packages/page-builder/src/elements/
 ├── heading/
 │   ├── index.ts            ← the definition (renderer + builder halves)
 │   ├── HeadingRenderer.vue
-│   ├── HeadingPreview.vue
-│   └── HeadingInspector.vue
+│   └── HeadingPreview.vue
 ├── text-input/
 └── …
 ```
 
-`BuilderPropsPanel.vue` is a thin host shell: it resolves the selected node's definition from the merged registry and renders `<component :is="def.builder.inspector" :node :patch />` between the host-owned **Field** and **Style** sections. The palette, add-child menu, canvas previews and outline icons all derive from the same registry — adding an element type is a single definition, **no central files are touched**. Consumer apps register theirs via `config.elementTypes`; the shared `OptionsEditor` component is exported for reuse in consumer inspectors. See the [Custom elements guide](./custom-elements).
+`BuilderPropsPanel.vue` resolves the selected node's definition from the merged registry and renders a control for each of its `builder.quickProperties`. The palette, add-child menu, canvas previews and outline icons all derive from the same registry — adding an element type is a single definition, **no central files are touched**. Consumer apps register theirs via `config.elementTypes`; the shared `OptionsEditor` component is exported for reuse. See the [Custom elements guide](./custom-elements).
 
 ## Pairing with the renderer
 
@@ -291,123 +289,26 @@ Used by the palette, the outline's add-child menu and the canvas type tabs. Thes
 
 ### Properties panel
 
-The host-owned **Field** section (name / required / default value, shown for every value-producing element) uses `props.fieldName`, `props.required` and `props.defaultValue`.
+The controls of the panel take their label from `coar.pageBuilder.quick.<name>`, the lower-case English label without spaces: `quick.label`, `quick.placeholder`, `quick.alttext`, `quick.datasource`.
 
 | Key | Default (English) |
 |-----|-------------------|
 | `coar.pageBuilder.props.panelTitle` | `'Properties'` |
 | `coar.pageBuilder.props.emptyTitle` | `'No node selected'` |
 | `coar.pageBuilder.props.emptyHint` | `'Click a node in the outline or canvas to edit it.'` |
-| `coar.pageBuilder.props.text` | `'Text'` |
-| `coar.pageBuilder.props.title` | `'Title'` |
-| `coar.pageBuilder.props.label` | `'Label'` |
-| `coar.pageBuilder.props.level` | `'Level'` |
-| `coar.pageBuilder.props.fieldName` | `'Field name'` |
-| `coar.pageBuilder.props.fieldUnbound` | `'Not bound'` |
-| `coar.pageBuilder.props.customFieldName` | `'Custom name'` |
 | `coar.pageBuilder.props.elementType` | `'Element'` |
-| `coar.pageBuilder.props.placeholder` | `'Placeholder'` |
-| `coar.pageBuilder.props.inputType` | `'Input type'` |
-| `coar.pageBuilder.props.rows` | `'Rows'` |
-| `coar.pageBuilder.props.min` | `'Min'` |
-| `coar.pageBuilder.props.max` | `'Max'` |
-| `coar.pageBuilder.props.step` | `'Step'` |
-| `coar.pageBuilder.props.decimals` | `'Decimals'` |
-| `coar.pageBuilder.props.length` | `'Length'` |
-| `coar.pageBuilder.props.mask` | `'Mask input'` |
-| `coar.pageBuilder.props.otpType` | `'Character set'` |
-| `coar.pageBuilder.props.defaultValue` | `'Default value'` |
-| `coar.pageBuilder.props.checkedByDefault` | `'Checked by default'` |
-| `coar.pageBuilder.props.onByDefault` | `'On by default'` |
-| `coar.pageBuilder.props.required` | `'Required'` |
-| `coar.pageBuilder.props.disabled` | `'Disabled'` |
 | `coar.pageBuilder.props.options` | `'Options'` |
 | `coar.pageBuilder.props.addOption` | `'Add option'` |
 | `coar.pageBuilder.props.removeOption` | `'Remove option'` |
 | `coar.pageBuilder.props.optionLabelPlaceholder` | `'label'` |
 | `coar.pageBuilder.props.optionValuePlaceholder` | `'value'` |
-| `coar.pageBuilder.props.action` | `'Action'` |
-| `coar.pageBuilder.props.actionHint` | `'Matched against the actions map at render time'` |
 | `coar.pageBuilder.props.notConfigured` | `'{id} (not configured)'` |
-| `coar.pageBuilder.props.validatesForm` | `'Validates form before firing'` |
-| `coar.pageBuilder.props.defaultButton` | `'Default button (Enter submits here)'` |
-| `coar.pageBuilder.props.enterSubmits` | `'Enter submits (fires the default button)'` |
-| `coar.pageBuilder.props.visibleWhenField` | `'Visible when'` |
-| `coar.pageBuilder.props.alwaysVisible` | `'Always visible'` |
-| `coar.pageBuilder.props.visibleWhenEquals` | `'equals'` |
-| `coar.pageBuilder.props.visibleWhenIn` | `'Multi-value condition (in) — edit it in the JSON tab.'` |
-| `coar.pageBuilder.props.visibleWhenArray` | `'"equals" cannot match a multi-value field — author this condition in the JSON tab.'` |
-| `coar.pageBuilder.props.checked` | `'checked'` |
-| `coar.pageBuilder.props.unchecked` | `'unchecked'` |
-| `coar.pageBuilder.props.optionsSource` | `'Options source ID'` |
-| `coar.pageBuilder.props.optionsSourceHint` | `'Resolved via config.optionsSource at render time — overrides the static options'` |
-| `coar.pageBuilder.props.variant` | `'Variant'` |
-| `coar.pageBuilder.props.iconLeft` | `'Icon (left)'` |
-| `coar.pageBuilder.props.asset` | `'Asset'` |
-| `coar.pageBuilder.props.assetId` | `'Asset ID'` |
-| `coar.pageBuilder.props.assetIdHint` | `'Resolved via assetResolver at render time'` |
-| `coar.pageBuilder.props.altText` | `'Alt text'` |
 | `coar.pageBuilder.props.choose` | `'Choose…'` |
 | `coar.pageBuilder.props.change` | `'Change…'` |
 | `coar.pageBuilder.props.clear` | `'Clear'` |
 | `coar.pageBuilder.props.noImage` | `'No image'` |
 | `coar.pageBuilder.props.noPreview` | `'No preview'` |
-| `coar.pageBuilder.props.stackDirection` | `'Stack direction'` |
-| `coar.pageBuilder.props.direction` | `'Direction'` |
-| `coar.pageBuilder.props.column` | `'Column'` |
-| `coar.pageBuilder.props.row` | `'Row'` |
-| `coar.pageBuilder.props.orientation` | `'Orientation'` |
-| `coar.pageBuilder.props.horizontal` | `'Horizontal'` |
-| `coar.pageBuilder.props.vertical` | `'Vertical'` |
-| `coar.pageBuilder.props.wrapChildren` | `'Wrap children'` |
-| `coar.pageBuilder.props.gap` | `'Gap'` |
-| `coar.pageBuilder.props.padding` | `'Padding'` |
-| `coar.pageBuilder.props.justify` | `'Justify (main axis)'` |
-| `coar.pageBuilder.props.alignItems` | `'Align items (cross axis)'` |
-| `coar.pageBuilder.props.alignSelf` | `'Align self'` |
-| `coar.pageBuilder.props.size` | `'Size'` |
-| `coar.pageBuilder.props.sizeAuto` | `'Auto'` |
-| `coar.pageBuilder.props.sizeFill` | `'Fill'` |
-| `coar.pageBuilder.props.sizeFixedWidth` | `'Fixed width'` |
-| `coar.pageBuilder.props.sizeCss` | `'Size (CSS)'` |
-| `coar.pageBuilder.props.width` | `'Width'` |
-| `coar.pageBuilder.props.minHeight` | `'Min height'` |
-| `coar.pageBuilder.props.spacerSizeHint` | `'Leave empty to fill available space'` |
-| `coar.pageBuilder.props.default` | `'— default'` |
-| `coar.pageBuilder.props.inherit` | `'— inherit'` |
 | `coar.pageBuilder.props.none` | `'— none'` |
-
-### Inspector section titles
-
-Headings of the collapsible sections in the properties panel. `props.section.field`, `props.section.page`, `props.section.visibility`, `props.section.style` and `props.section.layout` are host-owned; the per-element titles come from each built-in definition's `inspectorTitle`. Consumer-registered elements provide their own `inspectorTitle: { key, fallback }`, so their keys are not under `coar.pageBuilder.*`.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.props.section.field` | `'Field'` |
-| `coar.pageBuilder.props.section.page` | `'Page'` |
-| `coar.pageBuilder.props.section.visibility` | `'Visibility'` |
-| `coar.pageBuilder.props.section.style` | `'Style'` |
-| `coar.pageBuilder.props.section.layout` | `'Layout'` |
-| `coar.pageBuilder.props.section.card` | `'Card'` |
-| `coar.pageBuilder.props.section.section` | `'Section'` |
-| `coar.pageBuilder.props.section.spacer` | `'Spacer'` |
-| `coar.pageBuilder.props.section.heading` | `'Heading'` |
-| `coar.pageBuilder.props.section.paragraph` | `'Paragraph'` |
-| `coar.pageBuilder.props.section.note` | `'Note'` |
-| `coar.pageBuilder.props.section.image` | `'Image'` |
-| `coar.pageBuilder.props.section.link` | `'Link'` |
-| `coar.pageBuilder.props.section.button` | `'Button'` |
-| `coar.pageBuilder.props.section.textInput` | `'Text input'` |
-| `coar.pageBuilder.props.section.passwordInput` | `'Password input'` |
-| `coar.pageBuilder.props.section.numberInput` | `'Number input'` |
-| `coar.pageBuilder.props.section.checkbox` | `'Checkbox'` |
-| `coar.pageBuilder.props.section.switch` | `'Switch'` |
-| `coar.pageBuilder.props.section.select` | `'Select'` |
-| `coar.pageBuilder.props.section.multiSelect` | `'Multi select'` |
-| `coar.pageBuilder.props.section.radioGroup` | `'Radio group'` |
-| `coar.pageBuilder.props.section.dateInput` | `'Date'` |
-| `coar.pageBuilder.props.section.dateTimeInput` | `'Date & time'` |
-| `coar.pageBuilder.props.section.otpInput` | `'OTP input'` |
 
 ### Runtime validation messages
 

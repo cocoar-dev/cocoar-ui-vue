@@ -71,14 +71,14 @@ describe('CoarPageBuilder — v-model wiring', () => {
     expect(wrapper.text()).toContain('Loaded');
   });
 
-  function mountWithConfig(config: PageConfig, authoringMode: 'properties' | 'code' = 'properties') {
+  function mountWithConfig(config: PageConfig) {
     const Host = defineComponent({
       components: { CoarPageBuilder },
       setup() {
         const schema = ref<PageNode | undefined>(undefined);
-        return { schema, config, authoringMode };
+        return { schema, config };
       },
-      template: '<div style="height: 600px"><CoarPageBuilder v-model="schema" :config="config" :authoring-mode="authoringMode" /></div>',
+      template: '<div style="height: 600px"><CoarPageBuilder v-model="schema" :config="config" /></div>',
     });
     return mount(Host);
   }
@@ -134,7 +134,7 @@ describe('CoarPageBuilder — v-model wiring', () => {
   });
 
   it('offers separate Page State and Page Code entry points for the root', async () => {
-    const wrapper = mountWithConfig({}, 'code');
+    const wrapper = mountWithConfig({});
     await nextTick();
     await openTool(wrapper, 'Structure');
     const rootRow = wrapper.find('.pb-tree-row');
@@ -143,58 +143,6 @@ describe('CoarPageBuilder — v-model wiring', () => {
 
     expect(wrapper.text()).toContain('Edit Page State');
     expect(wrapper.text()).toContain('Add Page Code');
-  });
-
-  it.each(['button', 'link'] as const)('shows the same action key/value editor for %s elements', async (type) => {
-    const wrapper = mountWithConfig({});
-    await nextTick();
-    wrapper.vm.schema = {
-      id: 'r', type: 'page', children: [{
-        id: 'action-node', type, name: `${type}Action`,
-        props: { label: type === 'button' ? 'Run' : 'Open', action: 'run' },
-      }],
-    } as PageNode;
-    await nextTick();
-    await nextTick();
-    await openTool(wrapper, 'Structure');
-
-    const rows = wrapper.findAll('.pb-tree-row');
-    await rows[1].trigger('click');
-    await nextTick();
-
-    const editor = wrapper.find('[data-testid="action-props-editor"]');
-    expect(editor.exists()).toBe(true);
-    expect(editor.text()).toContain('Static action values');
-    expect(editor.text()).toContain('Dynamic action value');
-
-    await editor.find('[data-testid="add-action-value"]').trigger('click');
-    await editor.find('[data-testid="action-value-key"] input').setValue('language');
-    await editor.find('[data-testid="action-value-json"] input').setValue('"de"');
-    await nextTick();
-
-    const actionNode = (wrapper.vm.schema as PageNode & { children: PageNode[] }).children[0] as {
-      props: { actionValues?: Record<string, unknown> };
-      bindings?: Record<string, unknown>;
-    };
-    expect(actionNode.props.actionValues).toEqual({ language: 'de' });
-
-    await editor.find('.pb-action-values__row .pb-bindable-property__mode').trigger('click');
-    await nextTick();
-    const updatedActionNode = (wrapper.vm.schema as PageNode & { children: PageNode[] }).children[0] as {
-      bindings?: Record<string, { source?: string; expression?: string }>;
-    };
-    expect(updatedActionNode.bindings?.['actionValues.language']).toEqual(expect.objectContaining({
-      source: 'expression',
-      expression: '"de"',
-    }));
-
-    await editor.find('[data-testid="action-value-key"] input').setValue('locale');
-    await nextTick();
-    const renamedActionNode = (wrapper.vm.schema as PageNode & { children: PageNode[] }).children[0] as {
-      bindings?: Record<string, { source?: string }>;
-    };
-    expect(renamedActionNode.bindings?.['actionValues.language']).toBeUndefined();
-    expect(renamedActionNode.bindings?.['actionValues.locale']?.source).toBe('expression');
   });
 
   // Preview inputs are the host's to supply. Without the ones its own config
@@ -452,7 +400,6 @@ describe('CoarPageBuilder — code errors', () => {
     const wrapper = mount(CoarPageBuilder, {
       props: {
         modelValue: { id: 'root', type: 'page', children: [heading('a'), heading('b')] } as PageNode,
-        authoringMode: 'code',
         previewRuntimeHost: { createSession: () => session } as unknown as PageRuntimeHost,
       },
     });

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /*
- * Page builder · element inspectors + standalone renderer, profile-neutral (the gallery or a
+ * Page builder · element properties + standalone renderer, profile-neutral (the gallery or a
  * frame page puts `.coar-compact` / `.coar-mobile` on an ancestor).
  *
- * `builder`: the real CoarPageBuilder (properties mode) with every inspector the review
+ * `builder`: the real CoarPageBuilder with every panel control the review
  * needs, selected by real clicks in the spec: stack, paragraph, image (with pickAsset),
- * button (action editor + fx), select (OptionsEditor), a button with an authoring warning
+ * button (action), select (OptionsEditor), a button with an authoring warning
  * (issue icon on its outline row) and linked / empty cards.
  * `renderer`: the real CoarPageRenderer on a separate copy of the same document, outside
  * the builder: authored content, never themed by the chrome roles.

@@ -80,7 +80,7 @@ describe('role theme of the page builder', () => {
   it('every derived role has a private value gated by the activation token', () => {
     const declared = declarations();
     const roles = [...declared.keys()].filter((name) => name.startsWith('--coar-page-builder-'));
-    expect(roles.length).toBe(73);
+    expect(roles.length).toBe(71);
     for (const role of roles) {
       const derived = role.replace('--coar-', '--coar-d-');
       // Without a role theme the private value is invalid and the role inherits,
