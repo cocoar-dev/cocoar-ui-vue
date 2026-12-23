@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { viteFsUrl } from './helpers';
 
 // Phase 2 of .alta/plans/2026-12-14-calm-workspace.md: the Calm Workspace preset.
 // Roles and contrast are WCAG 2 contrast ratios of the sRGB colours the browser
@@ -21,7 +22,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const evidence = process.env.SURFACE_EVIDENCE;
 const repo = resolve(import.meta.dirname, '../../..');
-const fs = (path: string) => `/@fs${resolve(repo, path)}`;
+const fs = (path: string) => viteFsUrl(resolve(repo, path));
 const stateUrl = fs('packages/ui/src/components/theme-editor/theme-editor-state.ts');
 const controllerUrl = fs('packages/ui/src/components/theme-editor/theme-editor-controller.ts');
 const probeUrl = fs('apps/playground/e2e/fixtures/calm-workspace-probe.ts');
@@ -400,7 +401,7 @@ async function buildConsumer(
 ${Object.keys(themes)
   .map((name) => `import './coar-theme--${name}.css';`)
   .join('\n')}
-import { mountProbe } from '${resolve(import.meta.dirname, 'fixtures/calm-workspace-probe.ts')}';
+import { mountProbe } from ${JSON.stringify(resolve(import.meta.dirname, 'fixtures/calm-workspace-probe.ts'))};
 // Several apps on one page: the overlay host shows the service of the last installed
 // overlay plugin, so the app with the host is mounted last.
 for (const id of ['plain', 'workbench', 'copper', 'mobile']) mountProbe(document.getElementById(id)!);

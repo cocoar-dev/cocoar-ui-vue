@@ -1,4 +1,10 @@
+import { pathToFileURL } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
+
+/** The URL under which the dev server serves a file by its absolute path, also on Windows. */
+export function viteFsUrl(path: string): string {
+  return pathToFileURL(path).href.replace(/^file:\/\//, '/@fs');
+}
 
 /**
  * Playground hooks exposed on `window.__playground` by ConstrainedEditorView when mounted.

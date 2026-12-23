@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
+import { viteFsUrl } from './helpers';
 
-const editorUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts')}`;
+const editorUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts'));
 
 for (const preset of ['Enterprise', 'Product / SaaS', 'Workbench', 'Mobile (iOS)', 'Mobile (App)', 'Editorial / Blog', 'Swiss / Minimal']) {
   test(`${preset}: the panel unlocks dark base, text and palette step without touching light @touch`, async ({ page }) => {

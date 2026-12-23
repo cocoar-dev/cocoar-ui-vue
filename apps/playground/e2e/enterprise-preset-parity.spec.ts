@@ -4,9 +4,10 @@ import { writeFile } from 'node:fs/promises';
 import { libraryScenes } from '../src/design-review/library-scenes';
 import { visualStories } from '../src/visual/manifest';
 import { approvedEnterpriseReference } from './enterprise-approved-appearance';
+import { viteFsUrl } from './helpers';
 
-const themeUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/enterprise-theme.ts')}`;
-const serializerUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts')}`;
+const themeUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/enterprise-theme.ts'));
+const serializerUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts'));
 interface ParityScene {
   id: string;
   ready: string;

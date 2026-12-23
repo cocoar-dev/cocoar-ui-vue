@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { writeFile } from 'node:fs/promises';
+import { viteFsUrl } from './helpers';
 
-const serializerUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts')}`;
-const enterpriseUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme/enterprise-theme.ts')}`;
+const serializerUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/role-theme.ts'));
+const enterpriseUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme/enterprise-theme.ts'));
 
 // Match the strict Enterprise and Docker comparisons when a CSS edit repaints
 // overlapping avatar borders. No pixel tolerance or image retry is involved.

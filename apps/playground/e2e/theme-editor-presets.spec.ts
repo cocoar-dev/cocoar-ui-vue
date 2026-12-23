@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
 import { writeFile } from 'node:fs/promises';
+import { viteFsUrl } from './helpers';
 
-const editorUrl = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts')}`;
+const editorUrl = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor/theme-editor-state.ts'));
 
 for (const [preset, padding, normal] of [['mobile-ios', '14px', '12px'], ['workbench', '6px', '9px']]) {
   test(`${preset} field-padding override returns to normal when disabled @touch`, async ({ page }) => {

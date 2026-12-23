@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
+import { viteFsUrl } from './helpers';
 
-const source = (file: string) => `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor', file)}`;
+const source = (file: string) => viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/components/theme-editor', file));
 const urls = { state: source('theme-editor-state.ts'), inputs: source('theme-controls.ts') };
 
 // Every value of a theme the editor offers is written so that the page takes it: on the document

@@ -1,8 +1,9 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { writeFile } from 'node:fs/promises';
+import { viteFsUrl } from './helpers';
 
-const themeDirectory = `/@fs${resolve(import.meta.dirname, '../../../packages/ui/src/theme')}`;
+const themeDirectory = viteFsUrl(resolve(import.meta.dirname, '../../../packages/ui/src/theme'));
 
 const test = base.extend({
   launchOptions: async ({ browserName }, use) => {
