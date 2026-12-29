@@ -2,6 +2,7 @@ import { inject, computed, type ComputedRef, type Ref } from 'vue';
 import { COAR_LOCALIZATION_KEY } from './injection-keys';
 import type { CoarLocalizationService } from './localization-service';
 import type { CoarLocalizationData } from './types';
+import { interpolate } from './i18n/interpolate';
 import { formatNumber, formatCurrency, formatPercent, formatDate } from './l10n/formatters';
 
 /**
@@ -76,7 +77,7 @@ export function useI18n() {
      * Reactive — updates when language changes.
      */
     t: (key: string, params?: Record<string, unknown>, fallback?: string): string => {
-      if (!service) return fallback ?? key;
+      if (!service) return interpolate(fallback ?? key, params);
       return service.t(key, params, fallback);
     },
 
@@ -84,7 +85,7 @@ export function useI18n() {
      * Create a computed translation ref that reacts to language changes.
      */
     tRef: (key: string, params?: Record<string, unknown>, fallback?: string): ComputedRef<string> => {
-      if (!service) return computed(() => fallback ?? key);
+      if (!service) return computed(() => interpolate(fallback ?? key, params));
       return computed(() => service.t(key, params, fallback));
     },
   };
