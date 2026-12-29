@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { CoarButton } from '@cocoar/vue-ui'
 import { CoarScriptEditor } from '@cocoar/vue-script-editor'
 import { constrainPageStateCode } from '../pageCode'
 import type { PageNode, PageRootNode } from '../schema'
 import { BUILDER_API, BUILDER_CONFIG, BUILDER_PAGE_CODE_LIBS } from './builderContext'
 import { pageStateTypeLibrary } from './pageCodeAuthoring'
+import { InlineCode } from './inlineCode'
+
+const { t } = useI18n()
 
 const builder = inject(BUILDER_API)!
 const config = inject(BUILDER_CONFIG)!
@@ -35,13 +39,13 @@ function revert() {
   <section class="pb-page-code">
     <header class="pb-page-code__toolbar">
       <div>
-        <strong>Page State</strong>
-        <span>Customer-authored shared state for this page and all of its element scripts.</span>
+        <strong>{{ t('coar.pageBuilder.code.pageState', undefined, 'Page State') }}</strong>
+        <span>{{ t('coar.pageBuilder.code.stateIntro', undefined, 'Customer-authored shared state for this page and all of its element scripts.') }}</span>
       </div>
       <div class="pb-page-code__actions">
-        <span v-if="dirty" class="pb-page-code__dirty">Unsaved changes</span>
-        <CoarButton size="s" variant="secondary" :disabled="!dirty" @click="revert">Revert</CoarButton>
-        <CoarButton size="s" :disabled="!dirty" @click="apply">Apply state</CoarButton>
+        <span v-if="dirty" class="pb-page-code__dirty">{{ t('coar.pageBuilder.code.unsaved', undefined, 'Unsaved changes') }}</span>
+        <CoarButton size="s" variant="secondary" :disabled="!dirty" @click="revert">{{ t('coar.pageBuilder.code.revert', undefined, 'Revert') }}</CoarButton>
+        <CoarButton size="s" :disabled="!dirty" @click="apply">{{ t('coar.pageBuilder.code.applyState', undefined, 'Apply state') }}</CoarButton>
       </div>
     </header>
     <div class="pb-page-code__editor">
@@ -55,8 +59,8 @@ function revert() {
       />
     </div>
     <footer>
-      <span>The locked <code>definePageState</code> frame belongs to the Builder; only its object body is editable.</span>
-      <span>Element actions may mutate <code>state</code>; dependent element scripts update reactively.</span>
+      <span><InlineCode :text="t('coar.pageBuilder.code.stateHint', undefined, 'The locked `definePageState` frame belongs to the Builder; only its object body is editable.')" /></span>
+      <span><InlineCode :text="t('coar.pageBuilder.code.stateActions', undefined, 'Element actions may mutate `state`; dependent element scripts update reactively.')" /></span>
     </footer>
   </section>
 </template>

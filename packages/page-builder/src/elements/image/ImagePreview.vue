@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from '@cocoar/vue-localization';
 import { CoarIcon } from '@cocoar/vue-ui';
 import type { ImageNode } from '../../schema';
 import { leafSizeStyle } from '../previewUtils';
+
+const { t } = useI18n();
 
 const props = defineProps<{
   node: ImageNode;
@@ -28,7 +31,7 @@ const src = computed(() => {
   />
   <div v-else class="canvas-node__image-placeholder">
     <CoarIcon name="image" size="m" />
-    <span>{{ props.node.props?.assetId || 'No image' }}</span>
+    <span>{{ props.node.props?.assetId || t('coar.pageBuilder.props.noImage', undefined, 'No image') }}</span>
   </div>
 </template>
 

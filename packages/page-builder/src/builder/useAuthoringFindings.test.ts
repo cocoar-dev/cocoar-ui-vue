@@ -42,7 +42,7 @@ describe('useAuthoringFindings', () => {
       { id: 'i', type: 'image', props: { assetId: '' }, elementCode: setElementQuickProperty(undefined, 'props.assetId', 'logo') } as PageNode,
     ]);
     const messages = (elementCode?: string) => validate(button(elementCode), config).map((issue) => issue.message);
-    expect(messages()).toEqual([expect.stringContaining('has no Action')]);
+    expect(messages()).toEqual([expect.stringContaining('has no action')]);
     expect(messages(setElementQuickProperty(undefined, 'props.action', 'go'))).toEqual([]);
     expect(messages(setElementQuickProperty(undefined, 'props.action', 'other'))).toEqual([expect.stringContaining('"other" is not in')]);
     expect(messages(constrainElementCode('defineElement({ actions: { async click(element, page, action) { page.state.n = 1 } } })'))).toEqual([]);

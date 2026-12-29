@@ -103,13 +103,13 @@ const { findings, byNodeId } = useAuthoringFindings(schema, config);
 - **Pointer-based drag & drop** — built on pointer events rather than HTML5 drag events, so it works with mouse, touch **and** pen (tablet-first). Mouse drags start after a 5 px movement threshold, so plain clicks keep working; touch/pen drags arm after a 300 ms long-press. A ghost preview follows the pointer, scroll containers auto-scroll near their edges, and `Escape` cancels a drag in flight.
 - **Outline tree** — hierarchical node list with selection and real drag-to-reorder: every row except the root carries a grip handle, thin drop bars light up between rows while dragging, and container rows highlight for drop-**into**. Per-row actions: move up/down, duplicate, delete, plus an inline "Add child" menu. Stacks display "Column" or "Row" based on direction. Warning icons mark nodes with validation issues (hover for the full message).
 - **Canvas** — per-element preview components with dashed selection borders; each node's type tab doubles as its drag handle. A registered element without its own preview renders as a neutral icon+label chip; unregistered or disallowed element types get a red "skipped at runtime" treatment, so the canvas never pretends the runtime renderer will show them. Switches to live preview in the **Preview** tab and to a paste-and-apply JSON editor in the **JSON** tab.
-- **Properties panel** — shows the important properties of the selected element, not all of them: its texts, the options of a choice, the image, the action, `Required`, `Disabled` and the box geometry. Each control writes one locked line into the [Element Code](./authoring-contract), ahead of the custom code, so custom code can override it. Everything else — conditions, default values, the remaining props and rules — is set in Element Code, one click away. The **Structure** section holds what code cannot change: the element's name, and with a [field contract](./#field-contract) the field it is bound to and its representation. A small chip marks a value that comes from a breakpoint override or follows bound data; editing it replaces that with one fixed value. Conditional nodes carry an **eye marker** on their canvas tab.
+- **Properties panel** — shows the important properties of the selected element, not all of them: its texts, the options of a choice, the image, the action, `Required`, `Disabled` and the box geometry. Each control writes one locked line into the [Element Code](./authoring-contract), ahead of the custom code, so custom code can override it. Everything else — conditions, default values, the remaining props and rules — is set in Element Code, one click away. The **Structure** section holds what code cannot change: the element's name, and with a [field contract](./#field-contract) the field it is bound to and its representation. A small chip marks a value that comes from a breakpoint override, which is edited in place, or that follows bound data, which an edit replaces with a fixed value. Conditional nodes carry an **eye marker** on their canvas tab.
 - **Reusable compositions** — repository-backed definitions appear beside normal elements and materialize through the same drag-and-drop pipeline. No runtime wrapper or persisted composition element type is introduced: the inserted subtree stays ordinary PageBuilder JSON plus builder-only origin metadata. Version changes are explicit; runtime compilation removes repository metadata and needs no repository access.
 - **Duplicate** — available as an outline row action and a canvas button. Deep-clones the subtree with fresh ids on every node; colliding field names are flagged by the duplicate-name validation.
 - **Stack direction** — change a stack from column to row without re-creating it. Children stay put.
 - **Layout controls** — containers offer direction, gap, padding, `Justify` (main axis) and `Align` (cross axis) in the panel, elements their size, width and height. Together they center a single element, distribute a row, or build a full-screen centered page — and the Editor canvas mirrors the result 1:1 with the Preview.
 - **Asset picker entry point** — when `config.pickAsset` is set, the image element shows a thumbnail + "Choose…" button that defers to your own picker UI.
-- **Responsive authoring and preview** — Mobile-first base styles plus Phone, Tablet and Desktop overrides. The exact Compact 320×568, Phone 390×844, Tablet 768×1024 and Desktop 1280×800 frames use the same resolver as runtime. Overrides are written in Element Code (`element.responsive`). `hidden` removes the node from rendering, validation and action payloads at that breakpoint. The panel shows the value that applies at the breakpoint being authored, not the base — a node hidden on Compact and revealed on Desktop reads as visible while you are on Desktop. Where that value came from an override, it carries a small breakpoint chip, because editing it writes one value for every breakpoint and replaces the override.
+- **Responsive authoring and preview** — Mobile-first base styles plus Phone, Tablet and Desktop overrides. The exact Compact 320×568, Phone 390×844, Tablet 768×1024 and Desktop 1280×800 frames use the same resolver as runtime. Overrides are written in Element Code (`element.responsive`). `hidden` removes the node from rendering, validation and action payloads at that breakpoint. The panel shows the value that applies at the breakpoint being authored, not the base — a node hidden on Compact and revealed on Desktop reads as visible while you are on Desktop. Where that value comes from an override, it carries a small breakpoint chip: editing it changes that override, and the other sizes keep their values. Without an override, an edit sets the base value for all sizes.
 - **Runtime bindings and localization** — `element.bindings` in Element Code binds element props and individual `actionValues.<key>` entries to allow-listed context paths, customer Page State, named form fields/selections, or the current repeater item/index.  Properties explicitly registered as `valueKind: 'localized-text'` reference stable keys; the central **Translations** tab edits the page-owned catalogue for every configured locale and flags unused keys. Legacy embedded `LocalizedValue` objects remain readable.
 - **Conditions, repeaters and feedback zones** — `visibleWhen` supports field/context/state/item sources and bounded `all`/`any` composition. A generic `repeat` renders a child template for an allow-listed context array and can emit a selected-key array under any configured output name. A `feedback` node places form errors, status, loading or authored messages inside the layout.
 - **Host-supplied preview inputs** — the embedded preview and its sandbox session run against `previewContext` and `previewLocale`. Until the host supplies whatever its own `config` declares (`contextFields`, `locales`), the preview stays off and says so rather than rendering against invented data. Swapping `previewContext` restarts the sandbox against the new contract, so a host that wants an “empty / typical / 50 items” picker builds it in its own chrome and simply binds the chosen sample.
@@ -165,6 +165,8 @@ Built-in rules:
 
 Element definitions can contribute their own findings through the definition's `builder.lint` hook — they are merged into the same outline/props-panel surfaces with their declared severity (see [Custom elements](./custom-elements)).
 
+The `findings` event gives the same list to the host. A finding has an English `message` and, when it can be translated, `text: { key, fallback, params }`.
+
 Validation is a builder UX scaffold — it does **not** affect what the renderer does, and no severity blocks saving. The renderer is governed by `allowedElements` (the hard security boundary) and by which handlers exist in the `actions` map.
 
 ## Per-element architecture
@@ -189,135 +191,6 @@ packages/page-builder/src/elements/
 
 The builder's Preview tab uses `<CoarPageRenderer>` internally with the same `config` — the renderer falls back to `config.assetResolver` on its own, so thumbnails work without extra wiring. For the actual runtime page (outside the builder), you mount the renderer yourself — see [`<CoarPageRenderer>`](./coar-page-renderer) and the [integration walkthrough](./#complete-idp-integration-walkthrough).
 
-## i18n Keys
+## Translations
 
-All builder chrome — and the runtime renderer's validation messages — resolve through [`@cocoar/vue-localization`](/foundations/localization/translations) (a peer dependency) with keys under `coar.pageBuilder.*`. English fallbacks are built in, so apps without a translation setup render English. Values in `{braces}` are interpolation parameters.
-
-### Chrome (tabs, toolbar, panels, preview widths)
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.chrome.outline` | `'Outline'` |
-| `coar.pageBuilder.chrome.collapseOutline` | `'Collapse outline'` |
-| `coar.pageBuilder.chrome.expandOutline` | `'Expand outline'` |
-| `coar.pageBuilder.chrome.collapseProperties` | `'Collapse properties'` |
-| `coar.pageBuilder.chrome.expandProperties` | `'Expand properties'` |
-| `coar.pageBuilder.chrome.tabEditor` | `'Editor'` |
-| `coar.pageBuilder.chrome.tabPreview` | `'Preview'` |
-| `coar.pageBuilder.chrome.tabJson` | `'JSON'` |
-| `coar.pageBuilder.chrome.undo` | `'Undo (Ctrl+Z)'` |
-| `coar.pageBuilder.chrome.redo` | `'Redo (Ctrl+Y)'` |
-| `coar.pageBuilder.chrome.jsonHint` | `'Paste or edit JSON, then click Apply'` |
-| `coar.pageBuilder.chrome.jsonApply` | `'Apply →'` |
-| `coar.pageBuilder.chrome.previewWidth` | `'Preview width'` |
-| `coar.pageBuilder.chrome.previewDesktop` | `'Desktop'` |
-| `coar.pageBuilder.chrome.previewFullTitle` | `'Full width'` |
-| `coar.pageBuilder.chrome.previewTablet` | `'Tablet · 768'` |
-| `coar.pageBuilder.chrome.previewTabletTitle` | `'768px'` |
-| `coar.pageBuilder.chrome.previewMobile` | `'Mobile · 375'` |
-| `coar.pageBuilder.chrome.previewMobileTitle` | `'375px'` |
-
-### Shared row actions
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.common.moveUp` | `'Move up'` |
-| `coar.pageBuilder.common.moveDown` | `'Move down'` |
-| `coar.pageBuilder.common.duplicate` | `'Duplicate'` |
-| `coar.pageBuilder.common.delete` | `'Delete'` |
-
-### Outline
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.outline.treeLabel` | `'Page structure'` |
-| `coar.pageBuilder.outline.addChild` | `'Add child'` |
-| `coar.pageBuilder.outline.column` | `'Column'` |
-| `coar.pageBuilder.outline.row` | `'Row'` |
-| `coar.pageBuilder.outline.validationIssues` | `'Validation issues'` |
-
-### Palette
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.palette.containers` | `'Containers'` |
-| `coar.pageBuilder.palette.inputs` | `'Inputs'` |
-| `coar.pageBuilder.palette.elements` | `'Elements'` |
-| `coar.pageBuilder.palette.fields` | `'Fields'` |
-| `coar.pageBuilder.palette.dragToAdd` | `'Drag to add {label}'` |
-| `coar.pageBuilder.palette.fieldBound` | `'Already on the page'` |
-| `coar.pageBuilder.palette.fieldNoElement` | `'No compatible element available'` |
-
-### Canvas
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.canvas.emptyContainer` | `'Empty {type} — drop something here'` |
-| `coar.pageBuilder.canvas.unknownType` | `'Unknown type "{type}" — skipped at runtime'` |
-| `coar.pageBuilder.canvas.notAllowed` | `'Not in allowedElements — skipped at runtime'` |
-| `coar.pageBuilder.canvas.visibleWhen` | `'Shown conditionally — depends on "{field}"'` |
-
-### Element type labels
-
-Used by the palette, the outline's add-child menu and the canvas type tabs. These are the built-in elements' `label` keys; consumer-registered elements carry their own `label: { key, fallback }` in the element definition, so their keys live in the consumer's namespace, not under `coar.pageBuilder.*`.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.type.page` | `'Page'` |
-| `coar.pageBuilder.type.stack` | `'Stack'` |
-| `coar.pageBuilder.type.card` | `'Card'` |
-| `coar.pageBuilder.type.section` | `'Section'` |
-| `coar.pageBuilder.type.divider` | `'Divider'` |
-| `coar.pageBuilder.type.spacer` | `'Spacer'` |
-| `coar.pageBuilder.type.heading` | `'Heading'` |
-| `coar.pageBuilder.type.paragraph` | `'Paragraph'` |
-| `coar.pageBuilder.type.note` | `'Note'` |
-| `coar.pageBuilder.type.image` | `'Image'` |
-| `coar.pageBuilder.type.link` | `'Link'` |
-| `coar.pageBuilder.type.button` | `'Button'` |
-| `coar.pageBuilder.type.textInput` | `'Text Input'` |
-| `coar.pageBuilder.type.passwordInput` | `'Password'` |
-| `coar.pageBuilder.type.numberInput` | `'Number Input'` |
-| `coar.pageBuilder.type.checkbox` | `'Checkbox'` |
-| `coar.pageBuilder.type.switch` | `'Switch'` |
-| `coar.pageBuilder.type.select` | `'Select'` |
-| `coar.pageBuilder.type.multiSelect` | `'Multi Select'` |
-| `coar.pageBuilder.type.radioGroup` | `'Radio Group'` |
-| `coar.pageBuilder.type.dateInput` | `'Date'` |
-| `coar.pageBuilder.type.dateTimeInput` | `'Date & Time'` |
-| `coar.pageBuilder.type.otpInput` | `'OTP Input'` |
-
-### Properties panel
-
-The controls of the panel take their label from `coar.pageBuilder.quick.<name>`, the lower-case English label without spaces: `quick.label`, `quick.placeholder`, `quick.alttext`, `quick.datasource`.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.props.panelTitle` | `'Properties'` |
-| `coar.pageBuilder.props.emptyTitle` | `'No node selected'` |
-| `coar.pageBuilder.props.emptyHint` | `'Click a node in the outline or canvas to edit it.'` |
-| `coar.pageBuilder.props.elementType` | `'Element'` |
-| `coar.pageBuilder.props.options` | `'Options'` |
-| `coar.pageBuilder.props.addOption` | `'Add option'` |
-| `coar.pageBuilder.props.removeOption` | `'Remove option'` |
-| `coar.pageBuilder.props.optionLabelPlaceholder` | `'label'` |
-| `coar.pageBuilder.props.optionValuePlaceholder` | `'value'` |
-| `coar.pageBuilder.props.notConfigured` | `'{id} (not configured)'` |
-| `coar.pageBuilder.props.choose` | `'Choose…'` |
-| `coar.pageBuilder.props.change` | `'Change…'` |
-| `coar.pageBuilder.props.clear` | `'Clear'` |
-| `coar.pageBuilder.props.noImage` | `'No image'` |
-| `coar.pageBuilder.props.noPreview` | `'No preview'` |
-| `coar.pageBuilder.props.none` | `'— none'` |
-
-### Runtime validation messages
-
-Shown by `<CoarPageRenderer>` under invalid fields when a validating button is clicked.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.validation.required` | `'This field is required'` |
-| `coar.pageBuilder.validation.minLength` | `'Minimum {n} characters'` |
-| `coar.pageBuilder.validation.maxLength` | `'Maximum {n} characters'` |
-| `coar.pageBuilder.validation.pattern` | `'Invalid format'` |
-| `coar.pageBuilder.validation.matchField` | `'Does not match'` |
+All texts of the Builder — and the messages of the runtime renderer — resolve through [`@cocoar/vue-localization`](/foundations/localization/translations) (a peer dependency) with keys under `coar.pageBuilder.*`. The [list of keys](./translation-keys) has all of them with their English default, which shows where a translation is missing. Elements an application registers carry their own `label: { key, fallback }`, so their keys live in the namespace of the application.

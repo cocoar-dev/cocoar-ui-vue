@@ -35,8 +35,8 @@ The panel shows the important properties of an element. What it no longer offers
 | Style per breakpoint | `element.responsive = { tablet: { width: '50%' } }` |
 | Enter submits the page | `page.enterSubmits = true` in Page Code |
 
-Editing a property in the panel replaces a binding or a breakpoint override the document has for it. A chip marks
-such values.
+A chip in the panel marks a value that comes from a binding or a breakpoint override of the document. Editing it
+replaces the binding, and changes the override in place.
 
 ## Custom elements
 

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
+import { useI18n } from '@cocoar/vue-localization';
 import { CoarFormField, CoarNotice } from '@cocoar/vue-ui';
 import { CoarScriptEditor } from '@cocoar/vue-script-editor';
 import type { VisualMarkupNode } from '../../schema';
 import { BUILDER_CONFIG } from '../../builder/builderContext';
 import { buildVisualDocument } from './visualDocument';
+
+const { t } = useI18n();
 
 const props = defineProps<{
   node: VisualMarkupNode
@@ -22,7 +25,7 @@ const result = computed(() => buildVisualDocument(
   <CoarNotice v-if="!result.ok" variant="error">
     <ul class="pb-visual-errors"><li v-for="error in result.errors" :key="error">{{ error }}</li></ul>
   </CoarNotice>
-  <CoarFormField label="Decorative HTML / inline SVG" hint="Scripts, links, forms, event handlers and external resources are rejected.">
+  <CoarFormField :label="t('coar.pageBuilder.visualMarkup.html', undefined, 'Decorative HTML / inline SVG')" :hint="t('coar.pageBuilder.visualMarkup.htmlHint', undefined, 'Scripts, links, forms, event handlers and external resources are rejected.')">
     <CoarScriptEditor
       language="html"
       :model-value="node.props.html ?? ''"
@@ -31,7 +34,7 @@ const result = computed(() => buildVisualDocument(
       @update:model-value="(value) => patch({ props: { html: value } })"
     />
   </CoarFormField>
-  <CoarFormField label="Iframe-local CSS" hint="Supports keyframes, media queries, custom properties and reduced motion.">
+  <CoarFormField :label="t('coar.pageBuilder.visualMarkup.css', undefined, 'Iframe-local CSS')" :hint="t('coar.pageBuilder.visualMarkup.cssHint', undefined, 'Supports keyframes, media queries, custom properties and reduced motion.')">
     <CoarScriptEditor
       language="css"
       :model-value="node.props.css ?? ''"

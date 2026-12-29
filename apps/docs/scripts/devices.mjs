@@ -72,6 +72,7 @@ export const NO_DEVICES = new Map([
   ],
   ['components/page-builder/custom-elements.md', 'no visual component: registering element types'],
   ['components/page-builder/idp-integration.md', 'no visual component: integration architecture'],
+  ['components/page-builder/translation-keys.md', 'no visual component: list of translation keys'],
   [
     'components/file-explorer/asset-store.md',
     'no visual component: the AssetStore backend contract',

@@ -4,11 +4,13 @@ import { CoarFormField, CoarMultiSelect } from '@cocoar/vue-ui';
 import type { MultiSelectNode } from '../../schema';
 import { usePageElement } from '../usePageElement';
 import { useResolvedOptions } from '../useResolvedOptions';
+import { useI18n } from '@cocoar/vue-localization';
 import { toSelectOptions } from '../optionUtils';
 
 const props = defineProps<{ node: MultiSelectNode }>();
 
 const ctx = usePageElement();
+const { t } = useI18n();
 const name = computed(() => props.node.name);
 const options = useResolvedOptions(() => props.node.props);
 
@@ -32,7 +34,7 @@ function setFieldValue(v: unknown) {
     <CoarMultiSelect
       :model-value="name ? (ctx.getValue(name) as string[] ?? []) : []"
       :options="toSelectOptions(options)"
-      :placeholder="node.props.placeholder"
+      :placeholder="node.props.placeholder ?? t('coar.pageBuilder.placeholder.multiSelect', undefined, 'Select options...')"
       :disabled="node.props.disabled"
       @update:model-value="setFieldValue"
     />

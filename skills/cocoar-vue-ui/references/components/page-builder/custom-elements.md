@@ -266,10 +266,10 @@ The remaining definition fields at a glance:
 | `inline: true` | Leaf gets the `width: fit-content` treatment (like button/link) instead of stretching. |
 | `builder.group` | Palette grouping: `'container'` or `'element'` (default). The `'element'` group is presented split by value-spec presence: value elements show under **Inputs** (the offering `hideElementPicker` removes), the rest under **Elements**. |
 | `builder.quickProperties` | The element's controls in the Properties panel. They write locked Element Code assignments. Mark human copy with `valueKind: 'localized-text'`; the Builder then stores a translation key and edits its values in the central Translations tab. Leave layout, identifiers and enum values literal. Besides `text`, `boolean` and `select`, a `control` can be `options` (rows of value and label), `asset` (the host's `pickAsset`), `action` (its `availableActions`) or `context-array` (the arrays of its `contextFields`); the last three take text when the host offers no choices. `QUICK_PROPERTY_PRESETS` has a ready descriptor for each. |
-| `builder.lint` | `(node, config?) => { severity: 'error' \| 'warning'; message: I18nText }[]` — authoring diagnostics merged into the builder's validation panel. Lint never blocks saving. |
+| `builder.lint` | `(node, config?) => { severity: 'error' \| 'warning'; message: TranslatableText }[]` — authoring diagnostics merged into the builder's validation panel. Lint never blocks saving. |
 | `normalizeProps` | `(raw: unknown) => P` — ingest healing for the props bag (untrusted JSON). Runs crash-guarded inside `normalizePageSchema` on every builder ingest path (v-model, JSON tab) and wherever the server passes `{ elements }`. Return the input unchanged (same reference) when nothing needs healing. |
 
-Labels and lint messages are `I18nText` pairs — `{ key, fallback }`, translated via `@cocoar/vue-localization` with the fallback used when the key isn't registered. English-only apps need no i18n setup.
+Labels are `I18nText` pairs — `{ key, fallback }`, translated via `@cocoar/vue-localization` with the fallback used when the key isn't registered. A lint message can add `params` for the `{placeholders}` of its text. English-only apps need no i18n setup.
 
 > **Warning: `value` + `container` on one element**
 >

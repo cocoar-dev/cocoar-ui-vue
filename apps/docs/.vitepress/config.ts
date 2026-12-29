@@ -421,6 +421,7 @@ export default defineConfig({
             { text: 'Authoring contract', link: '/components/page-builder/authoring-contract' },
             { text: 'Custom elements', link: '/components/page-builder/custom-elements' },
             { text: 'IDP integration', link: '/components/page-builder/idp-integration' },
+            { text: 'Translation keys', link: '/components/page-builder/translation-keys' },
           ],
         },
         {

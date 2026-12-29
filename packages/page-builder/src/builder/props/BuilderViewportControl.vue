@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from '@cocoar/vue-localization';
 import type { PagePreviewViewport } from '../../schema';
 import { PAGE_BREAKPOINT_WIDTHS } from '../../responsive';
+import { breakpointLabel } from '../breakpointLabel';
 
 /**
  * Size picker shared by the editor and the preview. The selection is one piece
@@ -23,18 +24,18 @@ const emit = defineEmits<{ select: [id: string] }>();
 
 const { t } = useI18n();
 
-const BUILT_IN: readonly PagePreviewViewport[] = [
-  { id: 'compact', label: 'Compact · 320', width: PAGE_BREAKPOINT_WIDTHS.compact, height: 568 },
-  { id: 'phone', label: 'Phone · 390', width: PAGE_BREAKPOINT_WIDTHS.phone, height: 844 },
-  { id: 'tablet', label: 'Tablet · 768', width: PAGE_BREAKPOINT_WIDTHS.tablet, height: 1024 },
-  { id: 'desktop', label: 'Desktop · 1280', width: PAGE_BREAKPOINT_WIDTHS.desktop, height: 800 },
-  { id: 'fluid', label: 'Fluid' },
-];
+const builtIn = computed<readonly PagePreviewViewport[]>(() => [
+  { id: 'compact', label: `${breakpointLabel(t, 'compact')} · 320`, width: PAGE_BREAKPOINT_WIDTHS.compact, height: 568 },
+  { id: 'phone', label: `${breakpointLabel(t, 'phone')} · 390`, width: PAGE_BREAKPOINT_WIDTHS.phone, height: 844 },
+  { id: 'tablet', label: `${breakpointLabel(t, 'tablet')} · 768`, width: PAGE_BREAKPOINT_WIDTHS.tablet, height: 1024 },
+  { id: 'desktop', label: `${breakpointLabel(t, 'desktop')} · 1280`, width: PAGE_BREAKPOINT_WIDTHS.desktop, height: 800 },
+  { id: 'fluid', label: t('coar.pageBuilder.breakpoint.fluid', undefined, 'Fluid') },
+]);
 
-const options = computed(() => (props.viewports?.length ? props.viewports : BUILT_IN));
+const options = computed(() => (props.viewports?.length ? props.viewports : builtIn.value));
 
 function title(option: PagePreviewViewport) {
-  if (!option.width) return 'Host container';
+  if (!option.width) return t('coar.pageBuilder.chrome.hostContainer', undefined, 'Host container');
   return option.height ? `${option.width} × ${option.height}` : `${option.width}px`;
 }
 </script>
