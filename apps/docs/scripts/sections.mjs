@@ -15,6 +15,7 @@ export const SECTIONS = [
       'guide/app-look.md',
       'guide/calm-workspace.md',
       'guide/mobile.md',
+      'guide/migration-5.md',
       'guide/migration-4.md',
       'guide/migration.md',
       'guide/migration-page-builder-5.md',
