@@ -199,7 +199,9 @@ element.props.action = "auth:login"; // @locked @quick:props.action @value:%22au
 ```
 
 `@quick:` holds the path (`props.*`, `style.*` or `validation.*`, one level deep),
-`@value:` the value as JSON; both are percent-encoded UTF-8. This form is part of
+`@value:` the value as JSON; both are percent-encoded UTF-8. Read only the marker at
+the end of the line: a text may contain something that looks like one. In a regular
+expression: `//\s*@locked\s+@quick:(\S+)\s+@value:(\S+)\s*$`. This form is part of
 the document format and changes only with `schemaVersion`. The value wins over the
 same property in `props`, `style` or `validation`, and the last line of a path wins
 over earlier ones. In JavaScript, `readElementQuickProperties()` reads them.
