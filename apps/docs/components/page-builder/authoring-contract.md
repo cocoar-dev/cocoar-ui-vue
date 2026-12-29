@@ -95,7 +95,7 @@ through the runtime, not by eye.
 |---|---|
 | `id` | Canvas / Outline, builder-assigned — **named exception** |
 | `style` | Element Code (`element.style`), Quick Properties for the common keys |
-| `responsive` | Element Code (`element.responsive`) — no Quick Property. Setting a style in the panel means one value for every breakpoint, so it replaces the document's overrides of that property |
+| `responsive` | Element Code (`element.responsive`) — no Quick Property. The panel edits an existing override in place while it is the value on screen; it does not add one |
 | `composition`, `compositionOrigins` | Compositions library — **named exception** |
 
 `NodeStyle` in full: presentation (`surface`, `foreground`, `borderTone`,

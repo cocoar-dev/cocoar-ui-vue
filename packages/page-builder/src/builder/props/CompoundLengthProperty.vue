@@ -130,6 +130,7 @@ const primaryPlaceholder = computed(() =>
       </button>
     </div>
 
+    <div v-if="$slots.source" class="pb-compound__source"><slot name="source" /></div>
     <p v-if="detailSummary && !expanded" class="pb-compound__hint">{{ detailSummary }}</p>
 
     <div v-if="expanded" class="pb-compound__details">
@@ -209,6 +210,12 @@ const primaryPlaceholder = computed(() =>
   height: 4px;
   border-radius: 50%;
   background: var(--coar-background-accent-primary, #315f91);
+}
+
+.pb-compound__source {
+  display: flex;
+  gap: 4px;
+  margin-left: 92px;
 }
 
 .pb-compound__hint {
