@@ -264,7 +264,7 @@ test.describe('Compact as a theme class, without .coar-compact', () => {
           await testInfo.attach(name, { path, contentType: 'image/png' });
         }
       }
-      expect(noise, 'the theme class must paint what .coar-compact paints').toMatchObject({ withinNoise: true });
+      expect(noise.withinNoise, `the theme class must paint what .coar-compact paints: ${noise.pixels} pixels differ, by at most ${noise.levels} levels`).toBe(true);
     });
   }
 
