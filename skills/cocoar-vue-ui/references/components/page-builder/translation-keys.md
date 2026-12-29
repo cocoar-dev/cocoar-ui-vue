@@ -44,9 +44,9 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 
 | Key | English |
 |---|---|
+| `coar.pageBuilder.palette.add` | `Add {label}: click, or drag it to its place` |
 | `coar.pageBuilder.palette.compositions` | `Compositions` |
 | `coar.pageBuilder.palette.containers` | `Containers` |
-| `coar.pageBuilder.palette.dragToAdd` | `Drag to add {label}` |
 | `coar.pageBuilder.palette.elements` | `Elements` |
 | `coar.pageBuilder.palette.fieldBound` | `Already on the page` |
 | `coar.pageBuilder.palette.fieldNoElement` | `No compatible element available` |
@@ -353,7 +353,6 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.compositions.publish` | `Publish new version` |
 | `coar.pageBuilder.compositions.refresh` | `Refresh` |
 | `coar.pageBuilder.compositions.save` | `Save composition` |
-| `coar.pageBuilder.compositions.selectFirst` | `Select a node first` |
 | `coar.pageBuilder.compositions.title` | `Reusable compositions` |
 | `coar.pageBuilder.compositions.upToDate` | `Up to date` |
 | `coar.pageBuilder.compositions.update` | `Update to latest` |

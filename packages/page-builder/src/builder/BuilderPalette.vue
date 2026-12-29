@@ -4,6 +4,7 @@ import { CoarIcon, CoarTextInput, type CoreIconName } from '@cocoar/vue-ui';
 import { useI18n } from '@cocoar/vue-localization';
 import { BUILDER_API, BUILDER_COMPOSITIONS, BUILDER_CONFIG } from './builderContext';
 import { useBuilderDnd } from './useBuilderDnd';
+import type { FieldBinding } from './usePageBuilder';
 import { useMergedElements } from '../elements/useMergedElements';
 import { defaultElementForField } from '../elements/fieldContract';
 import { isElementAllowed, type PageFieldSpec, type PageNode } from '../schema';
@@ -122,17 +123,23 @@ function isFieldDragging(name: string): boolean {
   return !!(payload && payload.kind === 'new' && payload.bind?.name === name);
 }
 
+function bindingOf({ field }: FieldPaletteEntry): FieldBinding {
+  return { name: field.name, label: field.label, required: field.required };
+}
+
 function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
   if (entry.bound || !entry.elementType) return;
-  dnd.onHandlePointerDown(event, {
-    kind: 'new',
-    type: entry.elementType,
-    bind: {
-      name: entry.field.name,
-      label: entry.field.label,
-      required: entry.field.required,
-    },
-  });
+  dnd.onHandlePointerDown(event, { kind: 'new', type: entry.elementType, bind: bindingOf(entry) });
+}
+
+/** A click, or Enter with the keyboard, adds the entry where the selection is. */
+function add(type: string, bind?: FieldBinding) {
+  const { path, index } = builder.insertTarget.value;
+  builder.addChild(path, type, index, bind);
+}
+
+function addField(entry: FieldPaletteEntry) {
+  if (!entry.bound && entry.elementType) add(entry.elementType, bindingOf(entry));
 }
 </script>
 
@@ -168,9 +175,10 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             :title="entry.bound
               ? t('coar.pageBuilder.palette.fieldBound', undefined, 'Already on the page')
               : entry.elementType
-                ? t('coar.pageBuilder.palette.dragToAdd', { label: entry.label }, 'Drag to add {label}')
+                ? t('coar.pageBuilder.palette.add', { label: entry.label }, 'Add {label}: click, or drag it to its place')
                 : t('coar.pageBuilder.palette.fieldNoElement', undefined, 'No compatible element available')"
             @pointerdown="onFieldPointerDown($event, entry)"
+            @click="addField(entry)"
           >
             <CoarIcon :name="entry.icon" size="s" />
             <span>{{ entry.label }}</span>
@@ -193,8 +201,9 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             type="button"
             class="pb-library__item pb-library__item--container"
             :class="{ 'pb-library__item--dragging': isPaletteDragging(entry.type) }"
-            :title="t('coar.pageBuilder.palette.dragToAdd', { label: entry.label }, 'Drag to add {label}')"
+            :title="t('coar.pageBuilder.palette.add', { label: entry.label }, 'Add {label}: click, or drag it to its place')"
             @pointerdown="onCardPointerDown($event, entry.type)"
+            @click="add(entry.type)"
           >
             <CoarIcon :name="entry.icon" size="s" />
             <span>{{ entry.label }}</span>
@@ -216,8 +225,9 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             type="button"
             class="pb-library__item pb-library__item--element"
             :class="{ 'pb-library__item--dragging': isPaletteDragging(entry.type) }"
-            :title="t('coar.pageBuilder.palette.dragToAdd', { label: entry.label }, 'Drag to add {label}')"
+            :title="t('coar.pageBuilder.palette.add', { label: entry.label }, 'Add {label}: click, or drag it to its place')"
             @pointerdown="onCardPointerDown($event, entry.type)"
+            @click="add(entry.type)"
           >
             <CoarIcon :name="entry.icon" size="s" />
             <span>{{ entry.label }}</span>
@@ -239,9 +249,10 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             type="button"
             class="pb-library__item pb-library__item--composition"
             :class="{ 'pb-library__item--dragging': isCompositionDragging(entry.id, entry.latestVersion) }"
-            :title="`${t('coar.pageBuilder.palette.dragToAdd', { label: entry.name }, 'Drag to add {label}')} · ${entry.latestVersion}`"
+            :title="`${t('coar.pageBuilder.palette.add', { label: entry.name }, 'Add {label}: click, or drag it to its place')} · ${entry.latestVersion}`"
             :data-composition-id="entry.id"
             @pointerdown="onCompositionPointerDown($event, entry.id, entry.latestVersion)"
+            @click="compositions.insert(entry.id, entry.latestVersion)"
           >
             <CoarIcon name="copy" size="s" />
             <span>{{ entry.name }}</span>
