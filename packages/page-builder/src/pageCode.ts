@@ -172,7 +172,8 @@ function methodBody(source: string, method: string): string {
 
 function namedSlot(source: string, name: string): string | undefined {
   const lines = source.replace(/\r\n/g, '\n').split('\n')
-  const start = lines.findIndex((line) => new RegExp(`//\\s*@locked\\b[^\\n]*?@slot:${name}\\b`).test(line))
+  const start = lines.findIndex((line) =>
+    !parseQuickLine(line) && new RegExp(`//\\s*@locked\\b[^\\n]*?@slot:${name}\\b`).test(line))
   if (start < 0) return undefined
   let end = start + 1
   while (end < lines.length && !/\/\/\s*@locked\b/.test(lines[end])) end++
@@ -233,15 +234,36 @@ const sandboxLiteral = (value: unknown): string => JSON.stringify(value).replace
 /** Authored code as the sandbox gets it: the panel's lines rebuilt from their data, without comments. */
 function sandboxSource(source: string, receiver: 'element' | 'page'): string {
   return source.replace(/\r\n/g, '\n').split('\n').map((line) => {
-    const entry = Object.entries(readElementQuickProperties(line))[0]
-    return entry ? `    ${quickAssignment(entry[0], entry[1], receiver, sandboxLiteral)}` : line
+    const entry = parseQuickLine(line)
+    return entry ? `    ${quickAssignment(entry.path, entry.value, receiver, sandboxLiteral)}` : line
   }).join('\n')
 }
 
+/**
+ * The panel value a line of code carries. The marker ends the line: the text of
+ * a value stands before it and may look like one ("see @quick:props.action").
+ */
+function parseQuickLine(line: string): { path: string; value: unknown } | undefined {
+  const match = /\/\/\s*@locked\s+@quick:(\S+)\s+@value:(\S+)\s*$/.exec(line)
+  if (!match) return undefined
+  try {
+    const path = decodeURIComponent(match[1])
+    return QUICK_PROPERTY_PATH.test(path)
+      ? { path, value: JSON.parse(decodeURIComponent(match[2])) as unknown }
+      : undefined
+  } catch {
+    // Damaged metadata. Constrained Mode still protects the executable line.
+    return undefined
+  }
+}
+
+/** Whether a line is the given boundary of the panel's block, not a value that mentions it. */
+function isQuickBoundary(line: string, boundary: 'start' | 'end'): boolean {
+  return !parseQuickLine(line) && new RegExp(`//\\s*@locked\\s+@quick:${boundary}\\b`).test(line)
+}
+
 function quickPropertyLines(source: string): string[] {
-  return source.replace(/\r\n/g, '\n').split('\n').filter((line) =>
-    /\/\/\s*@locked\b[^\n]*@quick:[^\s]+\s+@value:[^\s]+/.test(line),
-  )
+  return source.replace(/\r\n/g, '\n').split('\n').filter((line) => parseQuickLine(line))
 }
 
 /**
@@ -251,16 +273,9 @@ function quickPropertyLines(source: string): string[] {
  */
 export function readElementQuickProperties(source?: string): Record<string, unknown> {
   const values: Record<string, unknown> = Object.create(null)
-  for (const line of quickPropertyLines(source ?? '')) {
-    const match = /@quick:([^\s]+)\s+@value:([^\s]+)/.exec(line)
-    if (!match) continue
-    try {
-      const path = decodeURIComponent(match[1])
-      if (!QUICK_PROPERTY_PATH.test(path)) continue
-      values[path] = JSON.parse(decodeURIComponent(match[2]))
-    } catch {
-      // Ignore damaged metadata. Constrained Mode still protects the executable line.
-    }
+  for (const line of (source ?? '').split('\n')) {
+    const entry = parseQuickLine(line)
+    if (entry) values[entry.path] = entry.value
   }
   return values
 }
@@ -274,21 +289,18 @@ function setQuickProperty(
 ): string {
   if (!QUICK_PROPERTY_PATH.test(path)) throw new TypeError(`Unsupported Quick Property path "${path}".`)
   const lines = constrained.replace(/\r\n/g, '\n').split('\n')
-  const encodedPath = encodeURIComponent(path)
-  const existing = lines.findIndex((line) => line.includes(`@quick:${encodedPath} `))
+  const existing = lines.findIndex((line) => parseQuickLine(line)?.path === path)
   if (existing >= 0) lines.splice(existing, 1)
   if (value !== undefined) {
-    const end = lines.findIndex((line) => /@quick:end\b/.test(line))
+    const end = lines.findIndex((line) => isQuickBoundary(line, 'end'))
     if (end < 0) throw new Error(`${label} is missing its Quick Properties boundary.`)
     lines.splice(end, 0, quickPropertyLine(path, value, receiver))
   }
-  const start = lines.findIndex((line) => /@quick:start\b/.test(line))
-  const end = lines.findIndex((line) => /@quick:end\b/.test(line))
+  const start = lines.findIndex((line) => isQuickBoundary(line, 'start'))
+  const end = lines.findIndex((line) => isQuickBoundary(line, 'end'))
   if (start >= 0 && end > start) {
     const assignments = lines.slice(start + 1, end).sort((left, right) => {
-      const leftPath = /@quick:([^\s]+)/.exec(left)?.[1] ?? ''
-      const rightPath = /@quick:([^\s]+)/.exec(right)?.[1] ?? ''
-      return leftPath.localeCompare(rightPath)
+      return (parseQuickLine(left)?.path ?? '').localeCompare(parseQuickLine(right)?.path ?? '')
     })
     lines.splice(start + 1, end - start - 1, ...assignments)
   }
