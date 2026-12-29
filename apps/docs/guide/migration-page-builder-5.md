@@ -18,7 +18,24 @@ render as before. They are the starting values that Element Code can override.
 | `<CoarPageBuilder>` or `authoring-mode="properties"` | The Builder now writes Element Code, so the page **needs the page code runtime** as soon as an author writes custom code. See [Custom code needs the sandbox](/components/page-builder/authoring-contract#custom-code-needs-the-sandbox) |
 | Type `PageBuilderAuthoringMode` | Removed |
 
+| `preview-page-code-values`, `preview-on-action` | Remove them; the Builder runs its preview itself. Give it your `preview-runtime-host` and, for host actions, `preview-actions` |
+
 Values set in the panel show without the runtime. Custom code and its click actions do not.
+
+## Exports
+
+The package exported many of its internal helpers. It now exports what an application needs: the two components, the
+runtime, the composition repository, the registry for custom elements, and the checks for documents. If you built
+your own runtime from the pieces, use `usePageCodeRuntime()`:
+
+| Removed | Instead |
+|---|---|
+| `createPageCodeDrafts`, `normalizePageCodeOutput`, `applyPageCodeValues`, the `…RuntimeSource` and `…Id` functions, `PageScriptRuntime` | `usePageCodeRuntime()`; its `pageCodeValues` go to `<CoarPageRenderer>` |
+| `constrainElementCode`, `constrainPageRootCode`, `constrainPageStateCode`, `setPageRootQuickProperty`, the `DEFAULT_…_CODE` constants | The Builder writes the code. `readElementQuickProperties()` and `setElementQuickProperty()` stay |
+| `resolve…`, `evaluateCondition`, `safe…`, `translation` and other helpers of the renderer | `usePageElement()` in a custom element |
+| `compositionReference`, `detachPageComposition` and other steps of a composition | `materializePageComposition()`, `compilePageCompositions()` and the repository |
+
+`feedback.emptyText` is gone from the types: nothing ever read it.
 
 ## For authors
 

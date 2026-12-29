@@ -265,7 +265,6 @@ These violate the rules and are not exceptions.
 
 | Gap | Evidence | Consequence |
 |---|---|---|
-| `feedback.emptyText` exists in the schema and nothing reads it | Neither renderer nor panel | Dead field: implement it or remove it |
 
 ### Rule 2
 
