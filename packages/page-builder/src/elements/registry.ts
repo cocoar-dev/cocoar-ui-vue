@@ -111,7 +111,7 @@ export interface PageElementQuickProperty {
    * - `action`: `config.availableActions`, else the action id as text
    * - `context-array`: the array fields of `config.contextFields`, else the path as text
    */
-  control: 'text' | 'boolean' | 'select' | 'options' | 'asset' | 'action' | 'context-array';
+  control: 'text' | 'boolean' | 'select' | 'options' | 'asset' | 'action' | 'context-array' | 'visibility';
   /** Explicit authoring contract; never inferred from the current value. */
   valueKind?: 'literal' | 'localized-text';
   options?: readonly PageElementQuickPropertyOption[];
@@ -183,7 +183,7 @@ export const QUICK_PROPERTY_PRESETS = {
   action: { path: 'props.action', label: quickLabel('Action'), control: 'action' },
   contextArray: { path: 'props.contextPath', label: quickLabel('Data source'), control: 'context-array' },
   width: { path: 'style.width', label: quickLabel('Width'), control: 'text' },
-  hidden: { path: 'style.hidden', label: quickLabel('Hidden'), control: 'boolean' },
+  hidden: { path: 'style.hidden', label: quickLabel('Visible on'), control: 'visibility' },
   // Box geometry: no design-system semantics, constantly touched while laying
   // out, and the canvas shows the result immediately. Everything token-backed
   // (surface, radius, typography) stays code-only on purpose.
