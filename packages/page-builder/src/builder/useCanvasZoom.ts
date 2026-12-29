@@ -14,15 +14,22 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
  * computed from the content — a feedback loop that collapses the canvas to a
  * couple of pixels.
  *
+ * It starts fitted: the simulated device is usually wider than the pane, and
+ * the middle of the page would lie out of sight. The scrolling element needs
+ * `scrollbar-gutter: stable`, or a scrollbar that comes and goes with the
+ * fitted height would change the width it is fitted to.
+ *
  * Pointer hit-testing needs no changes: the DnD engine works in client
  * coordinates throughout and `getBoundingClientRect()` already reports the
  * transformed rect.
  */
 export const CANVAS_ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
-const DEFAULT_ZOOM = 1;
+const FULL_SIZE = 1;
 const MIN_ZOOM = CANVAS_ZOOM_STEPS[0];
 const MAX_ZOOM = CANVAS_ZOOM_STEPS[CANVAS_ZOOM_STEPS.length - 1];
+
+const clamp = (value: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
 
 export interface CanvasZoomOptions {
   /**
@@ -49,7 +56,6 @@ export function useCanvasZoom(
     const option = options.pinToViewportWidth ?? false;
     return typeof option === 'boolean' ? option : option.value;
   });
-  const zoom = ref(DEFAULT_ZOOM);
   /** Layout width the content is pinned to — the viewport's content box. */
   const viewportWidth = ref<number | null>(null);
   const contentWidth = ref<number | null>(null);
@@ -61,6 +67,16 @@ export function useCanvasZoom(
     return override ?? viewportWidth.value;
   });
   const layoutWidth = computed(() => (pinWidth.value ? pinnedWidth.value : contentWidth.value));
+
+  /** The level the author picked; null while the canvas fits its pane. */
+  const pickedZoom = ref<number | null>(null);
+  const isFitted = computed(() => pickedZoom.value === null);
+  /** The whole width in view, in whole percent and never enlarged. */
+  const fittingZoom = computed(() => {
+    if (!viewportWidth.value || !layoutWidth.value) return FULL_SIZE;
+    return clamp(Math.min(FULL_SIZE, Math.floor((viewportWidth.value / layoutWidth.value) * 100) / 100));
+  });
+  const zoom = computed(() => pickedZoom.value ?? fittingZoom.value);
 
   let viewportObserver: ResizeObserver | null = null;
   let contentObserver: ResizeObserver | null = null;
@@ -126,7 +142,7 @@ export function useCanvasZoom(
   });
 
   function setZoom(value: number) {
-    zoom.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+    pickedZoom.value = clamp(value);
   }
 
   /**
@@ -145,8 +161,13 @@ export function useCanvasZoom(
   }
 
   function reset() {
-    setZoom(DEFAULT_ZOOM);
+    setZoom(FULL_SIZE);
   }
 
-  return { zoom, setZoom, step, reset, contentStyle, frameStyle };
+  /** Follows the width of the pane again, until the author picks a level. */
+  function fit() {
+    pickedZoom.value = null;
+  }
+
+  return { zoom, isFitted, setZoom, step, reset, fit, contentStyle, frameStyle };
 }

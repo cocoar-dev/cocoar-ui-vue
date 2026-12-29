@@ -329,9 +329,11 @@ const previewViewportRef = ref<HTMLElement | null>(null);
 const previewFrameRef = ref<HTMLElement | null>(null);
 const {
   zoom: previewZoom,
+  isFitted: previewIsFitted,
   step: previewZoomStep,
   setZoom: previewZoomSet,
   reset: previewZoomReset,
+  fit: previewZoomFit,
   contentStyle: previewScaleContentStyle,
   frameStyle: previewScaleFrameStyle,
 } = useCanvasZoom(previewViewportRef, previewFrameRef, {
@@ -749,11 +751,13 @@ function applyJson() {
                 </label>
                 <BuilderZoomControl
                   :zoom="previewZoom"
+                  :fitted="previewIsFitted"
                   :min="CANVAS_ZOOM_STEPS[0]"
                   :max="CANVAS_ZOOM_STEPS[CANVAS_ZOOM_STEPS.length - 1]"
                   @step="previewZoomStep"
                   @set="previewZoomSet"
                   @reset="previewZoomReset"
+                  @fit="previewZoomFit"
                 />
               </div>
               <div ref="previewViewportRef" class="pb-builder__preview">
@@ -1214,6 +1218,7 @@ function applyJson() {
 .pb-builder__preview {
   padding: 20px 24px;
   overflow: auto;
+  scrollbar-gutter: stable;
   flex: 1;
   min-height: 0;
   box-sizing: border-box;
