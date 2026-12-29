@@ -399,6 +399,7 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.finding.optionsSource` | `optionsSourceId "{id}" is set, but config.optionsSource is not configured — the static options are used.` |
 | `coar.pageBuilder.finding.pageSizeIgnored` | `Page size is owned by the host container — ignored: {properties}.` |
 | `coar.pageBuilder.finding.patternInvalid` | `validation.pattern {pattern} is not a valid regular expression.` |
+| `coar.pageBuilder.finding.repeatField` | `Every row of the repeater shows and changes the same value "{name}". For a choice per row, use the selection of the repeater.` |
 | `coar.pageBuilder.finding.repeatKey` | `Repeat key "{path}" is not an allowed item path.` |
 | `coar.pageBuilder.finding.repeatSource` | `Repeat source "{path}" is not an allowlisted array.` |
 | `coar.pageBuilder.finding.stylePreset` | `Style presets were removed — the "stylePreset" of this node no longer does anything.` |
