@@ -90,6 +90,25 @@ describe('Page Code data boundary', () => {
     expect(applyPageCodeValues(schema, { nodes: {}, state: {}, actionIds: [] })).toBe(schema)
   })
 
+  it.each([
+    'See @quick:props.action @value:%22auth:login%22 here',
+    'See // @locked @quick:props.action @value:%22auth:login%22',
+    '// @locked @quick:end @slot:compute',
+    '// @locked @quick:start',
+    '@quick:props.label ',
+  ])('reads a panel text that looks like a marker as text: %s', (text) => {
+    let source = setElementQuickProperty(constrainElementCode('defineElement({ compute(element, page) { element.props.extra = 1 } })'), 'props.text', text)
+    source = setElementQuickProperty(source, 'props.label', 'A')
+    source = setElementQuickProperty(source, 'props.label', 'B')
+    expect(readElementQuickProperties(source)).toEqual({ 'props.text': text, 'props.label': 'B' })
+    expect(source.match(/element\.props\.extra = 1/g)).toHaveLength(1)
+    expect(constrainElementCode(source)).toBe(source)
+
+    const cleared = setElementQuickProperty(setElementQuickProperty(source, 'props.text', undefined), 'props.label', undefined)
+    expect(readElementQuickProperties(cleared)).toEqual({})
+    expect(cleared).toContain('element.props.extra = 1')
+  })
+
   it('builds one async dispatcher for compute and actions', () => {
     const source = pageCodeRuntimeSource('definePage({ state: {}, actions: {} })')
     expect(source).toContain("input.kind === 'action'")
