@@ -1,30 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { ref } from 'vue';
 import {
   CoarPageRenderer,
   CoarPageBuilder,
-  createPageCodeDrafts,
-  normalizePageCodeOutput,
-  pageStateRuntimeSource,
-  elementComputeRuntimeSource,
-  elementActionRuntimeSource,
-  elementBindingId,
-  elementActionDefinitionId,
-  elementClickActionId,
   setElementQuickProperty,
-  definePageRuntimeHost,
-  type ElementNode,
   type PageNode,
   type ActionHandler,
   type ActionValues,
-  type PageCodeRuntimeInput,
-  type PageCodeRuntimeValues,
   type PageConfig,
-  type PageRuntimeSession,
-  type RuntimeDefinition,
-  type RuntimeReactiveUpdate,
-  type RuntimeStatePatch,
-  type RuntimeValue,
 } from '@cocoar/vue-page-builder';
 import { CoarButton, CoarIcon, useDialog } from '@cocoar/vue-ui';
 import PlaygroundAssetPicker, { type AssetItem } from '../components/PlaygroundAssetPicker.vue';
@@ -500,196 +483,6 @@ const builderSchema = ref<PageNode>({
   ],
 });
 
-// The builder persists state/element source but never evaluates it. This
-// playground is the host: one SES Worker session per renderer preview.
-const builderRuntimeHost = definePageRuntimeHost({});
-const builderPageCodeValues = ref<PageCodeRuntimeValues>();
-const builderRuntimeScope = ref<Pick<PageCodeRuntimeInput, 'fields' | 'form'>>({
-  fields: {},
-  form: { valid: false, dirty: false, validating: false, submitting: false },
-});
-let builderPageState: Record<string, unknown> = {};
-let builderRuntimeSession: PageRuntimeSession | undefined;
-let builderRuntimeRestartTimer: ReturnType<typeof setTimeout> | undefined;
-let builderRuntimeGeneration = 0;
-let builderRuntimeQueue: Promise<void> = Promise.resolve();
-let builderRuntimeDrafts = createPageCodeDrafts(builderSchema.value);
-let builderElementActions = new Map<string, { definitionId: string; nodeName: string }>();
-
-function runtimeScope() {
-  return {
-    state: builderPageState,
-    elements: builderRuntimeDrafts.elements,
-    fields: builderRuntimeScope.value.fields,
-    form: builderRuntimeScope.value.form,
-    context: {},
-    viewport: { width: 1280, breakpoint: 'desktop' },
-  };
-}
-
-function collectRuntimeDefinitions(schema: PageNode): RuntimeDefinition[] {
-  const definitions: RuntimeDefinition[] = [];
-  builderElementActions = new Map();
-  const stateCode = schema.type === 'page' ? schema.stateCode ?? 'definePageState({})' : 'definePageState({})';
-  definitions.push({ id: 'page-state', source: pageStateRuntimeSource(stateCode) });
-  const walk = (node: PageNode) => {
-    if (node.type !== 'page') {
-      const element = node as ElementNode;
-      if (element.elementCode && element.name) {
-        const actionId = elementClickActionId(element.id);
-        const actionDefinition = elementActionDefinitionId(element.id);
-        definitions.push({
-          id: elementBindingId(element.id),
-          kind: 'binding',
-          source: elementComputeRuntimeSource(element.elementCode, element.name, actionId),
-        });
-        definitions.push({
-          id: actionDefinition,
-          source: elementActionRuntimeSource(element.elementCode, element.name),
-        });
-        builderElementActions.set(actionId, { definitionId: actionDefinition, nodeName: element.name });
-      }
-    }
-    if ('children' in node && Array.isArray(node.children)) node.children.forEach(walk);
-  };
-  walk(schema);
-  return definitions;
-}
-
-function applyElementUpdate(update: RuntimeReactiveUpdate) {
-  if (update.kind !== 'binding') return;
-  const nodeId = update.id.startsWith('element-binding:') ? update.id.slice('element-binding:'.length) : '';
-  const alias = Object.entries(builderRuntimeDrafts.nodeIds).find(([, id]) => id === nodeId)?.[0];
-  if (!alias) return;
-  const normalized = normalizePageCodeOutput({ elements: { [alias]: update.value }, state: builderPageState }, builderRuntimeDrafts);
-  builderPageCodeValues.value = {
-    nodes: { ...(builderPageCodeValues.value?.nodes ?? {}), ...normalized.nodes },
-    state: { ...builderPageState },
-    actionIds: [...builderElementActions.keys()],
-  };
-}
-
-function runtimePatches(previous: unknown, next: unknown, path: string[]): RuntimeStatePatch[] {
-  if (Object.is(previous, next)) return [];
-  if (
-    !previous || !next || typeof previous !== 'object' || typeof next !== 'object' ||
-    Array.isArray(previous) || Array.isArray(next)
-  ) return [{ op: 'set', path, value: next as RuntimeValue }];
-  const left = previous as Record<string, unknown>;
-  const right = next as Record<string, unknown>;
-  const patches: RuntimeStatePatch[] = [];
-  for (const key of Object.keys(left)) if (!(key in right)) patches.push({ op: 'delete', path: [...path, key] });
-  for (const [key, value] of Object.entries(right)) {
-    if (!(key in left)) patches.push({ op: 'set', path: [...path, key], value: value as RuntimeValue });
-    else patches.push(...runtimePatches(left[key], value, [...path, key]));
-  }
-  return patches;
-}
-
-async function restartBuilderRuntime() {
-  const generation = ++builderRuntimeGeneration;
-  builderRuntimeSession?.dispose('Builder state, element code, or structure changed.');
-  builderRuntimeSession = undefined;
-  builderPageCodeValues.value = undefined;
-  builderPageState = {};
-  builderRuntimeQueue = Promise.resolve();
-  builderRuntimeDrafts = createPageCodeDrafts(builderSchema.value);
-  const definitions = collectRuntimeDefinitions(builderSchema.value);
-
-  const session = builderRuntimeHost.createSession({
-    pageId: 'page-builder.preview',
-    tenantId: 'authoring-preview',
-    definitions,
-  });
-  builderRuntimeSession = session;
-  session.subscribe(applyElementUpdate);
-  try {
-    await session.initialize();
-    if (generation !== builderRuntimeGeneration) return;
-    const initialState = await session.invoke('page-state', {});
-    if (generation !== builderRuntimeGeneration || session !== builderRuntimeSession) return;
-    if (!initialState.value || typeof initialState.value !== 'object' || Array.isArray(initialState.value)) {
-      throw new Error('Page State must return a plain object.');
-    }
-    builderPageState = { ...(initialState.value as Record<string, unknown>) };
-    builderPageCodeValues.value = {
-      nodes: {},
-      state: { ...builderPageState },
-      actionIds: [...builderElementActions.keys()],
-    };
-    await session.setState(runtimeScope());
-  } catch (error) {
-    if (generation === builderRuntimeGeneration) {
-      console.warn('[PageBuilder demo] Element runtime preview failed; structural fallbacks remain active.', error);
-    }
-  }
-}
-
-function scheduleBuilderRuntimeRestart() {
-  if (builderRuntimeRestartTimer) clearTimeout(builderRuntimeRestartTimer);
-  builderRuntimeRestartTimer = setTimeout(() => { void restartBuilderRuntime(); }, 250);
-}
-
-watch(
-  () => builderSchema.value,
-  scheduleBuilderRuntimeRestart,
-  { immediate: true, deep: true },
-);
-
-let builderComputeTimer: ReturnType<typeof setTimeout> | undefined;
-function onBuilderRuntimeChange(scope: Pick<PageCodeRuntimeInput, 'fields' | 'form'>) {
-  const previous = builderRuntimeScope.value;
-  builderRuntimeScope.value = scope;
-  if (builderComputeTimer) clearTimeout(builderComputeTimer);
-  builderComputeTimer = setTimeout(() => {
-    const session = builderRuntimeSession;
-    if (!session) return;
-    const patches = [
-      ...runtimePatches(previous.fields, scope.fields, ['fields']),
-      ...runtimePatches(previous.form, scope.form, ['form']),
-    ];
-    if (patches.length === 0) return;
-    const operation = builderRuntimeQueue.then(() => session.patchState(patches));
-    builderRuntimeQueue = operation.then(() => undefined, () => undefined);
-    void operation.catch((error) => {
-      console.warn('[PageBuilder demo] Reactive element update failed.', error);
-    });
-  }, 0);
-}
-
-async function runBuilderPageAction(id: string, payload: ActionValues) {
-  const session = builderRuntimeSession;
-  const action = builderElementActions.get(id);
-  if (!session || !action) return;
-  const operation = builderRuntimeQueue.then(async () => {
-    const result = await session.invoke(action.definitionId, {
-      ...runtimeScope(),
-      actionName: 'click',
-      payload,
-    });
-    const value = result.value as { state?: unknown } | undefined;
-    if (!value?.state || typeof value.state !== 'object' || Array.isArray(value.state)) {
-      throw new Error('Element action returned invalid Page State.');
-    }
-    const nextState = value.state as Record<string, unknown>;
-    const patches = runtimePatches(builderPageState, nextState, ['state']);
-    builderPageState = { ...nextState };
-    builderPageCodeValues.value = builderPageCodeValues.value && {
-      ...builderPageCodeValues.value,
-      state: { ...builderPageState },
-    };
-    if (patches.length > 0) await session.patchState(patches);
-  });
-  builderRuntimeQueue = operation.then(() => undefined, () => undefined);
-  await operation;
-}
-
-onBeforeUnmount(() => {
-  if (builderRuntimeRestartTimer) clearTimeout(builderRuntimeRestartTimer);
-  if (builderComputeTimer) clearTimeout(builderComputeTimer);
-  builderRuntimeSession?.dispose();
-});
-
 const initialBuilderSchema = JSON.stringify(builderSchema.value);
 
 const copyState = ref<'idle' | 'copied'>('idle');
@@ -819,9 +612,6 @@ const registerConfig: PageConfig = {
     <CoarPageBuilder
       v-model="builderSchema"
       :config="idpLoginConfig"
-      :preview-page-code-values="builderPageCodeValues"
-      :preview-on-action="runBuilderPageAction"
-      @preview-runtime="onBuilderRuntimeChange"
     />
 
     <!-- ── Renderer demos ── -->

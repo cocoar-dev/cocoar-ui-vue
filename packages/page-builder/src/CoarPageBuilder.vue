@@ -12,7 +12,6 @@ import {
 import { useI18n, useLocalization } from '@cocoar/vue-localization';
 import { CURRENT_PAGE_SCHEMA_VERSION, type ElementNode, type PageBreakpoint, type PageNode, type PageRootNode, type PageConfig, type RuntimeExpressionValues, type PageCompositionReference } from './schema';
 import type { CoarScriptEditorExtraLib } from '@cocoar/vue-script-editor';
-import type { PageCodeRuntimeValues } from './pageCode';
 import { usePageCodeRuntime, type PageCodeError } from './runtime/usePageCodeRuntime';
 import type { PageRuntimeHost } from './runtime/PageRuntimeHost';
 import { PAGE_BREAKPOINT_WIDTHS, breakpointForWidth } from './responsive';
@@ -110,10 +109,6 @@ const props = defineProps<{
   previewFallbackSchema?: PageNode
   /** Sandbox results used by the embedded preview; source code is never evaluated by the builder itself. */
   previewExpressionValues?: RuntimeExpressionValues
-  /** @deprecated The Builder now owns its preview runtime. */
-  previewPageCodeValues?: PageCodeRuntimeValues
-  /** @deprecated Used only as a fallback for actions unknown to the Builder runtime. */
-  previewOnAction?: (id: string, values: ActionValues) => void | Promise<unknown>
   /** Application-owned capability host reused by the Builder's isolated preview session. */
   previewRuntimeHost?: PageRuntimeHost
   previewRuntimePageId?: string
@@ -405,8 +400,7 @@ const builderRuntime = computed(() => ({
 provide(BUILDER_RUNTIME, builderRuntime);
 
 async function runPreviewAction(id: string, values: ActionValues) {
-  if (await previewRuntime.runPageAction(id, values)) return;
-  await props.previewOnAction?.(id, values);
+  await previewRuntime.runPageAction(id, values);
 }
 
 function onPreviewRuntimeChange(scope: {
@@ -1025,12 +1019,19 @@ function applyJson() {
 }
 
 /* Align the tab list and props header to the same compact height. */
+/* Tabs and undo stay in reach in a narrow pane: they continue on a second row,
+   each row as high as the header. */
 .pb-builder :deep(.coar-tab-list) {
+  flex-wrap: wrap;
   min-height: var(--coar-page-builder-header-height, 40px);
   box-sizing: border-box;
   align-items: stretch;
 }
 .pb-builder :deep(.coar-tab-button) {
+  min-height: max(
+    var(--coar-page-builder-header-height, 40px),
+    var(--coar-control-min-target-size, var(--coar-interactive-row-height, 0px))
+  );
   padding-top: 0;
   padding-bottom: 0;
   display: inline-flex;
@@ -1189,9 +1190,10 @@ function applyJson() {
 .pb-builder__preview-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  height: var(--coar-page-builder-toolbar-height, var(--coar-page-builder-header-height, 38px));
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 12px;
+  min-height: var(--coar-page-builder-toolbar-height, var(--coar-page-builder-header-height, 38px));
   box-sizing: border-box;
   border-bottom: 1px solid var(--coar-border-neutral, #e2e2e6);
   background: var(--coar-background-neutral-secondary, #f7f7f9);

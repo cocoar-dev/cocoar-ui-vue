@@ -161,4 +161,19 @@ test.describe('PageBuilder element code authoring', () => {
     await card.click()
     await expect(nodes).toHaveCount(before + 3)
   })
+
+  test('keeps every tab and tool in reach in a narrow window', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 760 })
+    await page.goto('/page-builder')
+    const pane = page.locator('.pb-builder__pane--center').first()
+    await page.locator('.pb-builder__activity-btn').first().click()
+    await expect(page.locator('.pb-builder__tool-drawer')).toBeVisible()
+    const cutOff = await pane.evaluate((element) => {
+      const { right } = element.getBoundingClientRect()
+      return [...element.querySelectorAll('[role="tab"], .coar-tab-list-actions button, .pb-canvas__toolbar button')]
+        .filter((control) => control.getBoundingClientRect().right > right + 0.5)
+        .map((control) => control.textContent?.trim() || control.getAttribute('title'))
+    })
+    expect(cutOff).toEqual([])
+  })
 })
