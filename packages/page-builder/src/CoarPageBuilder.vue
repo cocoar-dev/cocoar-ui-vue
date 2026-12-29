@@ -19,6 +19,7 @@ import { PAGE_BREAKPOINT_WIDTHS, breakpointForWidth } from './responsive';
 import { usePageBuilder } from './builder/usePageBuilder';
 import { useMergedElements } from './elements/useMergedElements';
 import { useAuthoringFindings, type AuthoringFinding } from './builder/useAuthoringFindings';
+import { findingMessage } from './builder/findingTexts';
 import { provideBuilderDnd } from './builder/useBuilderDnd';
 import { useCanvasZoom, CANVAS_ZOOM_STEPS } from './builder/useCanvasZoom';
 import BuilderZoomControl from './builder/props/BuilderZoomControl.vue';
@@ -245,7 +246,7 @@ provide(BUILDER_LOGIC, {
     const root = builder.schema.value.type === 'page' ? builder.schema.value as PageRootNode : undefined;
     if (!root) return false;
     const editor = dialog.open<string>(BuilderPageRootCodeDialog, {
-      title: 'Page Code · Root',
+      title: t('coar.pageBuilder.code.pageTitle', undefined, 'Page Code · Root'),
       size: 'xl',
       closeOnBackdropClick: false,
     }, {
@@ -266,7 +267,7 @@ provide(BUILDER_LOGIC, {
     const node = location.node as ElementNode;
     const root = builder.schema.value.type === 'page' ? builder.schema.value as PageRootNode : undefined;
     const editor = dialog.open<string>(BuilderElementCodeDialog, {
-      title: `Element Code · ${node.name ?? node.id}`,
+      title: t('coar.pageBuilder.code.elementTitle', { name: node.name ?? node.id }, 'Element Code · {name}'),
       size: 'xl',
       closeOnBackdropClick: false,
     }, {
@@ -383,7 +384,7 @@ watch(previewRuntime.pageCodeErrors, (errors) => {
     field: 'code',
     // A failing run can also come from the sample context, so it does not count as an error.
     severity: error.phase === 'run' && error.code !== 'runtime' ? 'warning' : 'error',
-    message: `${CODE_NAMES[error.code]} ${error.phase === 'compile' ? 'does not compile' : 'failed'}: ${error.message}`,
+    ...findingMessage(error.phase === 'compile' ? 'codeCompile' : 'codeRun', { code: CODE_NAMES[error.code], reason: error.message }),
   }));
 }, { immediate: true });
 const effectivePreviewPageCodeValues = computed(() => hasEffectivePreviewContract.value
@@ -588,7 +589,7 @@ function onJsonInput(e: Event) {
   jsonWarning.value = '';
   jsonText.value = (e.target as HTMLTextAreaElement).value;
   try { JSON.parse(jsonText.value); jsonError.value = ''; }
-  catch { jsonError.value = 'Invalid JSON'; }
+  catch { jsonError.value = t('coar.pageBuilder.chrome.jsonInvalid', undefined, 'Invalid JSON'); }
 }
 function onJsonBlur() { userEditing = false; }
 
@@ -602,7 +603,7 @@ function applyJson() {
   try {
     parsed = JSON.parse(jsonText.value);
   } catch (e: unknown) {
-    jsonError.value = e instanceof Error ? e.message : 'Invalid JSON';
+    jsonError.value = e instanceof Error ? e.message : t('coar.pageBuilder.chrome.jsonInvalid', undefined, 'Invalid JSON');
     return;
   }
   // Structural gate: nothing BROKEN may reach the working tree (and through
@@ -723,7 +724,7 @@ function applyJson() {
                 <label v-if="config?.locales?.length" class="pb-builder__bar-control">
                   {{ t('coar.pageBuilder.chrome.language', undefined, 'Language') }}
                   <select v-model="previewLocaleOverride">
-                    <option value="">Host</option>
+                    <option value="">{{ t('coar.pageBuilder.chrome.hostLanguage', undefined, 'Host') }}</option>
                     <option v-for="item in config.locales" :key="item.id" :value="item.id">{{ item.label }}</option>
                   </select>
                 </label>
@@ -745,9 +746,9 @@ function applyJson() {
               <div class="pb-builder__preview-toolbar">
                 <BuilderViewportControl :value="previewWidth" :viewports="config?.previewViewports" @select="setPreviewWidth" />
                 <label v-if="config?.locales?.length" class="pb-builder__bar-control">
-                  Language
+                  {{ t('coar.pageBuilder.chrome.language', undefined, 'Language') }}
                   <select v-model="previewLocaleOverride">
-                    <option value="">Host</option>
+                    <option value="">{{ t('coar.pageBuilder.chrome.hostLanguage', undefined, 'Host') }}</option>
                     <option v-for="item in config.locales" :key="item.id" :value="item.id">{{ item.label }}</option>
                   </select>
                 </label>
@@ -794,8 +795,8 @@ function applyJson() {
                   </CoarThemeScope>
                   <div v-else class="pb-builder__preview-empty">
                     <CoarIcon name="circle-alert" size="m" />
-                    <strong>Preview values are missing</strong>
-                    <span>The host must supply the preview context and locale its config declares.</span>
+                    <strong>{{ t('coar.pageBuilder.chrome.previewMissing', undefined, 'Preview values are missing') }}</strong>
+                    <span>{{ t('coar.pageBuilder.chrome.previewMissingHint', undefined, 'The host must supply the preview context and locale its config declares.') }}</span>
                   </div>
                 </div>
                 </div>
@@ -808,7 +809,7 @@ function applyJson() {
           <template #default>
             <span class="pb-builder__tab-label">
               <CoarIcon name="code" size="s" />
-              Logic
+              {{ t('coar.pageBuilder.chrome.tabLogic', undefined, 'Logic') }}
             </span>
           </template>
           <template #content>
@@ -820,7 +821,7 @@ function applyJson() {
           <template #default>
             <span class="pb-builder__tab-label">
               <CoarIcon name="globe" size="s" />
-              Translations
+              {{ t('coar.pageBuilder.chrome.tabTranslations', undefined, 'Translations') }}
             </span>
           </template>
           <template #content>
@@ -835,7 +836,7 @@ function applyJson() {
           <template #default>
             <span class="pb-builder__tab-label">
               <CoarIcon name="copy" size="s" />
-              Compositions
+              {{ t('coar.pageBuilder.palette.compositions', undefined, 'Compositions') }}
             </span>
           </template>
           <template #content>

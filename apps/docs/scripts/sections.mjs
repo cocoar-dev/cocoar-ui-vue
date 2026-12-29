@@ -159,6 +159,7 @@ export const SECTIONS = [
       'components/page-builder/authoring-contract.md',
       'components/page-builder/custom-elements.md',
       'components/page-builder/idp-integration.md',
+      'components/page-builder/translation-keys.md',
     ],
   },
   {

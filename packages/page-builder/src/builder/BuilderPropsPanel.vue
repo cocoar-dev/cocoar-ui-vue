@@ -27,6 +27,8 @@ import {
   type PageElementQuickEntry,
   type PageElementQuickProperty,
 } from '../elements/registry';
+import { breakpointLabel } from './breakpointLabel';
+import { findingText } from './findingTexts';
 import CompoundLengthProperty from './props/CompoundLengthProperty.vue';
 import ActionField from './props/ActionField.vue';
 import AssetField from './props/AssetField.vue';
@@ -132,20 +134,11 @@ function documentStyleValue(key: keyof NodeStyle): unknown {
 
 const OVERRIDE_CASCADE = ['phone', 'tablet', 'desktop'] as const;
 type OverrideBreakpoint = (typeof OVERRIDE_CASCADE)[number];
-const BREAKPOINT_LABELS: Readonly<Record<OverrideBreakpoint, string>> = {
-  phone: 'Phone',
-  tablet: 'Tablet',
-  desktop: 'Desktop',
-};
-
-function breakpointLabel(breakpoint: OverrideBreakpoint): string {
-  return t(`coar.pageBuilder.breakpoint.${breakpoint}`, undefined, BREAKPOINT_LABELS[breakpoint]);
-}
 
 function overrideHint(breakpoint: OverrideBreakpoint): string {
   return t(
     'coar.pageBuilder.quick.overrideHint',
-    { size: breakpointLabel(breakpoint) },
+    { size: breakpointLabel(t, breakpoint) },
     'This value applies from the size {size} on. Editing changes it there; smaller screens keep theirs.',
   );
 }
@@ -551,19 +544,19 @@ function bindField(name: string | null) {
             :name="issue.severity === 'error' ? 'circle-alert' : 'triangle-alert'"
             size="xs"
           />
-          <span>{{ issue.message }}</span>
+          <span>{{ findingText(t, issue) }}</span>
         </li>
       </ul>
 
       <section v-if="selectedCompositionRoot && compositions" class="pb-props__section pb-props__composition" data-testid="composition-properties">
         <div class="pb-props__section-heading">
-          <h4 class="pb-props__section-title">Composition</h4>
+          <h4 class="pb-props__section-title">{{ t('coar.pageBuilder.compositions.one', undefined, 'Composition') }}</h4>
           <CoarIcon name="copy" size="xs" />
         </div>
-        <CoarFormField layout="inline" label="Name">
+        <CoarFormField layout="inline" :label="t('coar.pageBuilder.props.name', undefined, 'Name')">
           <CoarTextInput size="xs" :model-value="selectedCompositionName" disabled />
         </CoarFormField>
-        <CoarFormField layout="inline" label="Pinned version">
+        <CoarFormField layout="inline" :label="t('coar.pageBuilder.compositions.pinned', undefined, 'Pinned version')">
           <CoarSelect
             size="xs"
             :model-value="selectedCompositionRoot.reference.version"
@@ -580,28 +573,28 @@ function bindField(name: string | null) {
             size="xs"
             :disabled="compositions.busy.value || compositions.selectedIsLatest.value"
             @click="compositions.update()"
-          >{{ compositions.selectedIsLatest.value ? 'Up to date' : 'Update to latest' }}</CoarButton>
-          <CoarButton size="xs" variant="secondary" :disabled="compositions.busy.value" @click="compositions.detach()">Detach</CoarButton>
-          <CoarButton size="xs" variant="secondary" :disabled="compositions.busy.value" @click="compositions.openSelected()">Open composition</CoarButton>
+          >{{ compositions.selectedIsLatest.value ? t('coar.pageBuilder.compositions.upToDate', undefined, 'Up to date') : t('coar.pageBuilder.compositions.update', undefined, 'Update to latest') }}</CoarButton>
+          <CoarButton size="xs" variant="secondary" :disabled="compositions.busy.value" @click="compositions.detach()">{{ t('coar.pageBuilder.compositions.detach', undefined, 'Detach') }}</CoarButton>
+          <CoarButton size="xs" variant="secondary" :disabled="compositions.busy.value" @click="compositions.openSelected()">{{ t('coar.pageBuilder.compositions.open', undefined, 'Open composition') }}</CoarButton>
         </div>
       </section>
 
       <section class="pb-props__section">
-        <h4 class="pb-props__section-title">Structure</h4>
+        <h4 class="pb-props__section-title">{{ t('coar.pageBuilder.props.structure', undefined, 'Structure') }}</h4>
         <template v-if="pageNode">
-          <CoarFormField layout="inline" label="Element">
-            <CoarTextInput size="xs" model-value="Page" disabled />
+          <CoarFormField layout="inline" :label="t('coar.pageBuilder.props.elementType', undefined, 'Element')">
+            <CoarTextInput size="xs" :model-value="t('coar.pageBuilder.type.page', undefined, 'Page')" disabled />
           </CoarFormField>
           <p class="pb-props__hint">
-            Shared customer-authored data is configured as Page State. Element behavior stays with each element.
+            {{ t('coar.pageBuilder.props.pageHint', undefined, 'Shared customer-authored data is configured as Page State. Element behavior stays with each element.') }}
           </p>
           <CoarButton size="xs" variant="secondary" @click="logic?.openPageState()">
             <CoarIcon name="code" size="xs" />
-            Edit Page State
+            {{ t('coar.pageBuilder.props.editPageState', undefined, 'Edit Page State') }}
           </CoarButton>
           <CoarButton size="xs" variant="secondary" @click="logic?.openPageCode()">
             <CoarIcon name="code" size="xs" />
-            {{ pageNode.rootCode ? 'Edit Page Code' : 'Add Page Code' }}
+            {{ pageNode.rootCode ? t('coar.pageBuilder.props.editPageCode', undefined, 'Edit Page Code') : t('coar.pageBuilder.props.addPageCode', undefined, 'Add Page Code') }}
           </CoarButton>
         </template>
         <template v-else>
@@ -640,11 +633,11 @@ v-if="elementNode"
                 v-if="fieldNode && useFieldSelect && customNameActive"
                 class="pb-props__sr-only"
                 :for="customNameInputId"
-              >{{ t('coar.pageBuilder.props.customName', undefined, 'Custom name') }}</label>
+              >{{ t('coar.pageBuilder.props.customNameLabel', undefined, 'Custom name') }}</label>
             </div>
           </CoarFormField>
           <p class="pb-props__hint">
-            All other values belong to this element's code. Code cannot change its type or name.
+            {{ t('coar.pageBuilder.props.elementHint', undefined, 'All other values belong to the code of this element. Code cannot change its type or name.') }}
           </p>
           <CoarButton
             v-if="elementNode"
@@ -653,7 +646,7 @@ v-if="elementNode"
             @click="logic?.openElementCode(elementNode.id)"
           >
             <CoarIcon name="code" size="xs" />
-            {{ elementNode.elementCode ? 'Edit element code' : 'Add element code' }}
+            {{ elementNode.elementCode ? t('coar.pageBuilder.props.editElementCode', undefined, 'Edit element code') : t('coar.pageBuilder.props.addElementCode', undefined, 'Add element code') }}
           </CoarButton>
         </template>
       </section>
@@ -662,9 +655,9 @@ v-if="elementNode"
         v-if="quickProperties.length > 0"
         class="pb-props__section pb-props__section--separated"
       >
-        <h4 class="pb-props__section-title">Quick properties</h4>
+        <h4 class="pb-props__section-title">{{ t('coar.pageBuilder.props.quickTitle', undefined, 'Quick properties') }}</h4>
         <p class="pb-props__hint">
-          These controls write locked assignments before your custom code. Custom code can override them.
+          {{ t('coar.pageBuilder.props.quickHint', undefined, 'These controls write locked assignments before your custom code. Custom code can override them.') }}
         </p>
         <template v-for="(property, index) in quickProperties" :key="index">
         <CompoundLengthProperty
@@ -684,7 +677,7 @@ v-if="elementNode"
               :key="source"
               class="pb-props__quick-from"
               :title="overrideHint(source)"
-            >{{ breakpointLabel(source) }}</span>
+            >{{ breakpointLabel(t, source) }}</span>
           </template>
         </CompoundLengthProperty>
         <div
@@ -716,6 +709,7 @@ v-if="elementNode"
               <CoarSelect
                 v-if="property.control === 'select'"
                 size="xs"
+                :placeholder="t('coar.pageBuilder.placeholder.select', undefined, 'Select an option...')"
                 :model-value="quickSelectValue(property)"
                 :options="quickPropertyOptions(property)"
                 sort-options="none"
@@ -736,6 +730,7 @@ v-if="elementNode"
               <CoarSelect
                 v-else-if="property.control === 'context-array' && contextArrayOptions"
                 size="xs"
+                :placeholder="t('coar.pageBuilder.placeholder.select', undefined, 'Select an option...')"
                 :model-value="quickPropertyText(property)"
                 :options="contextArrayChoices(property)"
                 sort-options="none"
@@ -759,12 +754,12 @@ v-if="elementNode"
               v-if="overrideSource(property.path)"
               class="pb-props__quick-from"
               :title="overrideHint(overrideSource(property.path)!)"
-            >{{ breakpointLabel(overrideSource(property.path)!) }}</span>
+            >{{ breakpointLabel(t, overrideSource(property.path)!) }}</span>
             <button
               v-if="property.valueKind === 'localized-text' && quickTranslationBinding(property)"
               type="button"
               class="pb-props__translation-link"
-              :title="`Open ${quickTranslationBinding(property)?.key} in Translations`"
+              :title="t('coar.pageBuilder.quick.openTranslation', { key: quickTranslationBinding(property)?.key }, 'Open {key} in Translations')"
               @click="logic?.openTranslations(quickTranslationBinding(property)?.key)"
             >
               <CoarIcon name="globe" size="xs" />
@@ -775,9 +770,9 @@ v-if="elementNode"
             v-if="isAssigned(property.path)"
             type="button"
             class="pb-props__quick-reset"
-            :title="`Remove ${quickPropertyLabel(property)} assignment`"
+            :title="t('coar.pageBuilder.quick.removeAssignment', { label: quickPropertyLabel(property) }, 'Remove the {label} assignment')"
             @click="resetQuickProperty(property)"
-          >Reset</button>
+          >{{ t('coar.pageBuilder.quick.reset', undefined, 'Reset') }}</button>
         </div>
         </template>
       </section>
@@ -867,14 +862,15 @@ v-if="elementNode"
 /*
  * One row per property: label left, control right, on a shared column so the
  * controls line up down the whole panel. Stacked labels cost roughly twice the
- * height, which the inspector — the narrowest pane here — cannot spare.
+ * height, which the inspector — the narrowest pane here — cannot spare. Only a
+ * word longer than the column widens its row, so it is never broken.
  */
 .pb-props :deep(.coar-form-field--inline) {
   width: 100%;
 }
 .pb-props :deep(.coar-form-field--inline .coar-form-field__body) {
   display: grid;
-  grid-template-columns: minmax(0, 84px) minmax(0, 1fr);
+  grid-template-columns: minmax(84px, min-content) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -884,7 +880,6 @@ v-if="elementNode"
   font-size: var(--coar-page-builder-label-font-size, 12px);
   line-height: 1.3;
   color: var(--coar-text-neutral-secondary, #5a5a60);
-  overflow-wrap: anywhere;
 }
 /* Checkboxes carry their own label, so they span both columns. */
 .pb-props :deep(.coar-form-field--inline .coar-form-field__control) {

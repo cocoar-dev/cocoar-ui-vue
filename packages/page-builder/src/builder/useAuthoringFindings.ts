@@ -4,11 +4,13 @@ import type { ActionProps, ButtonNode, ElementNode, PageConfig, PageNode } from 
 import { compilePagePattern, isUnsafeFieldName } from '../renderSafety';
 import { PAGE_ROOT_IGNORED_STYLE_KEYS } from '../styleMapping';
 import { isJsonSafeActionValue, isJsonSafeActionValues, isSafeActionValueField } from '../actionValues';
+import type { TranslatableText } from '../elements/registry';
 import { useMergedElements } from '../elements/useMergedElements';
 import { isFieldCompatible } from '../elements/fieldContract';
 import { validatePageDocument } from '../documentValidation';
 import { isValidElementName } from './nodeDefaults';
 import { applyPageCodeValues, elementCodeHasClickAction } from '../pageCode';
+import { findingContent, findingMessage } from './findingTexts';
 
 export type FindingSeverity = 'warning' | 'error';
 
@@ -17,8 +19,10 @@ export interface AuthoringFinding {
   nodeId: string
   /** Which property of the node is the problem (used to surface the issue near a specific field). */
   field?: string
-  /** Human-readable explanation. */
+  /** Human-readable explanation, in English. */
   message: string
+  /** The message as the Builder translates it; without it, the Builder shows `message`. */
+  text?: TranslatableText
   severity: FindingSeverity
 }
 
@@ -94,14 +98,14 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'name',
             severity: 'error',
-            message: `Name "${String(name)}" is reserved.`,
+            ...findingMessage('nameReserved', { name }),
           });
         } else if (!isValidElementName(name)) {
           out.push({
             nodeId: n.id,
             field: 'name',
             severity: 'error',
-            message: 'Name is required and must be a JavaScript identifier.',
+            ...findingMessage('nameInvalid'),
           });
         } else {
           namedElements.push({ node: n, name });
@@ -120,7 +124,7 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'style',
             severity: 'warning',
-            message: `Page size is owned by the host container — ${sized.join(', ')} ${sized.length === 1 ? 'is' : 'are'} ignored.`,
+            ...findingMessage('pageSizeIgnored', { properties: sized.join(', ') }),
           });
         }
       }
@@ -133,7 +137,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'type',
           severity: 'warning',
-          message: `Element type "${String(n.type)}" is not registered — skipped at runtime.`,
+          ...findingMessage('typeUnknown', { type: String(n.type) }),
         });
         return;
       }
@@ -142,7 +146,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'type',
           severity: 'error',
-          message: `"${n.type}" is not in config.allowedElements — skipped at render time.`,
+          ...findingMessage('typeNotAllowed', { type: n.type }),
         });
       }
 
@@ -154,7 +158,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'stylePreset',
           severity: 'warning',
-          message: 'Style presets were removed — this node\'s "stylePreset" no longer does anything.',
+          ...findingMessage('stylePreset'),
         });
       }
 
@@ -165,7 +169,6 @@ export function useAuthoringFindings(
       if (def?.action && !codeDriven) {
         const actionProps = (n as ElementNode<string, ActionProps>).props;
         const action = actionProps.action;
-        const label = def.builder?.label.fallback ?? n.type;
         if (!action && elementCodeHasClickAction((n as ElementNode).elementCode ?? '')) {
           // Its click code is the action.
         } else if (!action) {
@@ -173,14 +176,14 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'action',
             severity: 'warning',
-            message: `${label} has no Action — triggering it will do nothing.`,
+            ...findingMessage('noAction'),
           });
         } else if (hasAvailableActions && !knownActions.has(action)) {
           out.push({
             nodeId: n.id,
             field: 'action',
             severity: 'warning',
-            message: `Action "${action}" is not in config.availableActions.`,
+            ...findingMessage('actionUnknown', { action }),
           });
         }
         if (actionProps.actionValues !== undefined && !isJsonSafeActionValues(actionProps.actionValues)) {
@@ -188,7 +191,7 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'actionValues',
             severity: 'error',
-            message: 'Action values must be a JSON-safe object.',
+            ...findingMessage('actionValues'),
           });
         }
         if (actionProps.actionValueField !== undefined && !isSafeActionValueField(actionProps.actionValueField)) {
@@ -196,7 +199,7 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'actionValueField',
             severity: 'error',
-            message: 'Dynamic action-value key is empty or reserved.',
+            ...findingMessage('actionValueField'),
           });
         }
         if (actionProps.actionValue !== undefined && !isJsonSafeActionValue(actionProps.actionValue)) {
@@ -204,7 +207,7 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'actionValue',
             severity: 'error',
-            message: 'Dynamic action value must be JSON-safe.',
+            ...findingMessage('actionValue'),
           });
         }
       }
@@ -217,7 +220,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'validation',
           severity: 'error',
-          message: `validation.pattern ${JSON.stringify(pattern)} is not a valid regular expression.`,
+          ...findingMessage('patternInvalid', { pattern: JSON.stringify(pattern) }),
         });
       }
 
@@ -227,7 +230,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'assetId',
           severity: 'error',
-          message: 'Image has no Asset ID — nothing will render.',
+          ...findingMessage('imageMissing'),
         });
       }
 
@@ -239,18 +242,17 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'optionsSourceId',
           severity: 'warning',
-          message: `optionsSourceId "${sourceId}" is set, but config.optionsSource is not configured — the static options are used.`,
+          ...findingMessage('optionsSource', { id: sourceId }),
         });
       }
 
       // ── Element-owned lint: merged into the same issue list ────────────
-      // No i18n plumbing here yet (deferred) — the fallback string carries.
       if (def?.builder?.lint) {
         for (const found of def.builder.lint(n as ElementNode, config.value)) {
           out.push({
             nodeId: n.id,
             severity: found.severity,
-            message: found.message.fallback,
+            ...findingContent(found.message),
           });
         }
       }
@@ -272,39 +274,39 @@ export function useAuthoringFindings(
         if (!binding || typeof binding !== 'object' || !('source' in binding)) continue;
         if (binding.source === 'expression') {
           const source = typeof binding.expression === 'string' ? binding.expression.trim() : '';
-          if (!source) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Expression binding for "${prop}" is empty.` });
-          else if (source.length > 10_000) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Expression binding for "${prop}" exceeds 10,000 characters.` });
+          if (!source) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('expressionEmpty', { property: prop }) });
+          else if (source.length > 10_000) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('expressionTooLong', { property: prop }) });
           continue;
         }
         if (binding.source === 'context') {
           const known = config.value?.contextFields?.some((field) => field.path === binding.path);
-          if (!known) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Binding for "${prop}" references unknown context path "${String(binding.path ?? '')}".` });
+          if (!known) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingContext', { property: prop, path: String(binding.path ?? '') }) });
         }
         if (binding.source === 'state' && !binding.path) {
-          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Page-state binding for "${prop}" requires a path.` });
+          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingState', { property: prop }) });
         }
         if (binding.source === 'item') {
           const repeat = repeatAncestor.get(n.id);
           const contract = config.value?.contextFields?.find((field) => field.path === repeat?.props.contextPath && field.type === 'array');
           const known = contract?.itemFields?.some((item) => item.path === binding.path);
-          if (!known) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Binding for "${prop}" references unknown repeat-item path "${String(binding.path ?? '')}".` });
+          if (!known) out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingItem', { property: prop, path: String(binding.path ?? '') }) });
         }
         if (binding.source === 'index' && !repeatAncestor.get(n.id)) {
-          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Binding for "${prop}" uses a repeat index outside a Repeat.` });
+          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingIndex', { property: prop }) });
         }
         if (binding.source === 'field' && (!binding.path || !knownFieldNames.has(binding.path))) {
-          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Binding for "${prop}" references unknown form field "${String(binding.path ?? '')}".` });
+          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingField', { property: prop, path: String(binding.path ?? '') }) });
         }
         if (binding.source === 'selection' && (!binding.path || !knownSelectionNames.has(binding.path))) {
-          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', message: `Binding for "${prop}" references unknown repeat selection "${String(binding.path ?? '')}".` });
+          out.push({ nodeId: n.id, field: `bindings.${prop}`, severity: 'error', ...findingMessage('bindingSelection', { property: prop, path: String(binding.path ?? '') }) });
         }
       }
 
       if (n.type === 'repeat' && !codeDriven) {
         const repeat = n as import('../schema').RepeatNode;
         const contract = config.value?.contextFields?.find((field) => field.path === repeat.props.contextPath && field.type === 'array');
-        if (!contract) out.push({ nodeId: n.id, field: 'props.contextPath', severity: 'error', message: `Repeat source "${repeat.props.contextPath}" is not an allowlisted array.` });
-        else if (!contract.itemFields?.some((field) => field.path === repeat.props.keyPath)) out.push({ nodeId: n.id, field: 'props.keyPath', severity: 'error', message: `Repeat key "${repeat.props.keyPath}" is not an allowed item path.` });
+        if (!contract) out.push({ nodeId: n.id, field: 'props.contextPath', severity: 'error', ...findingMessage('repeatSource', { path: repeat.props.contextPath }) });
+        else if (!contract.itemFields?.some((field) => field.path === repeat.props.keyPath)) out.push({ nodeId: n.id, field: 'props.keyPath', severity: 'error', ...findingMessage('repeatKey', { path: repeat.props.keyPath }) });
       }
 
       // ── Field contract: bindings must exist and be type-compatible ─────
@@ -317,14 +319,14 @@ export function useAuthoringFindings(
             nodeId: n.id,
             field: 'name',
             severity: 'error',
-            message: `Field "${name}" is not in the field contract.`,
+            ...findingMessage('fieldUnknown', { name }),
           });
         } else if (field && !isFieldCompatible(def, field)) {
           out.push({
             nodeId: n.id,
             field: 'name',
             severity: 'error',
-            message: `"${n.type}" cannot edit field "${field.name}" (${field.valueType}).`,
+            ...findingMessage('fieldIncompatible', { type: n.type, name: field.name, valueType: field.valueType }),
           });
         }
       }
@@ -344,7 +346,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'name',
           severity: 'error',
-          message: `Duplicate name "${name}" — Page Code references must be unique.`,
+          ...findingMessage('nameDuplicate', { name }),
         });
       }
     }
@@ -357,18 +359,18 @@ export function useAuthoringFindings(
       if (extended?.source || extended?.all || extended?.any) {
         const visit = (condition: import('../schema').VisibleWhen, depth = 0) => {
           if (depth > 4) {
-            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', message: 'visibleWhen nesting exceeds the maximum depth of 4.' });
+            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', ...findingMessage('visibleDepth') });
             return;
           }
           for (const child of condition.all ?? condition.any ?? []) visit(child, depth + 1);
           if (condition.source === 'context' && !config.value?.contextFields?.some((field) => field.path === condition.path)) {
-            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', message: `visibleWhen references unknown context path "${String(condition.path ?? '')}".` });
+            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', ...findingMessage('visibleContext', { path: String(condition.path ?? '') }) });
           }
           if (condition.source === 'item' && !config.value?.contextFields?.some((field) => field.itemFields?.some((item) => item.path === condition.path))) {
-            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', message: `visibleWhen references unknown repeat-item path "${String(condition.path ?? '')}".` });
+            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'error', ...findingMessage('visibleItem', { path: String(condition.path ?? '') }) });
           }
           if (condition.source === 'field' && condition.path && !boundNames.has(condition.path)) {
-            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'warning', message: `visibleWhen references field "${condition.path}", which is not on the page.` });
+            out.push({ nodeId: n.id, field: 'visibleWhen', severity: 'warning', ...findingMessage('visibleField', { name: condition.path }) });
           }
         };
         visit(extended);
@@ -380,7 +382,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'visibleWhen',
           severity: 'warning',
-          message: 'visibleWhen is malformed — the node stays always visible.',
+          ...findingMessage('visibleMalformed'),
         });
         continue;
       }
@@ -389,7 +391,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'visibleWhen',
           severity: 'warning',
-          message: `visibleWhen references field "${cond.field}", which is not on the page.`,
+          ...findingMessage('visibleField', { name: cond.field }),
         });
         continue;
       }
@@ -403,7 +405,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'visibleWhen',
           severity: 'warning',
-          message: `visibleWhen.equals can never match the multi-value field "${cond.field}" — the node stays hidden.`,
+          ...findingMessage('visibleNever', { name: cond.field }),
         });
       }
     }
@@ -457,7 +459,7 @@ export function useAuthoringFindings(
         nodeId: controllersByName.get(name)!.node.id,
         field: 'visibleWhen',
         severity: 'warning',
-        message: `visibleWhen chain around field "${name}" is circular — hidden controllers cannot be edited, so these fields can lock each other permanently hidden.`,
+        ...findingMessage('visibleCircular', { name }),
       });
     }
 
@@ -468,7 +470,7 @@ export function useAuthoringFindings(
           nodeId: n.id,
           field: 'default',
           severity: 'warning',
-          message: `${defaultButtons.length} buttons are marked as default — Enter fires only the first in tree order.`,
+          ...findingMessage('defaultButtons', { count: defaultButtons.length }),
         });
       }
     }
@@ -483,7 +485,7 @@ export function useAuthoringFindings(
             nodeId: schema.value.id,
             field: 'fields',
             severity: 'warning',
-            message: `Contract field "${field.name}" (required) is not on the page.`,
+            ...findingMessage('fieldMissing', { name: field.name }),
           });
         }
       }

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { CoarButton } from '@cocoar/vue-ui'
 import { CoarScriptEditor, type CoarScriptEditorExtraLib } from '@cocoar/vue-script-editor'
 import { constrainPageRootCode, constrainPageStateCode } from '../pageCode'
 import type { PageConfig, PageNode } from '../schema'
 import { pageRootCodePreamble, pageRootCodeTypeLibrary } from './pageCodeAuthoring'
+import { InlineCode } from './inlineCode'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   schema: PageNode
@@ -26,8 +30,8 @@ const libs = computed(() => [
 <template>
   <div class="pb-page-root-code-dialog">
     <div class="pb-page-root-code-dialog__meta">
-      <div><span>Element</span><strong>Page Root</strong></div>
-      <div><span>Mutable target</span><code>page</code></div>
+      <div><span>{{ t('coar.pageBuilder.props.elementType', undefined, 'Element') }}</span><strong>{{ t('coar.pageBuilder.code.pageRoot', undefined, 'Page Root') }}</strong></div>
+      <div><span>{{ t('coar.pageBuilder.code.target', undefined, 'Mutable target') }}</span><code>page</code></div>
     </div>
     <div class="pb-page-root-code-dialog__editor">
       <CoarScriptEditor
@@ -41,14 +45,11 @@ const libs = computed(() => [
       />
     </div>
     <p class="pb-page-root-code-dialog__hint">
-      Page Root Code can configure only <code>page.style</code>,
-      <code>page.responsive</code>, and <code>page.enterSubmits</code>. The tree,
-      element types, names, and children remain owned by the visual builder.
-      Reactive inputs are available on <code>runtime.*</code>.
+      <InlineCode :text="t('coar.pageBuilder.code.pageHint', undefined, 'Page Root Code can configure only `page.style`, `page.responsive`, and `page.enterSubmits`. The tree, element types, names, and children remain owned by the visual builder. Reactive inputs are available on `runtime.*`.')" />
     </p>
     <footer>
-      <CoarButton variant="secondary" @click="close()">Cancel</CoarButton>
-      <CoarButton @click="close(draft)">Apply Page Code</CoarButton>
+      <CoarButton variant="secondary" @click="close()">{{ t('coar.pageBuilder.common.cancel', undefined, 'Cancel') }}</CoarButton>
+      <CoarButton @click="close(draft)">{{ t('coar.pageBuilder.code.applyPage', undefined, 'Apply Page Code') }}</CoarButton>
     </footer>
   </div>
 </template>

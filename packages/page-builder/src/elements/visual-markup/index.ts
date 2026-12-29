@@ -45,7 +45,7 @@ export const visualMarkupElement = definePageElement<VisualMarkupNode['props']>(
       const result = buildVisualDocument(node.props.html ?? '', node.props.css ?? '', config?.visualMarkup);
       return result.errors.map((message) => ({
         severity: 'error' as const,
-        message: { key: 'coar.pageBuilder.visualMarkup.invalid', fallback: message },
+        message: { key: 'coar.pageBuilder.visualMarkup.invalid', fallback: 'Visual markup: {reason}', params: { reason: message } },
       }));
     },
   },

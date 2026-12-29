@@ -165,6 +165,8 @@ Built-in rules:
 
 Element definitions can contribute their own findings through the definition's `builder.lint` hook — they are merged into the same outline/props-panel surfaces with their declared severity (see [Custom elements](./custom-elements)).
 
+The `findings` event gives the same list to the host. A finding has an English `message` and, when it can be translated, `text: { key, fallback, params }`.
+
 Validation is a builder UX scaffold — it does **not** affect what the renderer does, and no severity blocks saving. The renderer is governed by `allowedElements` (the hard security boundary) and by which handlers exist in the `actions` map.
 
 ## Per-element architecture
@@ -189,137 +191,6 @@ packages/page-builder/src/elements/
 
 The builder's Preview tab uses `<CoarPageRenderer>` internally with the same `config` — the renderer falls back to `config.assetResolver` on its own, so thumbnails work without extra wiring. For the actual runtime page (outside the builder), you mount the renderer yourself — see [`<CoarPageRenderer>`](./coar-page-renderer) and the [integration walkthrough](./#complete-idp-integration-walkthrough).
 
-## i18n Keys
+## Translations
 
-All builder chrome — and the runtime renderer's validation messages — resolve through [`@cocoar/vue-localization`](/foundations/localization/translations) (a peer dependency) with keys under `coar.pageBuilder.*`. English fallbacks are built in, so apps without a translation setup render English. Values in `{braces}` are interpolation parameters.
-
-### Chrome (tabs, toolbar, panels, preview widths)
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.chrome.outline` | `'Outline'` |
-| `coar.pageBuilder.chrome.collapseOutline` | `'Collapse outline'` |
-| `coar.pageBuilder.chrome.expandOutline` | `'Expand outline'` |
-| `coar.pageBuilder.chrome.collapseProperties` | `'Collapse properties'` |
-| `coar.pageBuilder.chrome.expandProperties` | `'Expand properties'` |
-| `coar.pageBuilder.chrome.tabEditor` | `'Editor'` |
-| `coar.pageBuilder.chrome.tabPreview` | `'Preview'` |
-| `coar.pageBuilder.chrome.tabJson` | `'JSON'` |
-| `coar.pageBuilder.chrome.undo` | `'Undo (Ctrl+Z)'` |
-| `coar.pageBuilder.chrome.redo` | `'Redo (Ctrl+Y)'` |
-| `coar.pageBuilder.chrome.jsonHint` | `'Paste or edit JSON, then click Apply'` |
-| `coar.pageBuilder.chrome.jsonApply` | `'Apply →'` |
-| `coar.pageBuilder.chrome.previewWidth` | `'Preview width'` |
-| `coar.pageBuilder.chrome.previewDesktop` | `'Desktop'` |
-| `coar.pageBuilder.chrome.previewFullTitle` | `'Full width'` |
-| `coar.pageBuilder.chrome.previewTablet` | `'Tablet · 768'` |
-| `coar.pageBuilder.chrome.previewTabletTitle` | `'768px'` |
-| `coar.pageBuilder.chrome.previewMobile` | `'Mobile · 375'` |
-| `coar.pageBuilder.chrome.previewMobileTitle` | `'375px'` |
-
-### Shared row actions
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.common.moveUp` | `'Move up'` |
-| `coar.pageBuilder.common.moveDown` | `'Move down'` |
-| `coar.pageBuilder.common.duplicate` | `'Duplicate'` |
-| `coar.pageBuilder.common.delete` | `'Delete'` |
-
-### Outline
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.outline.treeLabel` | `'Page structure'` |
-| `coar.pageBuilder.outline.addChild` | `'Add child'` |
-| `coar.pageBuilder.outline.column` | `'Column'` |
-| `coar.pageBuilder.outline.row` | `'Row'` |
-| `coar.pageBuilder.outline.validationIssues` | `'Validation issues'` |
-
-### Palette
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.palette.containers` | `'Containers'` |
-| `coar.pageBuilder.palette.inputs` | `'Inputs'` |
-| `coar.pageBuilder.palette.elements` | `'Elements'` |
-| `coar.pageBuilder.palette.fields` | `'Fields'` |
-| `coar.pageBuilder.palette.dragToAdd` | `'Drag to add {label}'` |
-| `coar.pageBuilder.palette.fieldBound` | `'Already on the page'` |
-| `coar.pageBuilder.palette.fieldNoElement` | `'No compatible element available'` |
-
-### Canvas
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.canvas.emptyContainer` | `'Empty {type} — drop something here'` |
-| `coar.pageBuilder.canvas.unknownType` | `'Unknown type "{type}" — skipped at runtime'` |
-| `coar.pageBuilder.canvas.notAllowed` | `'Not in allowedElements — skipped at runtime'` |
-| `coar.pageBuilder.canvas.visibleWhen` | `'Shown conditionally — depends on "{field}"'` |
-
-### Element type labels
-
-Used by the palette, the outline's add-child menu and the canvas type tabs. These are the built-in elements' `label` keys; consumer-registered elements carry their own `label: { key, fallback }` in the element definition, so their keys live in the consumer's namespace, not under `coar.pageBuilder.*`.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.type.page` | `'Page'` |
-| `coar.pageBuilder.type.stack` | `'Stack'` |
-| `coar.pageBuilder.type.card` | `'Card'` |
-| `coar.pageBuilder.type.section` | `'Section'` |
-| `coar.pageBuilder.type.divider` | `'Divider'` |
-| `coar.pageBuilder.type.spacer` | `'Spacer'` |
-| `coar.pageBuilder.type.heading` | `'Heading'` |
-| `coar.pageBuilder.type.paragraph` | `'Paragraph'` |
-| `coar.pageBuilder.type.note` | `'Note'` |
-| `coar.pageBuilder.type.image` | `'Image'` |
-| `coar.pageBuilder.type.link` | `'Link'` |
-| `coar.pageBuilder.type.button` | `'Button'` |
-| `coar.pageBuilder.type.textInput` | `'Text Input'` |
-| `coar.pageBuilder.type.passwordInput` | `'Password'` |
-| `coar.pageBuilder.type.numberInput` | `'Number Input'` |
-| `coar.pageBuilder.type.checkbox` | `'Checkbox'` |
-| `coar.pageBuilder.type.switch` | `'Switch'` |
-| `coar.pageBuilder.type.select` | `'Select'` |
-| `coar.pageBuilder.type.multiSelect` | `'Multi Select'` |
-| `coar.pageBuilder.type.radioGroup` | `'Radio Group'` |
-| `coar.pageBuilder.type.dateInput` | `'Date'` |
-| `coar.pageBuilder.type.dateTimeInput` | `'Date & Time'` |
-| `coar.pageBuilder.type.otpInput` | `'OTP Input'` |
-
-### Properties panel
-
-The controls of the panel take their label from `coar.pageBuilder.quick.<name>`, the lower-case English label without spaces: `quick.label`, `quick.placeholder`, `quick.alttext`, `quick.datasource`.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.props.panelTitle` | `'Properties'` |
-| `coar.pageBuilder.props.emptyTitle` | `'No node selected'` |
-| `coar.pageBuilder.props.emptyHint` | `'Click a node in the outline or canvas to edit it.'` |
-| `coar.pageBuilder.props.elementType` | `'Element'` |
-| `coar.pageBuilder.props.options` | `'Options'` |
-| `coar.pageBuilder.props.addOption` | `'Add option'` |
-| `coar.pageBuilder.props.removeOption` | `'Remove option'` |
-| `coar.pageBuilder.props.optionLabelPlaceholder` | `'label'` |
-| `coar.pageBuilder.props.optionValuePlaceholder` | `'value'` |
-| `coar.pageBuilder.props.notConfigured` | `'{id} (not configured)'` |
-| `coar.pageBuilder.quick.overrideHint` | `'This value applies from the size {size} on. Editing changes it there; smaller screens keep theirs.'` |
-| `coar.pageBuilder.breakpoint.phone` / `.tablet` / `.desktop` | `'Phone'` / `'Tablet'` / `'Desktop'` |
-| `coar.pageBuilder.props.choose` | `'Choose…'` |
-| `coar.pageBuilder.props.change` | `'Change…'` |
-| `coar.pageBuilder.props.clear` | `'Clear'` |
-| `coar.pageBuilder.props.noImage` | `'No image'` |
-| `coar.pageBuilder.props.noPreview` | `'No preview'` |
-| `coar.pageBuilder.props.none` | `'— none'` |
-
-### Runtime validation messages
-
-Shown by `<CoarPageRenderer>` under invalid fields when a validating button is clicked.
-
-| Key | Default (English) |
-|-----|-------------------|
-| `coar.pageBuilder.validation.required` | `'This field is required'` |
-| `coar.pageBuilder.validation.minLength` | `'Minimum {n} characters'` |
-| `coar.pageBuilder.validation.maxLength` | `'Maximum {n} characters'` |
-| `coar.pageBuilder.validation.pattern` | `'Invalid format'` |
-| `coar.pageBuilder.validation.matchField` | `'Does not match'` |
+All texts of the Builder — and the messages of the runtime renderer — resolve through [`@cocoar/vue-localization`](/foundations/localization/translations) (a peer dependency) with keys under `coar.pageBuilder.*`. The [list of keys](./translation-keys) has all of them with their English default, which shows where a translation is missing. Elements an application registers carry their own `label: { key, fallback }`, so their keys live in the namespace of the application.

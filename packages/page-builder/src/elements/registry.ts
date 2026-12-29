@@ -28,6 +28,11 @@ export interface I18nText {
   fallback: string;
 }
 
+/** A text with values for its `{placeholders}`. */
+export interface TranslatableText extends I18nText {
+  params?: Record<string, unknown>;
+}
+
 /**
  * Value-model participation. Presence of this spec (plus a `name` on the
  * node) makes the element a managed field: it seeds defaults, joins
@@ -79,7 +84,7 @@ export interface ElementValueSpec<P extends ElementProps = ElementProps> {
 /** A builder-lint finding for one node; `error` blocks nothing but renders prominently. */
 export interface ElementLintIssue {
   severity: 'error' | 'warning';
-  message: I18nText;
+  message: TranslatableText;
 }
 
 export interface PageElementQuickPropertyOption {
@@ -151,6 +156,13 @@ const quickLabel = (fallback: string): I18nText => ({
   fallback,
 });
 
+/** A choice has a key of its own: "hidden" of Overflow is another word than the property Hidden. */
+const choices = <V extends string | number>(property: string, values: readonly V[], text = String as (value: V) => string) =>
+  values.map((value) => ({
+    value,
+    label: { key: `coar.pageBuilder.option.${property}.${value}`, fallback: text(value) },
+  }));
+
 /** Shared descriptors are conveniences only; custom elements can define any supported path. */
 export const QUICK_PROPERTY_PRESETS = {
   label: { path: 'props.label', label: quickLabel('Label'), control: 'text', valueKind: 'localized-text' },
@@ -161,7 +173,7 @@ export const QUICK_PROPERTY_PRESETS = {
   options: { path: 'props.options', label: quickLabel('Options'), control: 'options' },
   level: {
     path: 'props.level', label: quickLabel('Level'), control: 'select',
-    options: [1, 2, 3, 4, 5, 6].map((value) => ({ value, label: quickLabel(`H${value}`) })),
+    options: choices('level', [1, 2, 3, 4, 5, 6], (value) => `H${value}`),
   },
   asset: { path: 'props.assetId', label: quickLabel('Image'), control: 'asset' },
   alt: { path: 'props.alt', label: quickLabel('Alt text'), control: 'text', valueKind: 'localized-text' },
@@ -174,33 +186,32 @@ export const QUICK_PROPERTY_PRESETS = {
   // (surface, radius, typography) stays code-only on purpose.
   size: {
     path: 'style.size', label: quickLabel('Size'), control: 'select',
-    options: ['fit', 'fill', 'grow', 'fixed'].map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('size', ['fit', 'fill', 'grow', 'fixed']),
   },
   height: { path: 'style.height', label: quickLabel('Height'), control: 'text' },
   minHeight: { path: 'style.minHeight', label: quickLabel('Min height'), control: 'text' },
   maxHeight: { path: 'style.maxHeight', label: quickLabel('Max height'), control: 'text' },
   overflow: {
     path: 'style.overflow', label: quickLabel('Overflow'), control: 'select',
-    options: ['visible', 'hidden', 'clip', 'auto', 'scroll'].map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('overflow', ['visible', 'hidden', 'clip', 'auto', 'scroll']),
   },
   gap: { path: 'style.gap', label: quickLabel('Gap'), control: 'text' },
   padding: { path: 'style.padding', label: quickLabel('Padding'), control: 'text' },
   variant: {
     path: 'props.variant', label: quickLabel('Variant'), control: 'select',
-    options: ['primary', 'secondary', 'ghost', 'danger'].map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('variant', ['primary', 'secondary', 'ghost', 'danger']),
   },
   direction: {
     path: 'style.direction', label: quickLabel('Direction'), control: 'select',
-    options: ['column', 'row'].map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('direction', ['column', 'row']),
   },
   align: {
     path: 'style.align', label: quickLabel('Align'), control: 'select',
-    options: ['start', 'center', 'end', 'stretch'].map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('align', ['start', 'center', 'end', 'stretch']),
   },
   justify: {
     path: 'style.justify', label: quickLabel('Justify'), control: 'select',
-    options: ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']
-      .map((value) => ({ value, label: quickLabel(value) })),
+    options: choices('justify', ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']),
   },
 } as const satisfies Record<string, PageElementQuickProperty>;
 

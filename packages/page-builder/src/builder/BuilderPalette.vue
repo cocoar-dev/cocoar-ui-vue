@@ -137,16 +137,16 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
 </script>
 
 <template>
-  <aside class="pb-library" aria-label="Element library">
+  <aside class="pb-library" :aria-label="t('coar.pageBuilder.palette.library', undefined, 'Element library')">
     <div class="pb-library__search">
-      <label class="pb-library__sr-only" for="pb-library-search">Search elements</label>
+      <label class="pb-library__sr-only" for="pb-library-search">{{ t('coar.pageBuilder.palette.search', undefined, 'Search elements') }}</label>
       <CoarTextInput
         id="pb-library-search"
         v-model="query"
         size="s"
         type="search"
         autocomplete="off"
-        placeholder="Search elements…"
+        :placeholder="t('coar.pageBuilder.palette.searchPlaceholder', undefined, 'Search elements…')"
       />
     </div>
 
@@ -176,7 +176,7 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             <span>{{ entry.label }}</span>
             <span v-if="entry.field.required" class="pb-library__required" aria-hidden="true">*</span>
           </button>
-          <p v-if="fieldEntries.length === 0" class="pb-library__empty">No matching fields</p>
+          <p v-if="fieldEntries.length === 0" class="pb-library__empty">{{ t('coar.pageBuilder.palette.noFields', undefined, 'No matching fields') }}</p>
         </div>
       </section>
 
@@ -199,7 +199,7 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             <CoarIcon :name="entry.icon" size="s" />
             <span>{{ entry.label }}</span>
           </button>
-          <p v-if="containerEntries.length === 0" class="pb-library__empty">No matching containers</p>
+          <p v-if="containerEntries.length === 0" class="pb-library__empty">{{ t('coar.pageBuilder.palette.noContainers', undefined, 'No matching containers') }}</p>
         </div>
       </section>
 
@@ -222,7 +222,7 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             <CoarIcon :name="entry.icon" size="s" />
             <span>{{ entry.label }}</span>
           </button>
-          <p v-if="elementEntries.length === 0" class="pb-library__empty">No matching elements</p>
+          <p v-if="elementEntries.length === 0" class="pb-library__empty">{{ t('coar.pageBuilder.palette.noElements', undefined, 'No matching elements') }}</p>
         </div>
       </section>
 
@@ -247,7 +247,7 @@ function onFieldPointerDown(event: PointerEvent, entry: FieldPaletteEntry) {
             <span>{{ entry.name }}</span>
             <small>{{ entry.latestVersion }}</small>
           </button>
-          <p v-if="compositionEntries.length === 0" class="pb-library__empty">No matching compositions</p>
+          <p v-if="compositionEntries.length === 0" class="pb-library__empty">{{ t('coar.pageBuilder.palette.noCompositions', undefined, 'No matching compositions') }}</p>
         </div>
       </section>
 

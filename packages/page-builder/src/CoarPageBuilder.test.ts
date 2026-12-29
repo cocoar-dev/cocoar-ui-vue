@@ -404,7 +404,7 @@ describe('CoarPageBuilder — code errors', () => {
       },
     });
 
-    await vi.waitFor(() => expect(wrapper.emitted('findings')?.at(-1)?.[0]).toEqual([
+    await vi.waitFor(() => expect(wrapper.emitted('findings')?.at(-1)?.[0]).toMatchObject([
       { nodeId: 'a', field: 'code', severity: 'error', message: 'Element Code does not compile: Unexpected token' },
       { nodeId: 'b', field: 'code', severity: 'warning', message: 'Element Code failed: name of undefined' },
     ]));

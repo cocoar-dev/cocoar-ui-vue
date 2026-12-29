@@ -23,6 +23,7 @@ import { useMergedElements } from '../elements/useMergedElements';
 import { BUILDER_API, BUILDER_BREAKPOINT, BUILDER_CONFIG, BUILDER_PAGE_CODE_VALUES, BUILDER_RUNTIME } from './builderContext';
 import { applyPageCodeValues } from '../pageCode';
 import { useBuilderDnd } from './useBuilderDnd';
+import { breakpointLabel } from './breakpointLabel';
 import type { NodePath } from './operations';
 
 defineOptions({ name: 'BuilderCanvasNode' });
@@ -238,7 +239,7 @@ function zoneClasses(index: number): Record<string, boolean> {
     >
       <CoarIcon :name="tabIcon" size="xs" />
       <span class="canvas-node__tab-label">{{ typeLabel }}</span>
-      <span v-if="visibilityCondition || hiddenAtBreakpoint" class="canvas-node__tab-eye" :title="hiddenAtBreakpoint ? `Hidden at ${activeBreakpoint}` : visibilityHint">
+      <span v-if="visibilityCondition || hiddenAtBreakpoint" class="canvas-node__tab-eye" :title="hiddenAtBreakpoint ? t('coar.pageBuilder.canvas.hiddenAt', { size: breakpointLabel(t, activeBreakpoint) }, 'Hidden at the size {size}') : visibilityHint">
         <CoarIcon name="eye" size="xs" />
       </span>
     </span>
