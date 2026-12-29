@@ -59,9 +59,34 @@ interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
   timeoutMs: number;
-  timeout?: ReturnType<typeof setTimeout>;
+  cancelLimit?: () => void;
   /** Host calls in flight for this invocation. Their duration belongs to the host, not to the script. */
   hostCalls: number;
+}
+
+const LIMIT_SLICE_MS = 100;
+
+/**
+ * Calls `onExceeded` after `limitMs`, and returns how to cancel that. The time
+ * is counted in slices of the page's own event loop: a page that was busy or a
+ * tab that slept uses up one slice, however long that took, and the answers
+ * that arrived meanwhile are read before the next one ends. One long timer
+ * would end a Worker that had answered in time.
+ */
+function startLimit(limitMs: number, onExceeded: () => void): () => void {
+  let remaining = limitMs;
+  let timer: ReturnType<typeof setTimeout>;
+  const next = () => {
+    if (remaining <= 0) {
+      onExceeded();
+      return;
+    }
+    const slice = Math.min(LIMIT_SLICE_MS, remaining);
+    remaining -= slice;
+    timer = setTimeout(next, slice);
+  };
+  next();
+  return () => clearTimeout(timer);
 }
 
 /** The request behind an endowment call of a script invocation; undefined for a resource. */
@@ -117,7 +142,7 @@ export class PageScriptRuntime {
   private readonly endowmentCalls = new Map<number, AbortController>();
   private readonly listeners = new Set<(update: RuntimeReactiveUpdate) => void>();
   private readonly resourceTimeouts = new Map<string, number>();
-  private readonly resourceTimeoutHandles = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly resourceLimits = new Map<string, () => void>();
   private readonly workerStarted = performance.now();
   private nextRequestId = 1;
   private stopped = false;
@@ -236,8 +261,8 @@ export class PageScriptRuntime {
     this.worker.terminate();
     for (const controller of this.endowmentCalls.values()) controller.abort(reason);
     this.endowmentCalls.clear();
-    for (const timeout of this.resourceTimeoutHandles.values()) clearTimeout(timeout);
-    this.resourceTimeoutHandles.clear();
+    for (const cancel of this.resourceLimits.values()) cancel();
+    this.resourceLimits.clear();
     this.failAll(new Error(reason));
   }
 
@@ -264,9 +289,9 @@ export class PageScriptRuntime {
 
   private startRequestTimeout(request: PendingRequest) {
     // terminate() rejects every pending request, this one included.
-    request.timeout = setTimeout(
-      () => this.terminate(`Script runtime exceeded its ${request.timeoutMs} ms limit.`),
+    request.cancelLimit = startLimit(
       request.timeoutMs,
+      () => this.terminate(`Script runtime exceeded its ${request.timeoutMs} ms limit.`),
     );
   }
 
@@ -274,7 +299,7 @@ export class PageScriptRuntime {
     const request = this.pending.get(invocationRequestId(ownerId) ?? -1);
     if (!request) return;
     request.hostCalls += 1;
-    clearTimeout(request.timeout);
+    request.cancelLimit?.();
   }
 
   private hostCallEnded(ownerId: string) {
@@ -288,7 +313,7 @@ export class PageScriptRuntime {
     const request = this.pending.get(requestId);
     if (!request) return;
     this.pending.delete(requestId);
-    clearTimeout(request.timeout);
+    request.cancelLimit?.();
     if (error) request.reject(new Error(error));
     else request.resolve(value);
   }
@@ -297,16 +322,15 @@ export class PageScriptRuntime {
     this.clearResourceTimeout(id);
     const timeoutMs = this.resourceTimeouts.get(id);
     if (!timeoutMs) return;
-    this.resourceTimeoutHandles.set(id, setTimeout(() => {
-      this.resourceTimeoutHandles.delete(id);
+    this.resourceLimits.set(id, startLimit(timeoutMs, () => {
+      this.resourceLimits.delete(id);
       this.terminate(`Async resource "${id}" exceeded its ${timeoutMs} ms limit.`);
-    }, timeoutMs));
+    }));
   }
 
   private clearResourceTimeout(id: string) {
-    const timeout = this.resourceTimeoutHandles.get(id);
-    if (timeout) clearTimeout(timeout);
-    this.resourceTimeoutHandles.delete(id);
+    this.resourceLimits.get(id)?.();
+    this.resourceLimits.delete(id);
   }
 
   private publishReactiveUpdate(update: RuntimeReactiveUpdate) {
@@ -408,7 +432,7 @@ export class PageScriptRuntime {
   private failAll(error: Error) {
     this.rejectBootstrap(error);
     for (const request of this.pending.values()) {
-      clearTimeout(request.timeout);
+      request.cancelLimit?.();
       request.reject(error);
     }
     this.pending.clear();

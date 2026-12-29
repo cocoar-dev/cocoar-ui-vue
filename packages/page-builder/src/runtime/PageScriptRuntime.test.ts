@@ -60,6 +60,19 @@ describe('PageScriptRuntime limits', () => {
     expect(worker.terminated).toBe(true)
   })
 
+  it('reads an answer that waited while the page was busy before it ends the worker', async () => {
+    vi.useRealTimers()
+    const { worker, outcome, requestId } = start()
+    // The browser delivers messages after timers that are due: setImmediate() does the same here.
+    setImmediate(() => worker.emit({ type: 'result', requestId, value: 'answer', durationMs: 1 }))
+    const end = performance.now() + 1_100
+    while (performance.now() < end) { /* busy for longer than the limit */ }
+
+    await vi.waitFor(() => expect(outcome).toHaveBeenCalled())
+    expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ value: 'answer' }))
+    expect(worker.terminated).toBe(false)
+  })
+
   it('rejects only the request whose input the boundary refuses', async () => {
     const { runtime, worker, requestId } = start()
     worker.emit({ type: 'result', requestId, value: null, durationMs: 1 })
