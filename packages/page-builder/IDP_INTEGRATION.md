@@ -189,6 +189,25 @@ returned by `grants` are not described to that Worker session. Pure compute
 bindings can never receive endowments. Keep the facade narrow: expose named IDP
 operations, not a general-purpose URL fetcher.
 
+### Reading panel values on the server
+
+A value set in the Properties panel is a line of the node's `elementCode`
+(`rootCode` on the page root). The line ends with the value as data:
+
+```text
+element.props.action = "auth:login"; // @locked @quick:props.action @value:%22auth%3Alogin%22
+```
+
+`@quick:` holds the path (`props.*`, `style.*` or `validation.*`, one level deep),
+`@value:` the value as JSON; both are percent-encoded UTF-8. This form is part of
+the document format and changes only with `schemaVersion`. The value wins over the
+same property in `props`, `style` or `validation`, and the last line of a path wins
+over earlier ones. In JavaScript, `readElementQuickProperties()` reads them.
+
+A server that checks actions or data sources has to read both places. Custom code
+can still change these values while the page runs, so the lists the host passes to
+the renderer (`actions`, `config.contextFields`) stay the boundary.
+
 ## 5. Create one runtime session per rendered page
 
 ```ts
@@ -261,6 +280,9 @@ The page shows what the handler reports, so a handler:
   as the handler runs: await the navigation, and after `location.assign()` return
   a promise that does not resolve;
 - bounds its own requests with a timeout.
+
+When the page has no form-error zone, or none that is visible at the moment, the
+renderer shows the message in a banner above the page.
 
 Keep the renderer mounted on errors. Do not discard entered values on HTTP 500,
 timeout or disconnect.
