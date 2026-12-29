@@ -10,7 +10,7 @@ import {
   CoarButton,
   type CoarSelectOption,
 } from '@cocoar/vue-ui';
-import type { LocalizedValue, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
+import type { LocalizedValue, PageBreakpoint, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
 import { BUILDER_API, BUILDER_BREAKPOINT, BUILDER_COMPOSITIONS, BUILDER_CONFIG, BUILDER_LOCALE, BUILDER_LOGIC, BUILDER_FINDINGS } from './builderContext';
 import type { NodePath } from './operations';
 import { useMergedElements } from '../elements/useMergedElements';
@@ -19,7 +19,7 @@ import { isElementAllowed } from '../schema';
 import { resolveNodeStyle } from '../responsive';
 import { isExpressionBinding, isExpressionBindingEnabled } from '../runtimeBindings';
 import { collectElementNames, elementNameBase, uniqueElementName } from './nodeDefaults';
-import { elementCodeHasClickAction, readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
+import { elementCodeHasClickAction, hasCustomCode, readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
 import {
   PAGE_ROOT_QUICK_PROPERTIES,
   isQuickCompound,
@@ -32,6 +32,7 @@ import { findingText } from './findingTexts';
 import CompoundLengthProperty from './props/CompoundLengthProperty.vue';
 import ActionField from './props/ActionField.vue';
 import AssetField from './props/AssetField.vue';
+import VisibilityField from './props/VisibilityField.vue';
 import OptionsEditor, { type EditorOption } from './props/OptionsEditor.vue';
 import { defaultPageLocale, isTranslationBinding, pageTranslationTemplate, translation, translationKeyFor } from '../translations';
 
@@ -366,10 +367,55 @@ function writeQuickAssignment(path: string, value: unknown) {
 }
 
 function assignmentCode(path: string, value: unknown): Partial<PageNode> {
+  // Without a value and without custom code only the empty frame is left: no code.
+  const kept = (code: string, receiver: 'element' | 'page') =>
+    hasCustomCode(code, receiver) || Object.keys(readElementQuickProperties(code)).length > 0 ? code : undefined;
   return (pageNode.value
-    ? { rootCode: setPageRootQuickProperty(pageNode.value.rootCode, path, value) }
-    : { elementCode: setElementQuickProperty(elementNode.value?.elementCode, path, value) }) as Partial<PageNode>;
+    ? { rootCode: kept(setPageRootQuickProperty(pageNode.value.rootCode, path, value), 'page') }
+    : { elementCode: kept(setElementQuickProperty(elementNode.value?.elementCode, path, value), 'element') }) as Partial<PageNode>;
 }
+
+// ─── Visibility per screen size ──────────────────────────────────────────────
+
+const visibility = computed<Record<PageBreakpoint, boolean>>(() => {
+  const at = (breakpoint: PageBreakpoint) => !(styledNode.value && resolveNodeStyle(styledNode.value, breakpoint).hidden);
+  return { compact: at('compact'), phone: at('phone'), tablet: at('tablet'), desktop: at('desktop') };
+});
+
+/**
+ * Shows or hides the element on one screen size and leaves the others as they
+ * are. `hidden` cascades from small to large, so the smallest size is the base
+ * value and a larger one is written where it differs from the size before.
+ */
+function setVisible(breakpoint: PageBreakpoint, visible: boolean) {
+  const current = node.value;
+  if (!current) return;
+  const next = { ...visibility.value, [breakpoint]: visible };
+  let { responsive } = current;
+  let before = next.compact;
+  for (const size of OVERRIDE_CASCADE) {
+    responsive = responsiveWith(responsive, size, 'hidden', next[size] === before ? undefined : !next[size]);
+    before = next[size];
+  }
+  const base = !next.compact;
+  patch({
+    ...(next.compact === visibility.value.compact
+      ? {}
+      : assignmentCode('style.hidden', base === !!current.style?.hidden ? undefined : base)),
+    ...(responsive || current.responsive ? { responsive } : {}),
+  } as Partial<PageNode>);
+}
+
+// ─── Hints ───────────────────────────────────────────────────────────────────
+
+/** The locked lines matter to an author only beside code of their own. */
+const showsCodeHint = computed(() => pageNode.value
+  ? hasCustomCode(pageNode.value.rootCode, 'page')
+  : hasCustomCode(elementNode.value?.elementCode));
+
+/** The first layout value, which the hint about the screen sizes stands above. */
+const firstLayoutIndex = computed(() => quickProperties.value.findIndex((entry) =>
+  isQuickCompound(entry) || (entry.path.startsWith('style.') && entry.control !== 'visibility')));
 
 /** The overrides the values of a compound come from. */
 function compoundSources(compound: PageElementQuickCompound): OverrideBreakpoint[] {
@@ -656,10 +702,13 @@ v-if="elementNode"
         class="pb-props__section pb-props__section--separated"
       >
         <h4 class="pb-props__section-title">{{ t('coar.pageBuilder.props.quickTitle', undefined, 'Quick properties') }}</h4>
-        <p class="pb-props__hint">
+        <p v-if="showsCodeHint" class="pb-props__hint">
           {{ t('coar.pageBuilder.props.quickHint', undefined, 'These controls write locked assignments before your custom code. Custom code can override them.') }}
         </p>
         <template v-for="(property, index) in quickProperties" :key="index">
+        <p v-if="index === firstLayoutIndex" class="pb-props__hint">
+          {{ t('coar.pageBuilder.quick.sizesHint', undefined, 'Layout values apply to all screen sizes, unless a size is named beside them.') }}
+        </p>
         <CompoundLengthProperty
           v-if="isQuickCompound(property)"
           class="pb-props__quick-property"
@@ -680,6 +729,13 @@ v-if="elementNode"
             >{{ breakpointLabel(t, source) }}</span>
           </template>
         </CompoundLengthProperty>
+        <VisibilityField
+          v-else-if="property.control === 'visibility'"
+          class="pb-props__visibility"
+          :label="quickPropertyLabel(property)"
+          :visible="visibility"
+          @change="setVisible"
+        />
         <div
           v-else
           class="pb-props__quick-property"
