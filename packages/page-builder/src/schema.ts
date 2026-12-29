@@ -381,7 +381,6 @@ export type NoteNode = ElementNode<'note', {
 export type FeedbackNode = ElementNode<'feedback', {
   kind?: 'form-error' | 'error' | 'success' | 'info' | 'loading'
   text?: string
-  emptyText?: string
 }>
 
 export type TextInputNode = ElementNode<'text-input', {
