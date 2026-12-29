@@ -28,6 +28,7 @@ const FINDING_TEXTS = {
   bindingIndex: 'Binding for "{property}" uses a repeat index outside a Repeat.',
   repeatSource: 'Repeat source "{path}" is not an allowlisted array.',
   repeatKey: 'Repeat key "{path}" is not an allowed item path.',
+  repeatField: 'Every row of the repeater shows and changes the same value "{name}". For a choice per row, use the selection of the repeater.',
   fieldUnknown: 'Field "{name}" is not in the field contract.',
   fieldIncompatible: '"{type}" cannot edit field "{name}" ({valueType}).',
   nameDuplicate: 'Duplicate name "{name}" — Page Code references must be unique.',

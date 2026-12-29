@@ -262,6 +262,10 @@ export function useAuthoringFindings(
         const name = (n as { name?: string }).name;
         if (isValidElementName(name) && name !== '$selection') {
           namedFields.push({ node: n, name });
+          // One name, one value: the repeater has no value per row.
+          if (repeatAncestor.get(n.id)) {
+            out.push({ nodeId: n.id, field: 'name', severity: 'warning', ...findingMessage('repeatField', { name }) });
+          }
         }
       }
 

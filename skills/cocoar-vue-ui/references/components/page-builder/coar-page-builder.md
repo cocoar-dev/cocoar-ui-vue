@@ -208,6 +208,7 @@ Built-in rules:
 | `validation.pattern` does not compile as a regular expression | error |
 | Image has no Asset ID | error |
 | Two named inputs share the same `name` | error |
+| An input inside a Repeat (not its selection): all rows share one value | warning |
 | Bound field name is not in the [field contract](./index.md#field-contract) (`config.dataContract` set, `allowCustomFields` off) | error |
 | Element cannot edit its bound contract field's value type | error |
 | Required contract field is missing from the page (reported on the root node) | warning |
