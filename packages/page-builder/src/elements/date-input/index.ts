@@ -12,7 +12,7 @@ export const dateInputElement = definePageElement<DateInputNode['props']>({
     label: { key: 'coar.pageBuilder.type.dateInput', fallback: 'Date' },
     icon: 'calendar',
     group: 'element',
-    defaults: () => ({ label: 'Date' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.date', undefined, 'Date') }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: DateInputPreview,
   },

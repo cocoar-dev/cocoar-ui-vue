@@ -1,7 +1,8 @@
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue';
+import { interpolate } from '@cocoar/vue-localization';
 import type { PageConfig, PageNode } from '../schema';
 import { BUILTIN_ELEMENTS } from '../elements/builtins';
-import type { PageElementRegistry } from '../elements/registry';
+import type { PageElementRegistry, Translate } from '../elements/registry';
 import { cloneWithFreshIds, collectElementNames, elementNameBase, uniqueElementName, uid } from './nodeDefaults';
 import {
   findPath,
@@ -39,11 +40,14 @@ export interface UsePageBuilderOptions {
    * start UNBOUND instead of minting a `field_*` name the lint would flag.
    */
   config?: ComputedRef<PageConfig | undefined>;
+  /** Language of the texts a new element starts with; English without it. */
+  t?: Translate;
 }
 
 const PATCH_COALESCE_MS = 500;
 
 export function usePageBuilder(options: UsePageBuilderOptions = {}) {
+  const t: Translate = options.t ?? ((key, params, fallback) => interpolate(fallback ?? key, params));
   const schema: Ref<PageNode> = options.schema ?? shallowRef(
     options.initial ?? { id: 'root', type: 'page', children: [] },
   );
@@ -138,7 +142,7 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
       warnDev(`addChild: no registered element (with a builder half) for type "${type}" — ignored.`);
       return null;
     }
-    const props = def.builder.defaults() as Record<string, unknown>;
+    const props = def.builder.defaults(t) as Record<string, unknown>;
     // The contract label rides along when the element carries one at all.
     if (bind?.label && 'label' in props) props.label = bind.label;
     const name = uniqueElementName(
@@ -274,7 +278,7 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
       responsive?: unknown;
       children?: PageNode[];
     };
-    const props = def.builder.defaults() as Record<string, unknown>;
+    const props = def.builder.defaults(t) as Record<string, unknown>;
     const oldLabel = old.props?.label;
     if (oldLabel !== undefined && 'label' in props) props.label = oldLabel;
     const next: Record<string, unknown> = { id: old.id, type: toType, name: old.name, props };

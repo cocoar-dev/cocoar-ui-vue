@@ -1,4 +1,4 @@
-import type { useI18n } from '@cocoar/vue-localization'
+import type { Translate } from '../elements/registry'
 import type { PageBreakpoint } from '../schema'
 
 const LABELS: Readonly<Record<PageBreakpoint, string>> = {
@@ -8,6 +8,6 @@ const LABELS: Readonly<Record<PageBreakpoint, string>> = {
   desktop: 'Desktop',
 }
 
-export function breakpointLabel(t: ReturnType<typeof useI18n>['t'], breakpoint: PageBreakpoint): string {
+export function breakpointLabel(t: Translate, breakpoint: PageBreakpoint): string {
   return t(`coar.pageBuilder.breakpoint.${breakpoint}`, undefined, LABELS[breakpoint])
 }

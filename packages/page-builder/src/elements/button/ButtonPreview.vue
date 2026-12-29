@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from '@cocoar/vue-localization';
 import { computed } from 'vue';
 import { CoarButton } from '@cocoar/vue-ui';
 import type { ButtonNode } from '../../schema';
@@ -10,6 +11,8 @@ const props = defineProps<{
 }>();
 
 const sizeStyle = computed(() => leafSizeStyle(props.node.style));
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -19,6 +22,6 @@ const sizeStyle = computed(() => leafSizeStyle(props.node.style));
     :style="sizeStyle"
     disabled
   >
-    {{ props.node.props?.label || 'Button' }}
+    {{ props.node.props?.label || t('coar.pageBuilder.default.button', undefined, 'Button') }}
   </CoarButton>
 </template>

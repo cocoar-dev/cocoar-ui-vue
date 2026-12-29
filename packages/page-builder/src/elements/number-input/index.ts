@@ -11,7 +11,7 @@ export const numberInputElement = definePageElement<NumberInputNode['props']>({
     label: { key: 'coar.pageBuilder.type.numberInput', fallback: 'Number Input' },
     icon: 'hash',
     group: 'element',
-    defaults: () => ({ label: 'Number' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.number', undefined, 'Number') }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: NumberInputPreview,
   },

@@ -17,6 +17,7 @@ const GROUPS = {
   outline: 'Structure',
   canvas: 'Canvas',
   type: 'Elements',
+  default: 'Texts of a new element',
   props: 'Properties panel',
   quick: 'Properties panel: controls',
   option: 'Properties panel: choices',

@@ -11,11 +11,11 @@ export const radioGroupElement = definePageElement<RadioGroupNode['props']>({
     label: { key: 'coar.pageBuilder.type.radioGroup', fallback: 'Radio Group' },
     icon: 'rows',
     group: 'element',
-    defaults: () => ({
-      label: 'Choose one',
+    defaults: (t) => ({
+      label: t('coar.pageBuilder.default.radioGroup', undefined, 'Choose one'),
       options: [
-        { value: 'a', label: 'Option A' },
-        { value: 'b', label: 'Option B' },
+        { value: 'a', label: t('coar.pageBuilder.default.optionA', undefined, 'Option A') },
+        { value: 'b', label: t('coar.pageBuilder.default.optionB', undefined, 'Option B') },
       ],
     }),
     quickProperties: [quick.label, quick.options, quick.disabled, quick.required, quick.width],

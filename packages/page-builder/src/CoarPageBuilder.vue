@@ -159,6 +159,7 @@ const builder = usePageBuilder({
       },
   elements: mergedElements,
   config: configRef,
+  t,
 });
 const compositions = usePageCompositions({
   builder,

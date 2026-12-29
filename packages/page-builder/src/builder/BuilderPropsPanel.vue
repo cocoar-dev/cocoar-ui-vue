@@ -499,7 +499,7 @@ function bindField(name: string | null) {
   const field = contractFields.value?.find((f) => f.name === name);
   if (field) {
     // Take the contract label along — but never overwrite an author's label.
-    const defaults = def.value?.builder?.defaults() as Record<string, unknown> | undefined;
+    const defaults = def.value?.builder?.defaults(t) as Record<string, unknown> | undefined;
     const currentLabel = (fieldNode.value?.props as Record<string, unknown> | undefined)?.label;
     if (
       field.label && defaults && 'label' in defaults &&
