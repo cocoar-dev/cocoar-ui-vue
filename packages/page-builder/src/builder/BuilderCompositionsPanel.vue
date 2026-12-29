@@ -26,9 +26,7 @@ const selectedLabel = computed(() => {
 })
 
 const insertLabel = computed(() => {
-  const target = compositions.insertTarget.value
-  if (!target) return t('coar.pageBuilder.compositions.selectFirst', undefined, 'Select a node first')
-  return target.index === undefined ? t('coar.pageBuilder.compositions.insertChild', undefined, 'Insert as child') : t('coar.pageBuilder.compositions.insertAfter', undefined, 'Insert after selection')
+  return builder.insertTarget.value.index === undefined ? t('coar.pageBuilder.compositions.insertChild', undefined, 'Insert as child') : t('coar.pageBuilder.compositions.insertAfter', undefined, 'Insert after selection')
 })
 
 async function createComposition() {
@@ -107,7 +105,7 @@ function selectedVersion(id: string, latest: string): string {
             <option v-for="version in summary.versions" :key="version" :value="version">{{ version }}</option>
           </select>
         </label>
-        <CoarButton size="s" variant="secondary" :disabled="!compositions.insertTarget.value || compositions.busy.value" @click="compositions.insert(summary.id, selectedVersion(summary.id, summary.latestVersion))">{{ t('coar.pageBuilder.chrome.insert', undefined, 'Insert') }}</CoarButton>
+        <CoarButton size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.insert(summary.id, selectedVersion(summary.id, summary.latestVersion))">{{ t('coar.pageBuilder.chrome.insert', undefined, 'Insert') }}</CoarButton>
       </article>
     </section>
   </div>

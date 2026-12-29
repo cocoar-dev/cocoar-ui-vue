@@ -159,6 +159,18 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
     } as PageNode;
   }
 
+  /**
+   * Where something new goes without a drop position: into the selected
+   * container, after any other selected element, or at the end of the page.
+   */
+  const insertTarget = computed<{ path: NodePath; index?: number }>(() => {
+    const selected = selectedPath.value;
+    const node = selected && getNodeAt(schema.value, selected)?.node;
+    if (!selected || !node) return { path: [] };
+    if ('children' in node && Array.isArray(node.children)) return { path: selected };
+    return { path: selected.slice(0, -1), index: selected[selected.length - 1] + 1 };
+  });
+
   function addChild(parentPath: NodePath, type: string, atIndex?: number, bind?: FieldBinding) {
     const parent = getNodeAt(schema.value, parentPath);
     if (!parent) return;
@@ -339,6 +351,7 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
     canRedo,
     select,
     selectNode,
+    insertTarget,
     addChild,
     insertNode,
     replaceAt,

@@ -133,4 +133,32 @@ test.describe('PageBuilder element code authoring', () => {
     const passwordLabel = builder.getByRole('row').filter({ hasText: 'page.password.label' })
     await expect(passwordLabel.getByRole('textbox')).toHaveValue('Quick password')
   })
+
+  test('adds an element by click and by keyboard, and nothing when a drag ends where it began', async ({ page }) => {
+    await page.goto('/page-builder')
+    const builder = page.locator('.pb-builder').first()
+    await openBuilderTool(builder, 'Insert elements')
+    const card = builder.locator('[data-palette-group="elements"] .pb-library__item', { hasText: 'Divider' })
+    const nodes = builder.locator('.canvas-node')
+    const before = await nodes.count()
+
+    await card.click()
+    await expect(nodes).toHaveCount(before + 1)
+    await card.press('Enter')
+    await expect(nodes).toHaveCount(before + 2)
+
+    const box = (await card.boundingBox())!
+    await page.mouse.move(box.x + 20, box.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 60, box.y + 12, { steps: 4 })
+    await expect(card).toHaveClass(/--dragging/)
+    await page.mouse.move(box.x + 22, box.y + 10, { steps: 4 })
+    await page.mouse.up()
+    await expect(card).not.toHaveClass(/--dragging/)
+    await expect(nodes).toHaveCount(before + 2)
+
+    // The next click counts again.
+    await card.click()
+    await expect(nodes).toHaveCount(before + 3)
+  })
 })
