@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { CoarButton, CoarFormField, CoarIcon, CoarSelect, CoarTextInput, type CoarSelectOption } from '@cocoar/vue-ui'
 import type { ElementNode, PageNode, PageRootNode, PageTranslations } from '../schema'
 import { BUILDER_API, BUILDER_CONFIG, BUILDER_LOCALE } from './builderContext'
 import { defaultPageLocale, isTranslationBinding } from '../translations'
 import { readElementQuickProperties } from '../pageCode'
+
+const { t } = useI18n()
 
 const props = defineProps<{ focusKey?: string }>()
 const builder = inject(BUILDER_API)!
@@ -112,12 +115,13 @@ function removeTranslationKey(key: string) {
   <div class="pb-translations">
     <header class="pb-translations__header">
       <div>
-        <h3>Translations</h3>
-        <p>Page-owned text is stored once by key. Element properties only reference these keys.</p>
+        <h3>{{ t('coar.pageBuilder.chrome.tabTranslations', undefined, 'Translations') }}</h3>
+        <p>{{ t('coar.pageBuilder.translations.intro', undefined, 'Page-owned text is stored once by key. Element properties only reference these keys.') }}</p>
       </div>
-      <CoarFormField label="Editing language" class="pb-translations__locale">
+      <CoarFormField :label="t('coar.pageBuilder.translations.language', undefined, 'Editing language')" class="pb-translations__locale">
         <CoarSelect
           size="s"
+          :placeholder="t('coar.pageBuilder.placeholder.select', undefined, 'Select an option...')"
           :model-value="activeLocale"
           :options="localeOptions"
           sort-options="none"
@@ -127,11 +131,11 @@ function removeTranslationKey(key: string) {
     </header>
 
     <div class="pb-translations__toolbar">
-      <CoarTextInput v-model="search" size="s" placeholder="Search translation keys…" />
+      <CoarTextInput v-model="search" size="s" :placeholder="t('coar.pageBuilder.translations.search', undefined, 'Search translation keys…')" />
       <div class="pb-translations__add">
         <CoarTextInput v-model="newKey" size="s" placeholder="page.element.property" @keydown.enter="addTranslationKey" />
         <CoarButton size="s" variant="secondary" :disabled="!newKey.trim()" @click="addTranslationKey">
-          Add key
+          {{ t('coar.pageBuilder.translations.addKey', undefined, 'Add key') }}
         </CoarButton>
       </div>
     </div>
@@ -140,10 +144,10 @@ function removeTranslationKey(key: string) {
       <table class="pb-translations__table">
         <thead>
           <tr>
-            <th>Key</th>
+            <th>{{ t('coar.pageBuilder.translations.key', undefined, 'Key') }}</th>
             <th v-for="locale in locales" :key="locale.id">{{ locale.label }}</th>
-            <th>Usage</th>
-            <th><span class="pb-translations__sr-only">Actions</span></th>
+            <th>{{ t('coar.pageBuilder.translations.usage', undefined, 'Usage') }}</th>
+            <th><span class="pb-translations__sr-only">{{ t('coar.pageBuilder.translations.actions', undefined, 'Actions') }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -153,23 +157,23 @@ function removeTranslationKey(key: string) {
               <CoarTextInput
                 size="s"
                 :model-value="translations[locale.id]?.[key] ?? ''"
-                :placeholder="locale.id === config?.defaultLocale ? 'Required' : 'Missing translation'"
+                :placeholder="locale.id === config?.defaultLocale ? t('coar.pageBuilder.translations.required', undefined, 'Required') : t('coar.pageBuilder.translations.missing', undefined, 'Missing translation')"
                 @update:model-value="(value) => updateMessage(locale.id, key, value)"
               />
             </td>
             <td>
               <span v-if="usages.get(key)" class="pb-translations__usage">{{ usages.get(key) }}</span>
-              <span v-else class="pb-translations__unused" title="No element currently references this key">Unused</span>
+              <span v-else class="pb-translations__unused" :title="t('coar.pageBuilder.translations.unusedHint', undefined, 'No element currently references this key')">{{ t('coar.pageBuilder.translations.unused', undefined, 'Unused') }}</span>
             </td>
             <td class="pb-translations__actions">
               <button
                 type="button"
                 class="pb-translations__delete"
                 :disabled="(usages.get(key) ?? 0) > 0"
-                :title="usages.get(key) ? `Used by ${usages.get(key)} property reference(s)` : 'Delete unused key'"
+                :title="usages.get(key) ? t('coar.pageBuilder.translations.usedBy', { count: usages.get(key) }, 'Used by {count} property reference(s)') : t('coar.pageBuilder.translations.deleteHint', undefined, 'Delete unused key')"
                 @click="removeTranslationKey(key)"
               >
-                Delete
+                {{ t('coar.pageBuilder.common.delete', undefined, 'Delete') }}
               </button>
             </td>
           </tr>
@@ -178,8 +182,8 @@ function removeTranslationKey(key: string) {
     </div>
     <div v-else class="pb-translations__empty">
       <CoarIcon name="globe" size="l" />
-      <strong>{{ search ? 'No matching translation keys' : 'No page translations yet' }}</strong>
-      <span>Editing a localizable Quick Property creates its stable key automatically.</span>
+      <strong>{{ search ? t('coar.pageBuilder.translations.noMatch', undefined, 'No matching translation keys') : t('coar.pageBuilder.translations.empty', undefined, 'No page translations yet') }}</strong>
+      <span>{{ t('coar.pageBuilder.translations.emptyHint', undefined, 'Editing a localizable Quick Property creates its stable key automatically.') }}</span>
     </div>
   </div>
 </template>

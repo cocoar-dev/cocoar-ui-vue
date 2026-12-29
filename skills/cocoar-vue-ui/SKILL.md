@@ -256,6 +256,7 @@ of each other.
 - [Authoring contract](references/components/page-builder/authoring-contract.md) — Page Builder authoring contract — the inventory of every renderer capability, the authoring surface that writes it, and which gaps are named exceptions versus open.
 - [Custom elements](references/components/page-builder/custom-elements.md) — Registering consumer element types via PageElementDefinition: props-bag wire format, runtime renderer with usePageElement, plus palette, preview and inspector integration.
 - [IDP integration](references/components/page-builder/idp-integration.md) — Integrate Page Builder 2.20 into an identity provider with isolated SES Worker sessions, host-owned capabilities, versioned documents and server-authoritative publication.
+- [Translation keys](references/components/page-builder/translation-keys.md) — Page Builder translation keys — every text of the Builder and the renderer, with its key under coar.pageBuilder and its English default.
 
 ### Document Viewer (@cocoar/vue-document-viewer)
 

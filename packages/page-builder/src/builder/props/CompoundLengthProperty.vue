@@ -89,7 +89,7 @@ const detailSummary = computed(() => {
     const current = sides.value;
     if (!current) return '';
     const distinct = new Set([current.top, current.right, current.bottom, current.left]);
-    return distinct.size > 1 ? 'per side' : '';
+    return distinct.size > 1 ? t('coar.pageBuilder.quick.perSide', undefined, 'per side') : '';
   }
   const pieces: string[] = [];
   for (const part of detailParts.value) {
@@ -100,7 +100,7 @@ const detailSummary = computed(() => {
 });
 
 const primaryPlaceholder = computed(() =>
-  isSides.value ? 'all sides' : primaryPart.value?.placeholder,
+  isSides.value ? t('coar.pageBuilder.quick.allSides', undefined, 'all sides') : primaryPart.value?.placeholder,
 );
 </script>
 
@@ -123,7 +123,7 @@ const primaryPlaceholder = computed(() =>
         class="pb-compound__toggle"
         :class="{ 'pb-compound__toggle--marked': !!detailSummary }"
         :aria-expanded="expanded"
-        :title="expanded ? `Hide ${label} details` : `Show ${label} details`"
+        :title="expanded ? t('coar.pageBuilder.quick.hideDetails', { label }, 'Hide {label} details') : t('coar.pageBuilder.quick.showDetails', { label }, 'Show {label} details')"
         @click="expanded = !expanded"
       >
         <CoarIcon :name="expanded ? 'chevron-up' : 'chevron-down'" size="xs" />
@@ -135,7 +135,7 @@ const primaryPlaceholder = computed(() =>
 
     <div v-if="expanded" class="pb-compound__details">
       <p v-if="unsplittable" class="pb-compound__note">
-        This value cannot be split into sides — edit it above as a whole.
+        {{ t('coar.pageBuilder.quick.unsplittable', undefined, 'This value cannot be split into sides — edit it above as a whole.') }}
       </p>
       <template v-else>
         <div v-for="part in detailParts" :key="part.key" class="pb-compound__detail">
@@ -150,7 +150,7 @@ const primaryPlaceholder = computed(() =>
         </div>
       </template>
       <button v-if="assigned" type="button" class="pb-compound__reset" @click="onReset">
-        Reset {{ label.toLowerCase() }}
+        {{ t('coar.pageBuilder.quick.reset', undefined, 'Reset') }}
       </button>
     </div>
   </div>
@@ -166,7 +166,7 @@ const primaryPlaceholder = computed(() =>
 
 .pb-compound__row {
   display: grid;
-  grid-template-columns: minmax(0, 84px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(84px, min-content) minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -175,7 +175,6 @@ const primaryPlaceholder = computed(() =>
   font-size: var(--coar-page-builder-label-font-size, 12px);
   line-height: 1.3;
   color: var(--coar-text-neutral-secondary, #5a5a60);
-  overflow-wrap: anywhere;
 }
 
 .pb-compound__input { min-width: 0; }
@@ -235,7 +234,7 @@ const primaryPlaceholder = computed(() =>
 
 .pb-compound__detail {
   display: grid;
-  grid-template-columns: minmax(0, 64px) minmax(0, 1fr);
+  grid-template-columns: minmax(64px, min-content) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -243,7 +242,6 @@ const primaryPlaceholder = computed(() =>
 .pb-compound__detail-label {
   font-size: var(--coar-page-builder-meta-font-size, 11px);
   color: var(--coar-text-neutral-tertiary, #8a8a90);
-  overflow-wrap: anywhere;
 }
 
 .pb-compound__note {

@@ -36,6 +36,7 @@ import {
   checkDevicePages,
   devicesText,
 } from './devices.mjs';
+import { syncPageBuilderTexts } from './page-builder-texts.mjs';
 import { headingTitle } from './titles.mjs';
 
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,6 +46,12 @@ const skillDir = path.join(repoDir, 'skills', skillName);
 const headerFile = path.join(docsDir, 'skill', 'SKILL.header.md');
 const docsBaseUrl = 'https://docs.cocoar.dev/cocoar-ui-vue';
 const check = process.argv.includes('--check');
+
+// The one page that is generated itself.
+if (!syncPageBuilderTexts({ check })) {
+  console.error('sync-skill: components/page-builder/translation-keys.md is out of date — run `pnpm skill:sync`');
+  process.exit(1);
+}
 
 // --- Collect the pages ---
 

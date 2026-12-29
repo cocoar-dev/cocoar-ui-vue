@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, inject, reactive, ref } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { CoarButton, CoarIcon, CoarTextInput } from '@cocoar/vue-ui'
 import { BUILDER_API, BUILDER_COMPOSITIONS } from './builderContext'
+
+const { t } = useI18n()
 
 defineOptions({ name: 'BuilderCompositionsPanel' })
 
@@ -17,18 +20,19 @@ const canCreate = computed(() => {
 
 const selectedLabel = computed(() => {
   const node = builder.selectedNode.value
-  if (!node) return 'Nothing selected'
-  if (node.type === 'page') return 'Page root'
+  if (!node) return t('coar.pageBuilder.compositions.nothingSelected', undefined, 'Nothing selected')
+  if (node.type === 'page') return t('coar.pageBuilder.code.pageRoot', undefined, 'Page Root')
   return (node as { name?: string }).name ?? node.type
 })
 
 const insertLabel = computed(() => {
   const target = compositions.insertTarget.value
-  if (!target) return 'Select a node first'
-  return target.index === undefined ? 'Insert as child' : 'Insert after selection'
+  if (!target) return t('coar.pageBuilder.compositions.selectFirst', undefined, 'Select a node first')
+  return target.index === undefined ? t('coar.pageBuilder.compositions.insertChild', undefined, 'Insert as child') : t('coar.pageBuilder.compositions.insertAfter', undefined, 'Insert after selection')
 })
 
 async function createComposition() {
+  if (!newName.value.trim()) return
   if (await compositions.createFromSelection(newName.value)) newName.value = ''
 }
 
@@ -41,10 +45,10 @@ function selectedVersion(id: string, latest: string): string {
   <div class="pb-compositions">
     <header class="pb-compositions__header">
       <div>
-        <h3>Reusable compositions</h3>
-        <p>Store any selected subtree once and reuse a versioned, linked instance on other pages.</p>
+        <h3>{{ t('coar.pageBuilder.compositions.title', undefined, 'Reusable compositions') }}</h3>
+        <p>{{ t('coar.pageBuilder.compositions.intro', undefined, 'Store any selected subtree once and reuse a versioned, linked instance on other pages.') }}</p>
       </div>
-      <CoarButton size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.reload()">Refresh</CoarButton>
+      <CoarButton size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.reload()">{{ t('coar.pageBuilder.compositions.refresh', undefined, 'Refresh') }}</CoarButton>
     </header>
 
     <p v-if="compositions.error.value" class="pb-compositions__error" role="alert">{{ compositions.error.value }}</p>
@@ -52,58 +56,58 @@ function selectedVersion(id: string, latest: string): string {
     <section v-if="compositions.selectedLink.value" class="pb-compositions__section pb-compositions__linked">
       <div class="pb-compositions__section-heading">
         <div>
-          <span class="pb-compositions__eyebrow">Linked selection</span>
+          <span class="pb-compositions__eyebrow">{{ t('coar.pageBuilder.compositions.linked', undefined, 'Linked selection') }}</span>
           <h4>{{ compositions.selectedLink.value.reference.id }}@{{ compositions.selectedLink.value.reference.version }}</h4>
         </div>
         <CoarIcon name="copy" size="m" />
       </div>
-      <p v-if="compositions.management.value === 'inline'">The selected node is inside this composition instance. Local edits remain on this page until you publish a new version.</p>
-      <p v-else>This page uses an immutable composition version. Update it explicitly or detach it for page-local changes.</p>
+      <p v-if="compositions.management.value === 'inline'">{{ t('coar.pageBuilder.compositions.inlineHint', undefined, 'The selected node is inside this composition instance. Local edits remain on this page until you publish a new version.') }}</p>
+      <p v-else>{{ t('coar.pageBuilder.compositions.externalHint', undefined, 'This page uses an immutable composition version. Update it explicitly or detach it for page-local changes.') }}</p>
       <div class="pb-compositions__actions">
         <CoarButton size="s" :disabled="compositions.busy.value || compositions.selectedIsLatest.value" @click="compositions.update()">
-          {{ compositions.selectedIsLatest.value ? 'Up to date' : 'Update to latest' }}
+          {{ compositions.selectedIsLatest.value ? t('coar.pageBuilder.compositions.upToDate', undefined, 'Up to date') : t('coar.pageBuilder.compositions.update', undefined, 'Update to latest') }}
         </CoarButton>
-        <CoarButton v-if="compositions.management.value === 'inline'" size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.publish()">Publish new version</CoarButton>
-        <CoarButton size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.detach()">Detach</CoarButton>
+        <CoarButton v-if="compositions.management.value === 'inline'" size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.publish()">{{ t('coar.pageBuilder.compositions.publish', undefined, 'Publish new version') }}</CoarButton>
+        <CoarButton size="s" variant="secondary" :disabled="compositions.busy.value" @click="compositions.detach()">{{ t('coar.pageBuilder.compositions.detach', undefined, 'Detach') }}</CoarButton>
       </div>
     </section>
 
     <section v-if="compositions.issues.value.length" class="pb-compositions__section pb-compositions__issues" role="alert">
-      <span class="pb-compositions__eyebrow">Reference problems</span>
+      <span class="pb-compositions__eyebrow">{{ t('coar.pageBuilder.compositions.problems', undefined, 'Reference problems') }}</span>
       <p v-for="issue in compositions.issues.value" :key="issue.message">{{ issue.message }}</p>
     </section>
 
     <section v-if="compositions.management.value === 'inline'" class="pb-compositions__section">
-      <span class="pb-compositions__eyebrow">Create from selected subtree</span>
+      <span class="pb-compositions__eyebrow">{{ t('coar.pageBuilder.compositions.create', undefined, 'Create from selected subtree') }}</span>
       <h4>{{ selectedLabel }}</h4>
       <div class="pb-compositions__create">
-        <CoarTextInput size="s" :model-value="newName" placeholder="e.g. Brand panel" :disabled="!canCreate || compositions.busy.value" @update:model-value="(value) => newName = value" @keydown.enter="createComposition" />
-        <CoarButton size="s" :disabled="!canCreate || !newName.trim() || compositions.busy.value" @click="createComposition">Save composition</CoarButton>
+        <CoarTextInput size="s" :model-value="newName" :placeholder="t('coar.pageBuilder.compositions.namePlaceholder', undefined, 'e.g. Brand panel')" :disabled="!canCreate || compositions.busy.value" @update:model-value="(value) => newName = value" @keydown.enter="createComposition" />
+        <CoarButton size="s" :disabled="!canCreate || !newName.trim() || compositions.busy.value" @click="createComposition">{{ t('coar.pageBuilder.compositions.save', undefined, 'Save composition') }}</CoarButton>
       </div>
-      <p v-if="!canCreate" class="pb-compositions__hint">Select any element or container below the page root.</p>
+      <p v-if="!canCreate" class="pb-compositions__hint">{{ t('coar.pageBuilder.compositions.createHint', undefined, 'Select any element or container below the page root.') }}</p>
     </section>
 
     <section class="pb-compositions__section pb-compositions__library">
       <div class="pb-compositions__section-heading">
         <div>
-          <span class="pb-compositions__eyebrow">Library</span>
-          <h4>{{ compositions.summaries.value.length }} compositions</h4>
+          <span class="pb-compositions__eyebrow">{{ t('coar.pageBuilder.compositions.library', undefined, 'Library') }}</span>
+          <h4>{{ t('coar.pageBuilder.compositions.count', { count: compositions.summaries.value.length }, '{count} compositions') }}</h4>
         </div>
         <span class="pb-compositions__target">{{ insertLabel }}</span>
       </div>
-      <p v-if="compositions.summaries.value.length === 0" class="pb-compositions__empty">The host repository is empty. Save the selected subtree above to create the first reusable composition.</p>
+      <p v-if="compositions.summaries.value.length === 0" class="pb-compositions__empty">{{ t('coar.pageBuilder.compositions.empty', undefined, 'The host repository is empty. Save the selected subtree above to create the first reusable composition.') }}</p>
       <article v-for="summary in compositions.summaries.value" :key="summary.id" class="pb-compositions__item">
         <div class="pb-compositions__item-copy">
           <strong>{{ summary.name }}</strong>
           <code>{{ summary.id }}</code>
         </div>
         <label v-if="summary.versions?.length" class="pb-compositions__version">
-          Version
+          {{ t('coar.pageBuilder.compositions.version', undefined, 'Version') }}
           <select :value="selectedVersion(summary.id, summary.latestVersion)" @change="selectedVersions[summary.id] = ($event.target as HTMLSelectElement).value">
             <option v-for="version in summary.versions" :key="version" :value="version">{{ version }}</option>
           </select>
         </label>
-        <CoarButton size="s" variant="secondary" :disabled="!compositions.insertTarget.value || compositions.busy.value" @click="compositions.insert(summary.id, selectedVersion(summary.id, summary.latestVersion))">Insert</CoarButton>
+        <CoarButton size="s" variant="secondary" :disabled="!compositions.insertTarget.value || compositions.busy.value" @click="compositions.insert(summary.id, selectedVersion(summary.id, summary.latestVersion))">{{ t('coar.pageBuilder.chrome.insert', undefined, 'Insert') }}</CoarButton>
       </article>
     </section>
   </div>

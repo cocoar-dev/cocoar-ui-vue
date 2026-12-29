@@ -8,6 +8,7 @@ import { BUILDER_API, BUILDER_CONFIG, BUILDER_FINDINGS, BUILDER_PAGE_CODE_VALUES
 import { applyPageCodeValues } from '../pageCode';
 import { useMergedElements } from '../elements/useMergedElements';
 import { useBuilderDnd } from './useBuilderDnd';
+import { findingText } from './findingTexts';
 import type { NodePath } from './operations';
 import { compositionReference } from '../compositions';
 
@@ -95,7 +96,7 @@ const issueSeverity = computed<'error' | 'warning' | null>(() => {
   return null;
 });
 const issueTitle = computed(() =>
-  nodeFindings.value.map((i) => `• ${i.message}`).join('\n'),
+  nodeFindings.value.map((i) => `• ${findingText(t, i)}`).join('\n'),
 );
 
 const isRoot = computed(() => props.path.length === 0);
@@ -250,7 +251,7 @@ function canMoveDown(): boolean {
       <span class="pb-tree-label">
         <span class="pb-tree-label-text">{{ nodeLabel }}</span>
         <span v-if="nodeSubLabel" class="pb-tree-label-key">{{ nodeSubLabel }}</span>
-        <span v-if="compositionLink" class="pb-tree-composition" :title="`Linked composition ${compositionLink.id}@${compositionLink.version}`">
+        <span v-if="compositionLink" class="pb-tree-composition" :title="t('coar.pageBuilder.outline.linkedComposition', { id: compositionLink.id, version: compositionLink.version }, 'Linked composition {id}@{version}')">
           {{ compositionLink.id }}@{{ compositionLink.version }}
         </span>
       </span>

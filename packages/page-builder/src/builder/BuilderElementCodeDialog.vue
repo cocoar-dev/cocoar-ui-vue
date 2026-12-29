@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from '@cocoar/vue-localization'
 import { CoarButton } from '@cocoar/vue-ui'
 import { CoarScriptEditor, type CoarScriptEditorExtraLib } from '@cocoar/vue-script-editor'
 import { constrainElementCode, constrainPageStateCode } from '../pageCode'
 import type { ElementNode, PageConfig, PageNode } from '../schema'
 import { elementCodePreamble, elementCodeTypeLibrary } from './pageCodeAuthoring'
+import { InlineCode } from './inlineCode'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   schema: PageNode
@@ -27,8 +31,8 @@ const libs = computed(() => [
 <template>
   <div class="pb-element-code-dialog">
     <div class="pb-element-code-dialog__meta">
-      <div><span>Element</span><strong>{{ node.name }} · {{ node.type }}</strong></div>
-      <div><span>Mutable target</span><code>element</code></div>
+      <div><span>{{ t('coar.pageBuilder.props.elementType', undefined, 'Element') }}</span><strong>{{ node.name }} · {{ node.type }}</strong></div>
+      <div><span>{{ t('coar.pageBuilder.code.target', undefined, 'Mutable target') }}</span><code>element</code></div>
     </div>
     <div class="pb-element-code-dialog__editor">
       <CoarScriptEditor
@@ -42,14 +46,11 @@ const libs = computed(() => [
       />
     </div>
     <p class="pb-element-code-dialog__hint">
-      Locked lines belong to the PageBuilder and cannot be renamed or deleted. Edit only the
-      <code>compute</code> and <code>click</code> bodies between them. Configuration and runtime
-      inputs are separated: <code>element.*</code> is only this element, shared inputs live on
-      <code>page.*</code>, and the event payload lives on <code>action.payload</code>.
+      <InlineCode :text="t('coar.pageBuilder.code.elementHint', undefined, 'Locked lines belong to the PageBuilder and cannot be renamed or deleted. Edit only the `compute` and `click` bodies between them. Configuration and runtime inputs are separated: `element.*` is only this element, shared inputs live on `page.*`, and the event payload lives on `action.payload`.')" />
     </p>
     <footer>
-      <CoarButton variant="secondary" @click="close()">Cancel</CoarButton>
-      <CoarButton @click="close(draft)">Apply element code</CoarButton>
+      <CoarButton variant="secondary" @click="close()">{{ t('coar.pageBuilder.common.cancel', undefined, 'Cancel') }}</CoarButton>
+      <CoarButton @click="close(draft)">{{ t('coar.pageBuilder.code.applyElement', undefined, 'Apply element code') }}</CoarButton>
     </footer>
   </div>
 </template>
