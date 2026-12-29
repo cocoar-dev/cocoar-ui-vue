@@ -143,6 +143,19 @@ describe('usePageBuilder.addChild', () => {
   });
 });
 
+describe('usePageBuilder.insertTarget', () => {
+  it.each([
+    ['at the end of the page when the page is selected', [], { path: [] }],
+    ['at the end of the page when nothing is selected', null, { path: [] }],
+    ['into a selected container', [1], { path: [1] }],
+    ['after any other selected element', [0], { path: [], index: 1 }],
+  ])('puts a new element %s', (_case, selected, target) => {
+    const builder = usePageBuilder({ initial: page([leaf('a'), stack('c'), leaf('b')]) });
+    builder.select(selected);
+    expect(builder.insertTarget.value).toEqual(target);
+  });
+});
+
 describe('usePageBuilder history', () => {
   it('addChild → undo → redo round-trips the tree', () => {
     const builder = usePageBuilder({ initial: page([]) });

@@ -328,7 +328,27 @@ export function createPointerDndEngine(dnd: PointerDndTarget): PointerDndEngine 
     return wrap;
   }
 
+  /**
+   * A click on a library entry adds it. The click the browser sends when a drag
+   * is let go over its own entry, or cancelled with Escape, must not.
+   */
+  function swallowClick() {
+    const stop = (event: Event) => {
+      event.stopPropagation();
+      done();
+    };
+    const done = () => {
+      window.removeEventListener('click', stop, true);
+      window.removeEventListener('pointerdown', done, true);
+      window.removeEventListener('keydown', done, true);
+    };
+    window.addEventListener('click', stop, true);
+    window.addEventListener('pointerdown', done, true);
+    window.addEventListener('keydown', done, true);
+  }
+
   function teardown(wasDragging: boolean) {
+    const fromLibrary = payload !== null && payload.kind !== 'move';
     if (pressTimer !== null) {
       clearTimeout(pressTimer);
       pressTimer = null;
@@ -350,6 +370,7 @@ export function createPointerDndEngine(dnd: PointerDndTarget): PointerDndEngine 
     phase = 'idle';
     pointerId = -1;
     if (wasDragging) dnd.endDrag();
+    if (wasDragging && fromLibrary) swallowClick();
     rootEl = null;
   }
 

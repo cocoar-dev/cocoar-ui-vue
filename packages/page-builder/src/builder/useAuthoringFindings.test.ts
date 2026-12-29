@@ -35,6 +35,20 @@ describe('useAuthoringFindings', () => {
     expect(issues).toEqual([]);
   });
 
+  it('warns about an input in a repeater, whose rows share one value, but not about its selection', () => {
+    const issues = validate(page([
+      { id: 'outside', type: 'text-input', name: 'outside', props: { label: 'A' } },
+      {
+        id: 'list', type: 'repeat', props: { contextPath: 'rows', keyPath: 'id', selection: { name: 'chosen', valuePath: 'id' } },
+        children: [{ id: 'box', type: 'stack', props: {}, children: [
+          { id: 'amount', type: 'number-input', name: 'amount', props: { label: 'B' } },
+          { id: 'choice', type: 'checkbox', name: '$selection', props: { label: 'C' } },
+        ] }],
+      },
+    ] as unknown as PageNode[]), { contextFields: [{ path: 'rows', type: 'array', itemFields: [{ path: 'id', type: 'string' }] }] });
+    expect(issues).toEqual([expect.objectContaining({ nodeId: 'amount', severity: 'warning', message: expect.stringContaining('the same value "amount"') })]);
+  });
+
   it('judges values set in the panel like authored ones', () => {
     const config: PageConfig = { availableActions: [{ id: 'go', label: 'Go' }] };
     const button = (elementCode?: string) => page([

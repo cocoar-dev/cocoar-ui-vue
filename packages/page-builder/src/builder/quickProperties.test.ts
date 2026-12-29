@@ -350,6 +350,18 @@ describe('Quick Properties — element content', () => {
     expect(await assigned()).toEqual(expected);
   });
 
+  it('names a data source as the host calls it, or by its path', async () => {
+    const contextFields: PageConfig['contextFields'] = [
+      { path: 'auth.externalProviders', label: 'Sign-in providers', type: 'array' },
+      { path: 'orders', type: 'array' },
+    ];
+    const { row } = await edit({ type: 'repeat', props: {}, children: [] }, { contextFields }, 'Data source');
+    expect(row.getComponent(CoarSelect).props('options')).toEqual([
+      { value: 'auth.externalProviders', label: 'Sign-in providers' },
+      { value: 'orders', label: 'orders' },
+    ]);
+  });
+
   it('writes the options of a choice element', async () => {
     const options = [{ value: 'a', label: 'A' }];
     const { row, assigned } = await edit({ type: 'select', props: { options } }, undefined, 'Options');
