@@ -150,11 +150,12 @@ const pageTranslations = computed(() => renderSchema.value.type === 'page'
 const hostTranslation = (locale: string, key: string): string | undefined =>
   localization?.i18nStore.getTranslation(locale, key);
 
+/** Whether the page itself shows an action error right now; if not, the banner does. */
 const hasSchemaFormErrorZone = computed(() => {
   let found = false;
   const walk = (node: PageNode) => {
-    if (found) return;
-    if (node.type === 'feedback' && (node as ElementNode).props?.kind === 'form-error') {
+    if (found || !isNodeAllowed(node) || !isNodeVisible(node)) return;
+    if (node.type === 'feedback' && ((node as ElementNode).props?.kind ?? 'form-error') === 'form-error') {
       found = true;
       return;
     }

@@ -571,6 +571,7 @@ const actions = {
 - Any other rejection shows the localized generic message (`coar.pageBuilder.formError.actionFailed`).
 - The same banner shows the `_form` key of an `onValidate` result — for form-level *validation* outcomes like "Invalid credentials" from a validation endpoint.
 - The banner clears on any field edit and at the start of every new trigger.
+- A page with a `feedback` element of the kind `form-error` shows the message there instead. While that element is hidden or not allowed, the banner takes over, so an error is never lost.
 
 The default banner renders above the page (a `CoarNote` with `role="alert"`). Two ways to take over the presentation:
 

@@ -77,6 +77,14 @@ describe('Page Code data boundary', () => {
     expect(values.actionIds).toEqual(['addItem'])
   })
 
+  it('keeps the documented form of a panel line, which servers read', () => {
+    const source = setElementQuickProperty(setElementQuickProperty(undefined, 'props.contextPath', 'auth.providers'), 'props.label', 'Größe: 5 %')
+    expect(source.split('\n').filter((line) => line.includes('@quick:') && line.includes('@value:'))).toEqual([
+      '    element.props.contextPath = "auth.providers"; // @locked @quick:props.contextPath @value:%22auth.providers%22',
+      '    element.props.label = "Größe: 5 %"; // @locked @quick:props.label @value:%22Gr%C3%B6%C3%9Fe%3A%205%20%25%22',
+    ])
+  })
+
   it('keeps the identity of everything code does not touch', () => {
     expect(applyPageCodeValues(schema)).toBe(schema)
     expect(applyPageCodeValues(schema, { nodes: {}, state: {}, actionIds: [] })).toBe(schema)

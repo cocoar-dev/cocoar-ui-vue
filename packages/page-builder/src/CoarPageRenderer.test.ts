@@ -1685,3 +1685,36 @@ describe('CoarPageRenderer — panel values in Element Code', () => {
     expect(wrapper.text()).toContain('Work email');
   });
 });
+
+describe('CoarPageRenderer — where an action error shows', () => {
+  const failing = { fail: async () => { throw new Error('Wrong password'); } };
+  const button = { id: 'b', type: 'button', name: 'send', props: { label: 'Send', action: 'fail' } };
+  const zone = (extra: Record<string, unknown> = {}) => ({ id: 'z', type: 'feedback', name: 'zone', props: { kind: 'form-error' }, ...extra });
+  const hiddenBox = (children: unknown[]) => ({
+    id: 'box', type: 'stack', name: 'box', props: {}, visibleWhen: { source: 'context', path: 'step', equals: 'other', operator: 'equals', value: 'other' }, children,
+  });
+
+  it.each([
+    ['without a zone', [button], undefined],
+    ['in the zone of the page', [zone(), button], undefined],
+    ['in a zone that relies on the default kind', [zone({ props: {} }), button], undefined],
+    ['when the zone sits in a hidden container', [hiddenBox([zone()]), button], undefined],
+    ['when the zone is hidden by its style', [zone({ style: { hidden: true } }), button], undefined],
+    ['when the host does not allow the zone', [zone(), button], ['button']],
+  ])('shows it once %s', async (_case, children, allowedElements) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const wrapper = mount(CoarPageRenderer, {
+      props: {
+        schema: { id: 'root', type: 'page', children } as unknown as PageNode,
+        config: { contextFields: [{ path: 'step', type: 'string' }], ...(allowedElements ? { allowedElements } : {}) },
+        runtimeContext: { step: 'credentials' },
+        actions: failing,
+      },
+    });
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.text().split('Wrong password')).toHaveLength(2);
+    vi.restoreAllMocks();
+  });
+});
