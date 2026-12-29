@@ -10,7 +10,7 @@ import {
   CoarButton,
   type CoarSelectOption,
 } from '@cocoar/vue-ui';
-import type { LocalizedValue, PageBreakpoint, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
+import type { LocalizedValue, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
 import { BUILDER_API, BUILDER_BREAKPOINT, BUILDER_COMPOSITIONS, BUILDER_CONFIG, BUILDER_LOCALE, BUILDER_LOGIC, BUILDER_FINDINGS } from './builderContext';
 import type { NodePath } from './operations';
 import { useMergedElements } from '../elements/useMergedElements';
@@ -130,38 +130,33 @@ function documentStyleValue(key: keyof NodeStyle): unknown {
   return styledNode.value ? resolveNodeStyle(styledNode.value, activeBreakpoint.value)[key] : undefined;
 }
 
-/**
- * True when the value on screen comes from a breakpoint override rather than
- * the base. Editing the field writes ONE assignment that applies everywhere,
- * so the author has to know the difference is there before flattening it.
- */
-function isBreakpointInherited(path: string): boolean {
-  if (!path.startsWith('style.')) return false;
-  const current = styledNode.value;
-  if (!current) return false;
-  const key = path.slice('style.'.length) as keyof NodeStyle;
-  return resolveNodeStyle(current, activeBreakpoint.value)[key] !== (current.style ?? {})[key];
-}
-
-const BREAKPOINT_LABELS: Readonly<Record<PageBreakpoint, string>> = {
-  compact: 'Compact',
+const OVERRIDE_CASCADE = ['phone', 'tablet', 'desktop'] as const;
+type OverrideBreakpoint = (typeof OVERRIDE_CASCADE)[number];
+const BREAKPOINT_LABELS: Readonly<Record<OverrideBreakpoint, string>> = {
   phone: 'Phone',
   tablet: 'Tablet',
   desktop: 'Desktop',
 };
-const OVERRIDE_CASCADE = ['phone', 'tablet', 'desktop'] as const;
 
-/** Which override the displayed value came from — the last one that wins. */
-function breakpointSourceLabel(path: string): string {
-  const current: Pick<PageNode, 'style' | 'responsive'> | null = pageNode.value ?? elementNode.value;
-  if (!current) return '';
+function breakpointLabel(breakpoint: OverrideBreakpoint): string {
+  return t(`coar.pageBuilder.breakpoint.${breakpoint}`, undefined, BREAKPOINT_LABELS[breakpoint]);
+}
+
+function overrideHint(breakpoint: OverrideBreakpoint): string {
+  return t(
+    'coar.pageBuilder.quick.overrideHint',
+    { size: breakpointLabel(breakpoint) },
+    'This value applies from the size {size} on. Editing changes it there; smaller screens keep theirs.',
+  );
+}
+
+/** The override the value on screen comes from, the last one that wins; undefined for the base. */
+function overrideSource(path: string): OverrideBreakpoint | undefined {
+  if (!path.startsWith('style.') || activeBreakpoint.value === 'compact') return undefined;
   const key = path.slice('style.'.length) as keyof NodeStyle;
-  let source: PageBreakpoint | undefined;
-  for (const breakpoint of OVERRIDE_CASCADE) {
-    if (current.responsive?.[breakpoint]?.[key] !== undefined) source = breakpoint;
-    if (breakpoint === activeBreakpoint.value) break;
-  }
-  return source ? BREAKPOINT_LABELS[source] : '';
+  return OVERRIDE_CASCADE
+    .slice(0, OVERRIDE_CASCADE.indexOf(activeBreakpoint.value) + 1)
+    .findLast((breakpoint) => node.value?.responsive?.[breakpoint]?.[key] !== undefined);
 }
 
 /** A document's binding of a prop; it wins over the value an assignment gives the prop. */
@@ -318,10 +313,6 @@ function resetQuickProperty(property: PageElementQuickProperty) {
   writeQuickAssignment(property.path, undefined);
 }
 
-function hasQuickProperty(property: PageElementQuickProperty): boolean {
-  return Object.prototype.hasOwnProperty.call(quickPropertyValues.value, property.path);
-}
-
 // ─── Compound (grouped length) properties ────────────────────────────────────
 
 /** Every path a compound owns, whether bundled or shorthand-backed. */
@@ -345,46 +336,66 @@ function writeStylePath(path: string, value: string) {
   writeQuickAssignment(path, value === '' ? '' : value);
 }
 
-/** The document's breakpoint overrides without `key`; undefined when none is left. */
-function responsiveWithout(node: PageNode, key: string): PageNode['responsive'] {
-  const next = Object.entries(node.responsive ?? {}).flatMap(([breakpoint, style]) => {
-    const rest = Object.entries(style ?? {}).filter(([name]) => name !== key);
-    return rest.length > 0 ? [[breakpoint, Object.fromEntries(rest)]] : [];
-  });
-  return next.length > 0 ? Object.fromEntries(next) as PageNode['responsive'] : undefined;
+/** The document's breakpoint overrides with one value set, or removed when undefined. */
+function responsiveWith(
+  responsive: PageNode['responsive'],
+  breakpoint: OverrideBreakpoint,
+  key: string,
+  value: unknown,
+): PageNode['responsive'] {
+  const { [breakpoint]: previous, ...others } = responsive ?? {};
+  const style: Record<string, unknown> = { ...previous, [key]: value };
+  if (value === undefined) delete style[key];
+  const next = Object.keys(style).length > 0 ? { ...others, [breakpoint]: style } : others;
+  return Object.keys(next).length > 0 ? next : undefined;
 }
 
 /**
- * Writes one assignment into the node's code. It takes the place of what would
- * win over it in the document, in the same step of the history: the breakpoint
- * overrides of a style, the binding of a prop.
+ * Sets the value on screen where it comes from. A breakpoint override of the
+ * document is edited in place, so the other screen sizes keep theirs. Anything
+ * else becomes an assignment in the node's code; it takes the place of a
+ * binding of the prop, which would win over it, in the same step of the history.
  */
 function writeQuickAssignment(path: string, value: unknown) {
   const current = node.value;
   if (!current) return;
-  const code = pageNode.value
-    ? { rootCode: setPageRootQuickProperty(pageNode.value.rootCode, path, value) }
-    : { elementCode: setElementQuickProperty(elementNode.value?.elementCode, path, value) };
-  const flatten = value !== undefined && path.startsWith('style.') && current.responsive;
+  const breakpoint = overrideSource(path);
+  if (breakpoint) {
+    patch({ responsive: responsiveWith(current.responsive, breakpoint, path.slice('style.'.length), value) });
+    return;
+  }
   const { [path.slice('props.'.length)]: bound, ...bindings } = elementNode.value?.bindings ?? {};
   const unbind = value !== undefined && path.startsWith('props.') && bound !== undefined;
   patch({
-    ...code,
-    ...(flatten ? { responsive: responsiveWithout(current, path.slice('style.'.length)) } : {}),
+    ...assignmentCode(path, value),
     ...(unbind ? { bindings: Object.keys(bindings).length > 0 ? bindings : undefined } : {}),
   } as Partial<PageNode>);
 }
 
+function assignmentCode(path: string, value: unknown): Partial<PageNode> {
+  return (pageNode.value
+    ? { rootCode: setPageRootQuickProperty(pageNode.value.rootCode, path, value) }
+    : { elementCode: setElementQuickProperty(elementNode.value?.elementCode, path, value) }) as Partial<PageNode>;
+}
+
+/** The overrides the values of a compound come from. */
+function compoundSources(compound: PageElementQuickCompound): OverrideBreakpoint[] {
+  const sources = new Set(compoundPaths(compound).map(overrideSource));
+  return OVERRIDE_CASCADE.filter((breakpoint) => sources.has(breakpoint));
+}
+
+/** Whether the value on screen is an assignment, which Reset can remove. */
+function isAssigned(path: string): boolean {
+  return Object.prototype.hasOwnProperty.call(quickPropertyValues.value, path) && !overrideSource(path);
+}
+
 function hasCompound(compound: PageElementQuickCompound): boolean {
-  return compoundPaths(compound).some(
-    (path) => Object.prototype.hasOwnProperty.call(quickPropertyValues.value, path),
-  );
+  return compoundPaths(compound).some(isAssigned);
 }
 
 function resetCompound(compound: PageElementQuickCompound) {
   for (const path of compoundPaths(compound)) {
-    if (!Object.prototype.hasOwnProperty.call(quickPropertyValues.value, path)) continue;
-    writeQuickAssignment(path, undefined);
+    if (isAssigned(path)) writeQuickAssignment(path, undefined);
   }
 }
 
@@ -666,7 +677,16 @@ v-if="elementNode"
           :write-path="writeStylePath"
           :write-shorthand="(v: string | undefined) => writeQuickAssignment(property.shorthand!, v)"
           :on-reset="() => resetCompound(property)"
-        />
+        >
+          <template v-if="compoundSources(property).length > 0" #source>
+            <span
+              v-for="source in compoundSources(property)"
+              :key="source"
+              class="pb-props__quick-from"
+              :title="overrideHint(source)"
+            >{{ breakpointLabel(source) }}</span>
+          </template>
+        </CompoundLengthProperty>
         <div
           v-else
           class="pb-props__quick-property"
@@ -733,13 +753,13 @@ v-if="elementNode"
               class="pb-props__quick-from"
               :title="t('coar.pageBuilder.quick.boundHint', undefined, 'The document binds this property to data. Editing replaces the binding.')"
             >{{ t('coar.pageBuilder.quick.bound', undefined, 'Bound') }}</span>
-            <!-- The value on screen came from an override, not the base. One
-                 edit here replaces both, so say where it came from. -->
+            <!-- The value on screen comes from an override, not the base: an
+                 edit applies from that screen size on. -->
             <span
-              v-if="isBreakpointInherited(property.path)"
+              v-if="overrideSource(property.path)"
               class="pb-props__quick-from"
-              :title="`From the ${breakpointSourceLabel(property.path)} override. Editing writes one value for every breakpoint.`"
-            >{{ breakpointSourceLabel(property.path) }}</span>
+              :title="overrideHint(overrideSource(property.path)!)"
+            >{{ breakpointLabel(overrideSource(property.path)!) }}</span>
             <button
               v-if="property.valueKind === 'localized-text' && quickTranslationBinding(property)"
               type="button"
@@ -752,7 +772,7 @@ v-if="elementNode"
             </button>
           </div>
           <button
-            v-if="hasQuickProperty(property)"
+            v-if="isAssigned(property.path)"
             type="button"
             class="pb-props__quick-reset"
             :title="`Remove ${quickPropertyLabel(property)} assignment`"

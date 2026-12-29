@@ -483,23 +483,34 @@ function isEditableTarget(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
+/** Whether Ctrl+Z means the typed text here; a checkbox or a select has none to undo. */
+function hasTextUndo(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el) return false;
+  if (el.tagName === 'INPUT') {
+    const input = el as HTMLInputElement;
+    return !input.readOnly && !['checkbox', 'radio', 'range', 'color', 'file', 'button', 'submit', 'reset'].includes(input.type);
+  }
+  return el.tagName === 'TEXTAREA' || el.isContentEditable;
+}
+
 /**
  * The listener is window-level (shortcuts must work right after a canvas
  * interaction), but strictly CONTAINED: it only acts while focus is inside
- * this builder instance, and never inside editable targets — those keep their
- * native text undo/delete (incl. the JSON tab's textarea and host-app inputs).
+ * this builder instance. Text fields keep their native undo, and no form
+ * control ever deletes the node (incl. the JSON tab's textarea).
  */
 function onKeyDown(e: KeyboardEvent) {
   if (!rootRef.value?.contains(document.activeElement)) return;
-  if (isEditableTarget(e.target)) return;
   const meta = e.ctrlKey || e.metaKey;
+  if (meta && hasTextUndo(e.target)) return;
   if (meta && (e.key === 'z' || e.key === 'Z')) {
     e.preventDefault();
     if (e.shiftKey) builder.redo(); else builder.undo();
     return;
   }
   if (meta && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); builder.redo(); return; }
-  if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+  if ((e.key !== 'Delete' && e.key !== 'Backspace') || isEditableTarget(e.target)) return;
   const sel = builder.selectedPath.value;
   if (!sel || sel.length === 0) return;
   e.preventDefault();

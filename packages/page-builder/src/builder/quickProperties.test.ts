@@ -85,7 +85,7 @@ describe('Quick Properties — responsive resolution', () => {
     expect(value()).toBe('100%');
   });
 
-  it('marks a value that came from an override, so flattening it is a choice', async () => {
+  it('marks a value that comes from an override', async () => {
     const wrapper = mountBuilder(RESPONSIVE_HEADING);
     await nextTick();
     await selectLastNode(wrapper);
@@ -116,7 +116,8 @@ describe('Quick Properties — responsive resolution', () => {
     expect(row.find('.pb-props__quick-from').exists()).toBe(false);
   });
 
-  it('shows the override that wins over an assignment in an older document, and replaces it on edit', async () => {
+  it('shows the override that wins over an assignment, and edits it in place', async () => {
+    const code = setElementQuickProperty(DEFAULT_ELEMENT_CODE, 'style.hidden', true);
     const wrapper = mountBuilder({
       id: 'r',
       type: 'page',
@@ -127,7 +128,7 @@ describe('Quick Properties — responsive resolution', () => {
         props: { text: 'Hello', level: 2 },
         style: { hidden: true },
         responsive: { desktop: { hidden: false } },
-        elementCode: setElementQuickProperty(DEFAULT_ELEMENT_CODE, 'style.hidden', true),
+        elementCode: code,
       }],
     } as unknown as PageNode);
     await nextTick();
@@ -135,38 +136,106 @@ describe('Quick Properties — responsive resolution', () => {
 
     const row = () => quickRow(wrapper, 'Hidden')!;
     const box = () => row().get('input[type="checkbox"]');
+    const node = () => (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
     expect((box().element as HTMLInputElement).checked).toBe(false);
     expect(row().find('.pb-props__quick-from').text()).toBe('Desktop');
+    // Reset removes the assignment, which is not what shows here.
+    expect(row().find('.pb-props__quick-reset').exists()).toBe(false);
 
     await box().setValue(true);
     await nextTick();
     expect((box().element as HTMLInputElement).checked).toBe(true);
-    expect(row().find('.pb-props__quick-from').exists()).toBe(false);
-    expect((wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!.responsive).toBeUndefined();
+    expect(node().responsive).toEqual({ desktop: { hidden: true } });
+    expect(node().elementCode).toBe(code);
   });
 });
 
-describe('Quick Properties — one value for every breakpoint', () => {
-  it('replaces only the overrides of the edited property, in one history step', async () => {
-    const wrapper = mountBuilder({
-      id: 'r', type: 'page', children: [{
-        id: 'h', type: 'heading', name: 'title', props: { text: 'Hello', level: 2 },
-        responsive: { tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } },
-      }],
-    } as unknown as PageNode);
+describe('Quick Properties — a value per screen size', () => {
+  const width = (responsive: ElementNode['responsive'], type = 'heading'): PageNode => ({
+    id: 'r', type: 'page', children: [{ id: 'h', type, name: 'title', props: { text: 'Hello', level: 2 }, responsive }],
+  }) as unknown as PageNode;
+  const nodeOf = (wrapper: ReturnType<typeof mountBuilder>) =>
+    (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
+
+  it('gives the document back when a value is switched and switched back', async () => {
+    const wrapper = mountBuilder(RESPONSIVE_HEADING);
     await nextTick();
     await selectLastNode(wrapper);
-    const node = () => (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
+    const box = () => quickRow(wrapper, 'Hidden')!.get('input[type="checkbox"]');
+
+    await box().setValue(true);
+    await nextTick();
+    expect(nodeOf(wrapper).responsive).toEqual({ desktop: { hidden: true, width: '480px' } });
+    await box().setValue(false);
+    await nextTick();
+    expect(nodeOf(wrapper)).toEqual((RESPONSIVE_HEADING as unknown as { children: ElementNode[] }).children[0]);
+  });
+
+  it('keeps the larger sizes when the base value is edited', async () => {
+    const wrapper = mountBuilder(RESPONSIVE_HEADING);
+    await nextTick();
+    await selectLastNode(wrapper);
+    await pickViewport(wrapper, '320 × 568');
+
+    await quickRow(wrapper, 'Hidden')!.get('input[type="checkbox"]').setValue(false);
+    await nextTick();
+    expect(readElementQuickProperties(nodeOf(wrapper).elementCode)).toEqual({ 'style.hidden': false });
+    expect(nodeOf(wrapper).responsive).toEqual({ desktop: { hidden: false, width: '480px' } });
+  });
+
+  it('edits the size the value comes from, in one history step', async () => {
+    const responsive = { tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } };
+    const wrapper = mountBuilder(width(responsive));
+    await nextTick();
+    await selectLastNode(wrapper);
 
     await quickRow(wrapper, 'Width')!.get('input').setValue('240px');
     await nextTick();
-    expect(readElementQuickProperties(node().elementCode)).toMatchObject({ 'style.width': '240px' });
-    expect(node().responsive).toEqual({ desktop: { gap: '4px' } });
+    expect(nodeOf(wrapper).elementCode).toBeUndefined();
+    expect(nodeOf(wrapper).responsive).toEqual({ tablet: { width: '20px' }, desktop: { width: '240px', gap: '4px' } });
 
     await wrapper.get('button[title^="Undo"]').trigger('click');
     await nextTick();
-    expect(node().elementCode).toBeUndefined();
-    expect(node().responsive).toEqual({ tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } });
+    expect(nodeOf(wrapper).responsive).toEqual(responsive);
+  });
+
+  it('marks grouped lengths, and an emptied padding falls back to the base', async () => {
+    const wrapper = mountBuilder(width({ desktop: { padding: '8px' } }, 'stack'));
+    await nextTick();
+    await selectLastNode(wrapper);
+    const padding = () => quickRow(wrapper, 'Padding')!;
+    expect(padding().find('.pb-props__quick-from').text()).toBe('Desktop');
+
+    await padding().get('input').setValue('');
+    await nextTick();
+    expect(nodeOf(wrapper).responsive).toBeUndefined();
+    expect(padding().find('.pb-props__quick-from').exists()).toBe(false);
+  });
+});
+
+describe('Quick Properties — undo with the keyboard', () => {
+  it.each([
+    ['a checkbox', 'Hidden', 'input[type="checkbox"]', true],
+    ['a text field, which undoes its own text', 'Width', 'input[type="text"]', false],
+  ])('from %s', async (_case, label, selector, undone) => {
+    const wrapper = mountBuilder(RESPONSIVE_HEADING);
+    document.body.append(wrapper.element);
+    await nextTick();
+    await selectLastNode(wrapper);
+    await quickRow(wrapper, 'Hidden')!.get('input[type="checkbox"]').setValue(true);
+    await nextTick();
+
+    const field = quickRow(wrapper, label)!.get(selector);
+    (field.element as HTMLInputElement).focus();
+    await field.trigger('keydown', { key: 'z', ctrlKey: true });
+    await nextTick();
+    const node = (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
+    expect(node.responsive?.desktop?.hidden).toBe(!undone);
+    // Delete belongs to the control, never to the node.
+    await field.trigger('keydown', { key: 'Delete' });
+    await nextTick();
+    expect((wrapper.vm.model as unknown as { children: ElementNode[] }).children).toHaveLength(1);
+    wrapper.unmount();
   });
 });
 
