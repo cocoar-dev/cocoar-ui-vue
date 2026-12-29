@@ -24,6 +24,8 @@ function isLocal(client: unknown): boolean {
   return LOOPBACK.has(socket?.remoteAddress ?? '');
 }
 const MAX_BODY = 1024 * 1024;
+/** How long a changed file is left alone before it is read. */
+const SETTLE_MS = 50;
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -130,12 +132,20 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
       server.ws.on(MOCKUP_EVENTS.result, heard<MockupResult>((data, page) => current.result(data, page)));
 
       server.watcher.add([current.themePath, current.checkpointsPath]);
+      // An editor empties a file before it fills it. The watcher reports the first and drops
+      // the second when it follows at once, so the file is read when it had time to settle.
+      const settling = new Map<string, ReturnType<typeof setTimeout>>();
       const onFile = (file: string) => {
         const changed = path.resolve(file);
-        if (changed === current.themePath) current.themeFileChanged();
-        else if (changed === current.checkpointsPath) current.checkpointsFileChanged();
-        else return;
+        if (changed !== current.themePath && changed !== current.checkpointsPath) return;
         forget();
+        clearTimeout(settling.get(changed));
+        settling.set(changed, setTimeout(() => {
+          settling.delete(changed);
+          if (changed === current.themePath) current.themeFileChanged();
+          else current.checkpointsFileChanged();
+          forget();
+        }, SETTLE_MS));
       };
       server.watcher.on('change', onFile);
       server.watcher.on('add', onFile);
@@ -155,7 +165,10 @@ export function cocoarMockup(options: CocoarMockupOptions = {}): Plugin {
         const host = local.includes(':') ? `[${local}]` : local;
         current.announce(`${server.config.server.https ? 'https' : 'http'}://${host}:${address.port}`);
       });
-      server.httpServer?.once('close', () => current.close());
+      server.httpServer?.once('close', () => {
+        for (const timer of settling.values()) clearTimeout(timer);
+        current.close();
+      });
 
       server.middlewares.use(HTTP_PREFIX, (request, response) => {
         void handle(current, request, response);
