@@ -140,12 +140,14 @@ interface PageConfig {
   contextFields?: PageContextField[]
   // interface PageContextField {
   //   path: string
+  //   /** Name the author sees where the Builder offers the field. */
+  //   label?: string
   //   type: PageContextValueType
   //   itemFields?: PageContextItemField[]
   //   /** Closed set of values — the code editors complete them
   //    *  instead of a free-text box. This is how a host view state, tier or
   //    *  status becomes authorable without a second mechanism for it. */
-  //   values?: string[]
+  //   allowedValues?: string[]
   // }
 
   /** Locales offered by the builder for LocalizedValue props. */

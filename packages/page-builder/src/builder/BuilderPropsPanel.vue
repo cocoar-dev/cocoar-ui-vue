@@ -243,7 +243,7 @@ function quickPropertyOptions(property: PageElementQuickProperty): CoarSelectOpt
 /** Arrays of the host context a repeater can run over; null without a declared one. */
 const contextArrayOptions = computed<CoarSelectOption<string>[] | null>(() => {
   const arrays = config?.value?.contextFields?.filter((field) => field.type === 'array') ?? [];
-  return arrays.length > 0 ? arrays.map(({ path }) => ({ value: path, label: path })) : null;
+  return arrays.length > 0 ? arrays.map(({ path, label }) => ({ value: path, label: label ?? path })) : null;
 });
 
 /** The array options, plus a current path the host does not declare. */
