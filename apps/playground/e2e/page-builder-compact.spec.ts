@@ -82,6 +82,8 @@ const MOBILE_ROLES = {
 
 test.describe('PageBuilder compact presentation', () => {
   test('is opt-in: the default chrome keeps its values, .coar-compact derives them from the shared roles', async ({ page }) => {
+    // Wide enough for one row of tools in every profile: the heights are those of a row.
+    await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto('/page-builder');
     const builder = page.locator('.pb-builder');
     await openBuilderTool(builder, 'Structure');
