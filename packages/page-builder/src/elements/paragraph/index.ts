@@ -8,7 +8,7 @@ export const paragraphElement = definePageElement<ParagraphNode['props']>({
   builder: {
     label: { key: 'coar.pageBuilder.type.paragraph', fallback: 'Paragraph' },
     icon: 'pilcrow',
-    defaults: () => ({ text: 'Paragraph text.' }),
+    defaults: (t) => ({ text: t('coar.pageBuilder.default.paragraph', undefined, 'Paragraph text.') }),
     quickProperties: [quick.text, quick.width, quick.hidden],
     preview: ParagraphPreview,
   },

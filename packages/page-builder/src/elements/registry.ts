@@ -28,6 +28,9 @@ export interface I18nText {
   fallback: string;
 }
 
+/** `t` of `useI18n()`: the text of a key, or the English one. */
+export type Translate = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
+
 /** A text with values for its `{placeholders}`. */
 export interface TranslatableText extends I18nText {
   params?: Record<string, unknown>;
@@ -280,8 +283,11 @@ export interface PageElementBuilderDefinition<P extends ElementProps = ElementPr
    * offering `hideElementPicker` removes), the rest under "Elements".
    */
   group?: 'container' | 'element';
-  /** Props bag for a freshly dropped node. The host mints `id`, `name` and `children`. */
-  defaults: () => P;
+  /**
+   * Props bag for a freshly dropped node. The host mints `id`, `name` and `children`.
+   * `t` gives a text in the language of the Builder, so a new element starts in the author's.
+   */
+  defaults: (t: Translate) => P;
   /**
    * Canvas preview component (receives `{ node }`, mounted inert). Absent →
    * the canvas shows a neutral icon+label chip. Previews never receive the

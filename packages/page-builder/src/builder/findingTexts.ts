@@ -1,5 +1,5 @@
-import { interpolate, type useI18n } from '@cocoar/vue-localization'
-import type { TranslatableText } from '../elements/registry'
+import { interpolate } from '@cocoar/vue-localization'
+import type { TranslatableText, Translate } from '../elements/registry'
 import type { AuthoringFinding } from './useAuthoringFindings'
 
 /** What the Builder says about a document, by the last part of its translation key. */
@@ -56,6 +56,6 @@ export function findingMessage(name: keyof typeof FINDING_TEXTS, params?: Record
 }
 
 /** The finding in the language of the Builder. */
-export function findingText(t: ReturnType<typeof useI18n>['t'], { message, text }: AuthoringFinding): string {
+export function findingText(t: Translate, { message, text }: AuthoringFinding): string {
   return text ? t(text.key, text.params, text.fallback) : message
 }

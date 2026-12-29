@@ -193,6 +193,7 @@ export {
   type ElementLintIssue,
   type I18nText,
   type TranslatableText,
+  type Translate,
 } from './elements/registry';
 
 export { usePageElement, type PageElementContext } from './elements/usePageElement';

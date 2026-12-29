@@ -12,7 +12,7 @@ export const switchElement = definePageElement<SwitchNode['props']>({
     label: { key: 'coar.pageBuilder.type.switch', fallback: 'Switch' },
     icon: 'check',
     group: 'element',
-    defaults: () => ({ label: 'Switch' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.switch', undefined, 'Switch') }),
     quickProperties: [quick.label, quick.disabled, quick.required, quick.width],
     preview: SwitchPreview,
   },

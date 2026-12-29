@@ -9,7 +9,7 @@ export const linkElement = definePageElement<LinkNode['props']>({
   builder: {
     label: { key: 'coar.pageBuilder.type.link', fallback: 'Link' },
     icon: 'link',
-    defaults: () => ({ label: 'Link' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.link', undefined, 'Link') }),
     quickProperties: [quick.label, quick.action, quick.width, quick.hidden],
     preview: LinkPreview,
   },

@@ -15,7 +15,7 @@ export const otpInputElement = definePageElement<OtpInputNode['props']>({
     label: { key: 'coar.pageBuilder.type.otpInput', fallback: 'OTP Input' },
     icon: 'key-round',
     group: 'element',
-    defaults: () => ({ label: 'Code' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.otp', undefined, 'Code') }),
     quickProperties: [quick.label, quick.disabled, quick.required, quick.width],
     preview: OtpInputPreview,
   },

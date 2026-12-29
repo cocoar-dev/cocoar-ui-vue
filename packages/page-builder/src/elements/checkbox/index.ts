@@ -12,7 +12,7 @@ export const checkboxElement = definePageElement<CheckboxNode['props']>({
     label: { key: 'coar.pageBuilder.type.checkbox', fallback: 'Checkbox' },
     icon: 'check-circle-2',
     group: 'element',
-    defaults: () => ({ label: 'Checkbox' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.checkbox', undefined, 'Checkbox') }),
     quickProperties: [quick.label, quick.disabled, quick.required, quick.width],
     preview: CheckboxPreview,
   },

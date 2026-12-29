@@ -269,7 +269,7 @@ The remaining definition fields at a glance:
 | `builder.lint` | `(node, config?) => { severity: 'error' \| 'warning'; message: TranslatableText }[]` — authoring diagnostics merged into the builder's validation panel. Lint never blocks saving. |
 | `normalizeProps` | `(raw: unknown) => P` — ingest healing for the props bag (untrusted JSON). Runs crash-guarded inside `normalizePageSchema` on every builder ingest path (v-model, JSON tab) and wherever the server passes `{ elements }`. Return the input unchanged (same reference) when nothing needs healing. |
 
-Labels are `I18nText` pairs — `{ key, fallback }`, translated via `@cocoar/vue-localization` with the fallback used when the key isn't registered. A lint message can add `params` for the `{placeholders}` of its text. English-only apps need no i18n setup.
+Labels are `I18nText` pairs — `{ key, fallback }`, translated via `@cocoar/vue-localization` with the fallback used when the key isn't registered. A lint message can add `params` for the `{placeholders}` of its text. English-only apps need no i18n setup. `defaults` receives the same translation function, so a new element can start in the language of the author: `defaults: (t) => ({ label: t('app.rating', undefined, 'Rating') })`.
 
 > **Warning: `value` + `container` on one element**
 >

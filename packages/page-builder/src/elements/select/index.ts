@@ -12,11 +12,11 @@ export const selectElement = definePageElement<SelectNode['props']>({
     label: { key: 'coar.pageBuilder.type.select', fallback: 'Select' },
     icon: 'list',
     group: 'element',
-    defaults: () => ({
-      label: 'Select',
+    defaults: (t) => ({
+      label: t('coar.pageBuilder.default.select', undefined, 'Select'),
       options: [
-        { value: 'a', label: 'Option A' },
-        { value: 'b', label: 'Option B' },
+        { value: 'a', label: t('coar.pageBuilder.default.optionA', undefined, 'Option A') },
+        { value: 'b', label: t('coar.pageBuilder.default.optionB', undefined, 'Option B') },
       ],
     }),
     quickProperties: [quick.label, quick.placeholder, quick.options, quick.disabled, quick.required, quick.width],

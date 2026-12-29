@@ -19,7 +19,7 @@ export const textInputElement = definePageElement<TextInputNode['props']>({
     label: { key: 'coar.pageBuilder.type.textInput', fallback: 'Text Input' },
     icon: 'file-text',
     group: 'element',
-    defaults: () => ({ label: 'Label' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.textInput', undefined, 'Label') }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: TextInputPreview,
   },
