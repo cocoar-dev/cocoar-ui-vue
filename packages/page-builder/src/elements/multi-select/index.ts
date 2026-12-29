@@ -2,8 +2,6 @@ import type { MultiSelectNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import MultiSelectRenderer from './MultiSelectRenderer.vue';
 import MultiSelectPreview from './MultiSelectPreview.vue';
-import MultiSelectInspector from './MultiSelectInspector.vue';
-import MultiSelectDefaultInput from './MultiSelectDefaultInput.vue';
 
 export const multiSelectElement = definePageElement<MultiSelectNode['props']>({
   renderer: MultiSelectRenderer,
@@ -23,8 +21,5 @@ export const multiSelectElement = definePageElement<MultiSelectNode['props']>({
     }),
     quickProperties: [quick.label, quick.placeholder, quick.options, quick.disabled, quick.required, quick.width],
     preview: MultiSelectPreview,
-    inspector: MultiSelectInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.multiSelect', fallback: 'Multi select' },
-    defaultValueInput: MultiSelectDefaultInput,
   },
 });

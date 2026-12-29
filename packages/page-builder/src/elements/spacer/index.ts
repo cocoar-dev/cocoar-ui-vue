@@ -2,7 +2,6 @@ import type { SpacerNode } from '../../schema';
 import { definePageElement } from '../registry';
 import SpacerRenderer from './SpacerRenderer.vue';
 import SpacerPreview from './SpacerPreview.vue';
-import SpacerInspector from './SpacerInspector.vue';
 
 export const spacerElement = definePageElement<SpacerNode['props']>({
   renderer: SpacerRenderer,
@@ -12,8 +11,5 @@ export const spacerElement = definePageElement<SpacerNode['props']>({
     group: 'element',
     defaults: () => ({}),
     preview: SpacerPreview,
-    inspector: SpacerInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.spacer', fallback: 'Spacer' },
-    hideStyleSection: true,
   },
 });

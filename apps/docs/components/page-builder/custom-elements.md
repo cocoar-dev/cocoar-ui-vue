@@ -41,15 +41,13 @@ The bag exists so element props can never collide with host fields — an elemen
 
 ## Walkthrough: a rating element
 
-The element is an interactive star-rating field. Four small pieces:
+The element is an interactive star-rating field. Three small pieces:
 
 ```
 rating/
 ├── ratingProps.ts          the props-bag type (shared vocabulary)
 ├── RatingRenderer.vue      runtime component        ← renderer half
-├── RatingPreview.vue       builder canvas preview   ┐
-├── RatingInspector.vue     props-panel section      │ builder half
-├── RatingDefaultInput.vue  typed default-value edit ┘
+├── RatingPreview.vue       builder canvas preview   ← builder half
 └── ratingElement.ts        the definition
 ```
 
@@ -110,7 +108,7 @@ Notes:
 
 #### Action-capable consumer elements
 
-Compose your props with the exported `ActionProps`, declare `action: true` on the definition, and trigger through `triggerElementAction`. The builder then adds its universal Action and JSON key/value editor; runtime merging behaves exactly like built-in buttons and links.
+Compose your props with the exported `ActionProps`, declare `action: true` on the definition, and trigger through `triggerElementAction`. List `QUICK_PROPERTY_PRESETS.action` in `quickProperties` to offer the action in the panel; runtime merging behaves exactly like built-in buttons and links.
 
 ```ts
 import { definePageElement, type ActionProps } from '@cocoar/vue-page-builder'
@@ -217,65 +215,21 @@ defineProps<{
 
 If you skip `preview`, the canvas shows a neutral icon + label chip — perfectly serviceable for elements whose appearance doesn't matter while authoring.
 
-**Inspector** — the element's own section in the props panel. Receives `{ node, patch }`; `patch({ props: {…} })` merges into the props bag with delete-on-empty semantics per key and goes through the builder's undo history:
+**Properties in the panel** — `quickProperties` lists what the panel offers for the element. Each entry names a path and a control and writes a locked line of Element Code, so custom code can override it. List the important ones only; authors set the rest in the code editor, starting from the props of the node:
 
-```vue
-<!-- RatingInspector.vue -->
-<script setup lang="ts">
-import { CoarFormField, CoarTextInput, CoarNumberInput } from '@cocoar/vue-ui';
-import type { ElementNode } from '@cocoar/vue-page-builder';
-import type { RatingProps } from './ratingProps';
-
-defineProps<{
-  node: ElementNode<string, RatingProps>;
-  patch: (update: { props?: Partial<RatingProps> }) => void;
-}>();
-</script>
-
-<template>
-  <CoarFormField label="Label">
-    <CoarTextInput
-      :model-value="node.props.label ?? ''"
-      @update:model-value="(v) => patch({ props: { label: v } })"
-    />
-  </CoarFormField>
-  <CoarFormField label="Max stars">
-    <CoarNumberInput
-      :model-value="node.props.max"
-      :min="1"
-      :max="10"
-      @update:model-value="(v) => patch({ props: { max: v ?? 5 } })"
-    />
-  </CoarFormField>
-</template>
+```ts
+quickProperties: [
+  QUICK_PROPERTY_PRESETS.label,
+  {
+    path: 'props.max',
+    label: { key: 'acme.pb.rating.max', fallback: 'Max stars' },
+    control: 'select',
+    options: [3, 5, 10].map((value) => ({ value, label: { key: `acme.pb.rating.max${value}`, fallback: String(value) } })),
+  },
+]
 ```
 
-The inspector only edits the **props bag**. Field name, required and default value live in the host-owned Field section — see [What the host owns](#what-the-host-owns). Option-list elements can reuse the exported `OptionsEditor` component (`import { OptionsEditor } from '@cocoar/vue-page-builder'`).
-
-**Typed default-value editor** — the Field section's "Default value" control is a plain text input unless the definition supplies one. Contract: `{ modelValue, props }` in, `update:modelValue` out:
-
-```vue
-<!-- RatingDefaultInput.vue -->
-<script setup lang="ts">
-import RatingStars from './RatingStars.vue';
-import type { RatingProps } from './ratingProps';
-
-defineProps<{
-  modelValue: unknown;
-  props: RatingProps;
-}>();
-
-const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>();
-</script>
-
-<template>
-  <RatingStars
-    :model-value="Number(modelValue ?? 0)"
-    :max="props.max"
-    @update:model-value="(v) => emit('update:modelValue', v || undefined)"
-  />
-</template>
-```
+**Inspector** — only for content the element owns as a source of its own, as `visual-markup` does with its HTML and CSS. The component is shown below the properties, receives `{ node, patch }`, and `patch({ props: {…} })` merges into the props bag with delete-on-empty semantics per key and undo. It writes the document, not the code, so an assignment in Element Code wins over it.
 
 ### 5. The definition
 
@@ -283,12 +237,10 @@ const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>();
 
 ```ts
 // ratingElement.ts
-import { definePageElement } from '@cocoar/vue-page-builder';
+import { definePageElement, QUICK_PROPERTY_PRESETS } from '@cocoar/vue-page-builder';
 import type { RatingProps } from './ratingProps';
 import RatingRenderer from './RatingRenderer.vue';
 import RatingPreview from './RatingPreview.vue';
-import RatingInspector from './RatingInspector.vue';
-import RatingDefaultInput from './RatingDefaultInput.vue';
 
 export const ratingElement = definePageElement<RatingProps>({
   renderer: RatingRenderer,
@@ -303,9 +255,7 @@ export const ratingElement = definePageElement<RatingProps>({
     icon: 'star',
     defaults: () => ({ label: 'Rating', max: 5 }),
     preview: RatingPreview,
-    inspector: RatingInspector,
-    inspectorTitle: { key: 'acme.pb.section.rating', fallback: 'Rating' },
-    defaultValueInput: RatingDefaultInput,
+    quickProperties: [QUICK_PROPERTY_PRESETS.label, QUICK_PROPERTY_PRESETS.required],
   },
 });
 ```
@@ -317,8 +267,7 @@ The remaining definition fields at a glance:
 | `container: true` | Node gets a `children` array, canvas dropzones, and the container style fields (gap, justify, align). The **host** renders the children into your renderer's default slot — recursion, allow-gating and direction context stay centralized. |
 | `inline: true` | Leaf gets the `width: fit-content` treatment (like button/link) instead of stretching. |
 | `builder.group` | Palette grouping: `'container'` or `'element'` (default). The `'element'` group is presented split by value-spec presence: value elements show under **Inputs** (the offering `hideElementPicker` removes), the rest under **Elements**. |
-| `builder.hideStyleSection` | Suppresses the universal Style section for spacer-style minimal elements. |
-| `builder.quickProperties` | Optional Properties-panel shortcuts that write locked Element Code assignments. Mark human copy with `valueKind: 'localized-text'`; the Builder then stores a translation key and edits its values in the central Translations tab. Leave layout, identifiers and enum values literal. Besides `text`, `boolean` and `select`, a `control` can be `options` (rows of value and label), `asset` (the host's `pickAsset`), `action` (its `availableActions`) or `context-array` (the arrays of its `contextFields`); the last three take text when the host offers no choices. `QUICK_PROPERTY_PRESETS` has a ready descriptor for each. |
+| `builder.quickProperties` | The element's controls in the Properties panel. They write locked Element Code assignments. Mark human copy with `valueKind: 'localized-text'`; the Builder then stores a translation key and edits its values in the central Translations tab. Leave layout, identifiers and enum values literal. Besides `text`, `boolean` and `select`, a `control` can be `options` (rows of value and label), `asset` (the host's `pickAsset`), `action` (its `availableActions`) or `context-array` (the arrays of its `contextFields`); the last three take text when the host offers no choices. `QUICK_PROPERTY_PRESETS` has a ready descriptor for each. |
 | `builder.lint` | `(node, config?) => { severity: 'error' \| 'warning'; message: I18nText }[]` — authoring diagnostics merged into the builder's validation panel. Lint never blocks saving. |
 | `normalizeProps` | `(raw: unknown) => P` — ingest healing for the props bag (untrusted JSON). Runs crash-guarded inside `normalizePageSchema` on every builder ingest path (v-model, JSON tab) and wherever the server passes `{ elements }`. Return the input unchanged (same reference) when nothing needs healing. |
 
@@ -339,7 +288,7 @@ import type { PageConfig } from '@cocoar/vue-page-builder';
 import { ratingElement } from './rating/ratingElement';
 
 const config: PageConfig = {
-  elements: { 'acme-rating': ratingElement },
+  elementTypes: { 'acme-rating': ratingElement },
   // …
 };
 ```
@@ -378,7 +327,7 @@ Consumer keys must match `^[a-z][a-z0-9-]*$` — lowercase kebab-case, colon-fre
 
 ## The two-module contract-package pattern
 
-The definition splits into a **renderer half** (top level: `renderer`, `value`, `container`, `inline`) and an optional **builder half** (`builder: {…}`). Runtime apps that only ever render pages should not pull inspector/preview components into their bundle. Ship elements as a small contract package with two entry points:
+The definition splits into a **renderer half** (top level: `renderer`, `value`, `container`, `inline`) and an optional **builder half** (`builder: {…}`). Runtime apps that only ever render pages should not pull preview components into their bundle. Ship elements as a small contract package with two entry points:
 
 ```ts
 // @acme/page-elements/renderer — imported by BOTH apps
@@ -393,11 +342,9 @@ export const ratingRendererHalf = definePageElement<RatingProps>({
 
 ```ts
 // @acme/page-elements/builder — imported by the ADMIN app only
-import { definePageElement } from '@cocoar/vue-page-builder';
+import { definePageElement, QUICK_PROPERTY_PRESETS } from '@cocoar/vue-page-builder';
 import { ratingRendererHalf } from './renderer';
 import RatingPreview from './RatingPreview.vue';
-import RatingInspector from './RatingInspector.vue';
-import RatingDefaultInput from './RatingDefaultInput.vue';
 
 export const ratingElement = definePageElement<RatingProps>({
   ...ratingRendererHalf,
@@ -406,8 +353,7 @@ export const ratingElement = definePageElement<RatingProps>({
     icon: 'star',
     defaults: () => ({ label: 'Rating', max: 5 }),
     preview: RatingPreview,
-    inspector: RatingInspector,
-    defaultValueInput: RatingDefaultInput,
+    quickProperties: [QUICK_PROPERTY_PRESETS.label, QUICK_PROPERTY_PRESETS.required],
   },
 });
 ```
@@ -432,8 +378,8 @@ Server-side, the same ingest pipeline is exported: `normalizePageSchema(value, o
 
 When writing an element, you own the props bag and the components. Everything else is host machinery you get for free — and must not re-implement:
 
-- **Field section** — the props panel renders name / required / default-value controls automatically whenever the definition has a `value` spec. Your inspector never edits `node.name`, `node.validation` or `node.defaultValue`; supply `defaultValueInput` if the default needs a typed editor.
-- **Style section** — the universal `NodeStyle` editor (size, alignment, gap, padding; container fields keyed off `container`). Elements don't define their own layout props — `props` is for element vocabulary, `style` is host-owned.
+- **Name, binding and rules** — the panel offers the name, the contract field and the representation automatically whenever the definition has a `value` spec. `node.validation` and `node.defaultValue` are set through Element Code; never manage them in your element.
+- **Style** — the universal `NodeStyle` (size, alignment, gap, padding; container fields keyed off `container`). Elements don't define their own layout props — `props` is for element vocabulary, `style` is host-owned.
 - **Drag and drop** — palette entry, canvas dropzones, outline reorder, duplicate, undo/redo. Dropzone legality derives from `container`; a freshly dropped node gets `id`, `props` from your `defaults()`, a minted `name` when the definition has a `value` spec (under a strict [field contract](./#field-contract) — `config.dataContract` set, `allowCustomFields` off — fresh value elements start unbound instead, and the author binds a contract field), and `children: []` when it's a container.
 - **The allow gate** — `allowedElements` filtering in palette, canvas and renderer, including the value-model exclusion. Renderers never need to check it.
 - **Conditional visibility** — [`visibleWhen`](./coar-page-renderer#conditional-visibility-visiblewhen) is host vocabulary: the host hides the node (your renderer simply isn't mounted) and excludes its subtree from the value model. Never re-implement show/hide inside a renderer — a hidden-by-you `required` child would still veto submits.

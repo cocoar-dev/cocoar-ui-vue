@@ -819,7 +819,6 @@ const registerConfig: PageConfig = {
     <CoarPageBuilder
       v-model="builderSchema"
       :config="idpLoginConfig"
-      authoring-mode="code"
       :preview-page-code-values="builderPageCodeValues"
       :preview-on-action="runBuilderPageAction"
       @preview-runtime="onBuilderRuntimeChange"

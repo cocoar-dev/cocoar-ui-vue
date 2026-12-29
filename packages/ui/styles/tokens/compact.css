@@ -1283,7 +1283,6 @@
   --coar-theme-page-builder-meta-font-size: initial;
   --coar-theme-page-builder-badge-font-size: initial;
   --coar-theme-page-builder-code-font-size: initial;
-  --coar-theme-page-builder-field-font-size: initial;
   --coar-theme-page-builder-header-height: initial;
   --coar-theme-page-builder-row-height: initial;
   --coar-theme-page-builder-rail-button-size: initial;
@@ -1340,7 +1339,6 @@
   --coar-theme-page-builder-small-inline-button-size: initial;
   --coar-theme-page-builder-medium-inline-button-size: initial;
   --coar-theme-page-builder-select-background: initial;
-  --coar-theme-page-builder-strong-label-font-weight: initial;
   --coar-theme-page-builder-large-meta-font-size: initial;
   --coar-theme-page-builder-inspector-padding: initial;
   --coar-theme-page-builder-small-panel-radius: initial;
@@ -1807,7 +1805,6 @@
   --coar-theme-page-builder-meta-font-size: inherit;
   --coar-theme-page-builder-badge-font-size: inherit;
   --coar-theme-page-builder-code-font-size: inherit;
-  --coar-theme-page-builder-field-font-size: inherit;
   --coar-theme-page-builder-header-height: inherit;
   --coar-theme-page-builder-row-height: inherit;
   --coar-theme-page-builder-rail-button-size: inherit;
@@ -1864,7 +1861,6 @@
   --coar-theme-page-builder-small-inline-button-size: inherit;
   --coar-theme-page-builder-medium-inline-button-size: inherit;
   --coar-theme-page-builder-select-background: inherit;
-  --coar-theme-page-builder-strong-label-font-weight: inherit;
   --coar-theme-page-builder-large-meta-font-size: inherit;
   --coar-theme-page-builder-inspector-padding: inherit;
   --coar-theme-page-builder-small-panel-radius: inherit;
@@ -2753,7 +2749,6 @@
   --coar-theme-page-builder-meta-font-size: initial;
   --coar-theme-page-builder-badge-font-size: initial;
   --coar-theme-page-builder-code-font-size: initial;
-  --coar-theme-page-builder-field-font-size: initial;
   --coar-theme-page-builder-header-height: initial;
   --coar-theme-page-builder-row-height: initial;
   --coar-theme-page-builder-rail-button-size: initial;
@@ -2810,7 +2805,6 @@
   --coar-theme-page-builder-small-inline-button-size: initial;
   --coar-theme-page-builder-medium-inline-button-size: initial;
   --coar-theme-page-builder-select-background: initial;
-  --coar-theme-page-builder-strong-label-font-weight: initial;
   --coar-theme-page-builder-large-meta-font-size: initial;
   --coar-theme-page-builder-inspector-padding: initial;
   --coar-theme-page-builder-small-panel-radius: initial;
@@ -3310,7 +3304,6 @@
   --coar-theme-page-builder-meta-font-size: inherit;
   --coar-theme-page-builder-badge-font-size: inherit;
   --coar-theme-page-builder-code-font-size: inherit;
-  --coar-theme-page-builder-field-font-size: inherit;
   --coar-theme-page-builder-header-height: inherit;
   --coar-theme-page-builder-row-height: inherit;
   --coar-theme-page-builder-rail-button-size: inherit;
@@ -3367,7 +3360,6 @@
   --coar-theme-page-builder-small-inline-button-size: inherit;
   --coar-theme-page-builder-medium-inline-button-size: inherit;
   --coar-theme-page-builder-select-background: inherit;
-  --coar-theme-page-builder-strong-label-font-weight: inherit;
   --coar-theme-page-builder-large-meta-font-size: inherit;
   --coar-theme-page-builder-inspector-padding: inherit;
   --coar-theme-page-builder-small-panel-radius: inherit;
@@ -4258,7 +4250,6 @@
   --coar-theme-page-builder-meta-font-size: initial;
   --coar-theme-page-builder-badge-font-size: initial;
   --coar-theme-page-builder-code-font-size: initial;
-  --coar-theme-page-builder-field-font-size: initial;
   --coar-theme-page-builder-header-height: initial;
   --coar-theme-page-builder-row-height: initial;
   --coar-theme-page-builder-rail-button-size: initial;
@@ -4315,7 +4306,6 @@
   --coar-theme-page-builder-small-inline-button-size: initial;
   --coar-theme-page-builder-medium-inline-button-size: initial;
   --coar-theme-page-builder-select-background: initial;
-  --coar-theme-page-builder-strong-label-font-weight: initial;
   --coar-theme-page-builder-large-meta-font-size: initial;
   --coar-theme-page-builder-inspector-padding: initial;
   --coar-theme-page-builder-small-panel-radius: initial;

@@ -2,8 +2,6 @@ import type { NumberInputNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import NumberInputRenderer from './NumberInputRenderer.vue';
 import NumberInputPreview from './NumberInputPreview.vue';
-import NumberInputInspector from './NumberInputInspector.vue';
-import NumberInputDefaultInput from './NumberInputDefaultInput.vue';
 
 export const numberInputElement = definePageElement<NumberInputNode['props']>({
   renderer: NumberInputRenderer,
@@ -16,8 +14,5 @@ export const numberInputElement = definePageElement<NumberInputNode['props']>({
     defaults: () => ({ label: 'Number' }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: NumberInputPreview,
-    inspector: NumberInputInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.numberInput', fallback: 'Number input' },
-    defaultValueInput: NumberInputDefaultInput,
   },
 });

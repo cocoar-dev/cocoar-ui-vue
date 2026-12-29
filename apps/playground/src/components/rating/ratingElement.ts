@@ -8,8 +8,6 @@ import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '@cocoar/vue-
 import type { RatingProps } from './ratingProps';
 import RatingRenderer from './RatingRenderer.vue';
 import RatingPreview from './RatingPreview.vue';
-import RatingInspector from './RatingInspector.vue';
-import RatingDefaultInput from './RatingDefaultInput.vue';
 
 export const ratingElement = definePageElement<RatingProps>({
   renderer: RatingRenderer,
@@ -24,10 +22,21 @@ export const ratingElement = definePageElement<RatingProps>({
     icon: 'star',
     defaults: () => ({ label: 'Rating', max: 5 }),
     // Consumer elements opt into the same code-backed Quick Property contract.
-    quickProperties: [quick.label, quick.width, quick.hidden],
+    quickProperties: [
+      quick.label,
+      {
+        path: 'props.max',
+        label: { key: 'playground.pb.rating.max', fallback: 'Max stars' },
+        control: 'select',
+        options: [3, 5, 10].map((value) => ({
+          value,
+          label: { key: `playground.pb.rating.max${value}`, fallback: String(value) },
+        })),
+      },
+      quick.required,
+      quick.width,
+      quick.hidden,
+    ],
     preview: RatingPreview,
-    inspector: RatingInspector,
-    inspectorTitle: { key: 'playground.pb.section.rating', fallback: 'Rating' },
-    defaultValueInput: RatingDefaultInput,
   },
 });

@@ -16,6 +16,14 @@ const schema: PageNode = {
 }
 
 describe('Element Code authoring types', () => {
+  it('completes the declared values of a context field', () => {
+    const content = elementCodeTypeLibrary(schema, button, {
+      contextFields: [{ path: 'tier', type: 'string', allowedValues: ['free', 'pro'] }, { path: 'name', type: 'string' }],
+    }).map((library) => library.content).join('\n')
+    expect(content).toContain('readonly "tier": "free" | "pro";')
+    expect(content).toContain('readonly "name": string;')
+  })
+
   it('narrows Page Root Code to presentation and enter-submit configuration', () => {
     const content = pageRootCodeTypeLibrary(schema).map((library) => library.content).join('\n')
 

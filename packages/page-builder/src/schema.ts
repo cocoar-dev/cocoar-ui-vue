@@ -143,9 +143,9 @@ export interface PageContextField {
   type: PageContextValueType
   itemFields?: PageContextItemField[]
   /**
-   * Closed set of values this field can take. The condition editor offers them
-   * as a dropdown instead of a free-text box, which is what makes a host's
-   * view state, tier or status authorable without a second mechanism for it.
+   * Closed set of values this field can take. The code editors complete them
+   * and flag any other value, which is what makes a host's view state, tier or
+   * status authorable without a second mechanism for it.
    */
   allowedValues?: string[]
 }

@@ -35,7 +35,6 @@ export const visualMarkupElement = definePageElement<VisualMarkupNode['props']>(
     defaults: () => ({ html: DEFAULT_HTML, css: DEFAULT_CSS }),
     preview: VisualMarkupPreview,
     inspector: VisualMarkupInspector,
-    inspectorInCodeMode: true,
     inspectorTitle: { key: 'coar.pageBuilder.props.section.visualMarkup', fallback: 'Visual markup' },
     // A decorative panel is nearly always sized by its slot, so leaving Height
     // empty (and letting the parent row stretch it) has to be reachable.

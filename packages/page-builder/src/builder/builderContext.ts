@@ -17,7 +17,7 @@ export const BUILDER_CONFIG: InjectionKey<ComputedRef<PageConfig | undefined>> =
 export const BUILDER_FINDINGS: InjectionKey<UseAuthoringFindingsReturn> =
   Symbol('PageBuilderValidation');
 
-/** Breakpoint currently being authored in the canvas and universal style panel. */
+/** Breakpoint currently being authored in the canvas and the panel. */
 export const BUILDER_BREAKPOINT: InjectionKey<Ref<PageBreakpoint>> =
   Symbol('PageBuilderBreakpoint');
 
@@ -25,9 +25,6 @@ export const BUILDER_BREAKPOINT: InjectionKey<Ref<PageBreakpoint>> =
 export const BUILDER_RUNTIME: InjectionKey<ComputedRef<RuntimeResolutionContext>> =
   Symbol('PageBuilderRuntime');
 
-export type PageBuilderAuthoringMode = 'properties' | 'code';
-export const BUILDER_AUTHORING_MODE: InjectionKey<ComputedRef<PageBuilderAuthoringMode>> =
-  Symbol('PageBuilderAuthoringMode');
 export const BUILDER_PAGE_CODE_LIBS: InjectionKey<ComputedRef<readonly CoarScriptEditorExtraLib[]>> =
   Symbol('PageBuilderPageCodeLibs');
 export const BUILDER_PAGE_CODE_VALUES: InjectionKey<ComputedRef<PageCodeRuntimeValues | undefined>> =
@@ -42,13 +39,6 @@ export interface BuilderLocaleContext {
 export const BUILDER_LOCALE: InjectionKey<BuilderLocaleContext> = Symbol('PageBuilderLocale');
 
 export interface BuilderLogicContext {
-  activeBinding: Ref<{ nodeId: string; target: string } | null>;
-  /**
-   * Opens the single expression editor for a property. If the property does
-   * not have a binding yet, `initialExpression` is used as the draft. The
-   * document is only patched when the author applies the dialog.
-   */
-  openBinding: (nodeId: string, target: string, initialExpression?: string) => Promise<boolean>;
   /** Opens the isolated code editor for one existing element. */
   openElementCode: (nodeId: string) => Promise<boolean>;
   /** Opens reactive configuration code for the existing page root. */
@@ -59,7 +49,7 @@ export interface BuilderLogicContext {
   openTranslations: (key?: string) => void;
 }
 
-/** Shared expression-editor entry point used by property rows and Logic overview. */
+/** Entry points of the code editors and the translation catalogue. */
 export const BUILDER_LOGIC: InjectionKey<BuilderLogicContext> = Symbol('PageBuilderLogic');
 
 /** Optional host-backed reusable-subtree library. */

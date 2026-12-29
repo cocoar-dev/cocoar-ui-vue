@@ -19,7 +19,7 @@ function mountBuilder(schema: PageNode, config?: PageConfig) {
       const model = ref<PageNode | undefined>(schema);
       return { model, config };
     },
-    template: '<div style="height: 600px"><CoarPageBuilder v-model="model" :config="config" authoring-mode="code" /></div>',
+    template: '<div style="height: 600px"><CoarPageBuilder v-model="model" :config="config" /></div>',
   });
   return mount(Host);
 }
@@ -167,6 +167,44 @@ describe('Quick Properties — one value for every breakpoint', () => {
     await nextTick();
     expect(node().elementCode).toBeUndefined();
     expect(node().responsive).toEqual({ tablet: { width: '20px' }, desktop: { width: '30px', gap: '4px' } });
+  });
+});
+
+describe('Quick Properties — bindings of the document', () => {
+  const bound = (binding: Record<string, unknown>) => mountBuilder({
+    id: 'r', type: 'page', translations: { en: { 'page.old': 'Translated' } }, children: [{
+      id: 'h', type: 'heading', name: 'title', props: { text: 'Static', level: 2 },
+      bindings: { text: binding, title: { source: 'state', path: 'other' } },
+    }],
+  } as unknown as PageNode);
+  const text = (wrapper: ReturnType<typeof mountBuilder>) => quickRow(wrapper, 'Text')!;
+  const field = (wrapper: ReturnType<typeof mountBuilder>) => text(wrapper).get('input').element as HTMLInputElement;
+  const node = (wrapper: ReturnType<typeof mountBuilder>) =>
+    (wrapper.vm.model as unknown as { children: ElementNode[] }).children[0]!;
+
+  it('edits a bound translation under its own key', async () => {
+    const wrapper = bound({ source: 'translation', key: 'page.old' });
+    await nextTick();
+    await selectLastNode(wrapper);
+    expect(field(wrapper).value).toBe('Translated');
+
+    await text(wrapper).get('input').setValue('New');
+    await nextTick();
+    expect((wrapper.vm.model as unknown as { translations: unknown }).translations).toEqual({ en: { 'page.old': 'New' } });
+    expect(field(wrapper).value).toBe('New');
+  });
+
+  it('says that a property follows data, and replaces only that binding on edit', async () => {
+    const wrapper = bound({ source: 'state', path: 'headline' });
+    await nextTick();
+    await selectLastNode(wrapper);
+    expect(text(wrapper).text()).toContain('Bound');
+
+    await text(wrapper).get('input').setValue('Fixed');
+    await nextTick();
+    expect(text(wrapper).text()).not.toContain('Bound');
+    expect(node(wrapper).bindings).toEqual({ title: { source: 'state', path: 'other' } });
+    expect(wrapper.findAll('.pb-tree-row').at(-1)!.text()).toContain('Fixed');
   });
 });
 

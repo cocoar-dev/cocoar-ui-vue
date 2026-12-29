@@ -2,8 +2,6 @@ import type { RadioGroupNode } from '../../schema';
 import { definePageElement, QUICK_PROPERTY_PRESETS as quick } from '../registry';
 import RadioGroupRenderer from './RadioGroupRenderer.vue';
 import RadioGroupPreview from './RadioGroupPreview.vue';
-import RadioGroupInspector from './RadioGroupInspector.vue';
-import RadioGroupDefaultInput from './RadioGroupDefaultInput.vue';
 
 export const radioGroupElement = definePageElement<RadioGroupNode['props']>({
   renderer: RadioGroupRenderer,
@@ -22,8 +20,5 @@ export const radioGroupElement = definePageElement<RadioGroupNode['props']>({
     }),
     quickProperties: [quick.label, quick.options, quick.disabled, quick.required, quick.width],
     preview: RadioGroupPreview,
-    inspector: RadioGroupInspector,
-    inspectorTitle: { key: 'coar.pageBuilder.props.section.radioGroup', fallback: 'Radio group' },
-    defaultValueInput: RadioGroupDefaultInput,
   },
 });

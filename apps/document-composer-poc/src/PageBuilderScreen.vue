@@ -35,7 +35,7 @@ function publish(): void {
     </header>
     <div v-if="published" class="publish-toast">Published version {{ published }}. Existing embeds remain pinned.</div>
     <div class="builder-host">
-      <CoarPageBuilder v-model="draft" :config="pageConfig" authoring-mode="properties" />
+      <CoarPageBuilder v-model="draft" :config="pageConfig" />
     </div>
   </section>
 </template>

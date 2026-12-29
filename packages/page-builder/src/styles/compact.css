@@ -35,7 +35,6 @@
   .pb-dnd-ghost,
   .pb-props,
   .pb-select-options,
-  .pb-expression-dialog,
   .pb-element-code-dialog,
   .pb-page-root-code-dialog
 ) {
@@ -58,8 +57,6 @@
   --coar-page-builder-badge-font-size: var(--coar-d-page-builder-badge-font-size, inherit);
   --coar-d-page-builder-code-font-size: var(--coar-role-derivation) var(--coar-theme-page-builder-code-font-size, var(--coar-caption-font-size, 12px));
   --coar-page-builder-code-font-size: var(--coar-d-page-builder-code-font-size, inherit);
-  --coar-d-page-builder-field-font-size: var(--coar-role-derivation) var(--coar-theme-page-builder-field-font-size, var(--coar-field-font-size, 14px));
-  --coar-page-builder-field-font-size: var(--coar-d-page-builder-field-font-size, inherit);
 
   /* ── Geometry of the chrome (never of the page or the canvas content) ── */
   --coar-d-page-builder-header-height: var(--coar-role-derivation) var(--coar-theme-page-builder-header-height, max(40px, var(--coar-interactive-row-height, 36px)));
@@ -185,8 +182,6 @@
   --coar-page-builder-medium-inline-button-size: var(--coar-d-page-builder-medium-inline-button-size, inherit);
   --coar-d-page-builder-select-background: var(--coar-role-derivation) var(--coar-theme-page-builder-select-background);
   --coar-page-builder-select-background: var(--coar-d-page-builder-select-background, inherit);
-  --coar-d-page-builder-strong-label-font-weight: var(--coar-role-derivation) var(--coar-theme-page-builder-strong-label-font-weight);
-  --coar-page-builder-strong-label-font-weight: var(--coar-d-page-builder-strong-label-font-weight, inherit);
   --coar-d-page-builder-large-meta-font-size: var(--coar-role-derivation) var(--coar-theme-page-builder-large-meta-font-size);
   --coar-page-builder-large-meta-font-size: var(--coar-d-page-builder-large-meta-font-size, inherit);
   --coar-d-page-builder-inspector-padding: var(--coar-role-derivation) var(--coar-theme-page-builder-inspector-padding);
@@ -226,7 +221,6 @@
     .pb-page-code,
     .pb-translations,
     .pb-compositions,
-    .pb-expression-dialog,
     .pb-element-code-dialog,
     .pb-page-root-code-dialog
   ) {
@@ -266,9 +260,6 @@
     .pb-translations__header h3,
     .pb-translations__empty strong,
     .pb-page-code__toolbar strong,
-    .pb-action-values__heading strong,
-    .pb-action-values__dynamic strong,
-    .pb-expression-dialog__meta strong,
     .pb-element-code-dialog__meta strong,
     .pb-page-root-code-dialog__meta strong,
     .pb-builder__preview-empty strong

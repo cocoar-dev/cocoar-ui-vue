@@ -393,10 +393,9 @@ interface ActionProps {
 }
 ```
 
-All four fields are optional. `actionValues` is a JSON-safe key/value map. The
-common Properties-panel editor accepts values such as `"de"`, `42`, `true`,
-`null`, arrays and objects; every key has its own **fx** switch. A nested
-binding such as `bindings["actionValues.language"]` replaces only that entry.
+All four fields are optional. `actionValues` is a JSON-safe key/value map with
+values such as `"de"`, `42`, `true`, `null`, arrays and objects, set in Element
+Code (`element.props.actionValues`). A nested binding such as `bindings["actionValues.language"]` replaces only that entry.
 `actionValue` supplies the older single additional value under
 `actionValueField` and remains supported.
 
@@ -503,7 +502,7 @@ Enter-to-submit is double opt-in — the page and the element under the caret bo
 1. The **page root** sets `enterSubmits: true` (a checkbox in the builder's Page section; default off).
 2. The **element** declares Enter-eligibility in its definition (`value.submitOnEnter`). Built-ins: single-line `text-input` (`rows <= 1`), `password-input`, `number-input`. A multiline textarea, `select`s, `otp-input`, the date inputs (their picker panel uses Enter) and consumer elements that don't declare the flag never submit on Enter.
 
-A plain Enter (no modifiers) inside an eligible input fires the page's **default button**: the first button with `default: true` (a checkbox in the button inspector; the lint warns when several buttons claim it), else the first `validates: true` button in tree order — with the full submit pipeline (validation, `onValidate`, busy state). Before triggering, the input is blurred so commit-on-blur controls (number input) flush the value the user sees. An Enter the element already consumed (`preventDefault`, e.g. inside a picker popover) and an IME composition-commit Enter never submit.
+A plain Enter (no modifiers) inside an eligible input fires the page's **default button**: the first button with `default: true` (set in Element Code; the lint warns when several buttons claim it), else the first `validates: true` button in tree order — with the full submit pipeline (validation, `onValidate`, busy state). Before triggering, the input is blurred so commit-on-blur controls (number input) flush the value the user sees. An Enter the element already consumed (`preventDefault`, e.g. inside a picker popover) and an IME composition-commit Enter never submit.
 
 ## Conditional visibility (`visibleWhen`)
 
