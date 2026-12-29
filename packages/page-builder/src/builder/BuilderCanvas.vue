@@ -96,14 +96,16 @@ function onWheel(event: WheelEvent) {
 /*
  * Same metrics as .pb-builder__preview-toolbar so both views share one frame
  * and the zoom control lands on the same pixel when switching tabs. The
- * min-height keeps them aligned even though the preview bar also holds selects.
+ * min-height keeps them aligned even though the preview bar also holds selects;
+ * a pane too narrow for one row shows a second one instead of cutting controls off.
  */
 .pb-canvas__toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  height: var(--coar-page-builder-toolbar-height, var(--coar-page-builder-header-height, 38px));
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 12px;
+  min-height: var(--coar-page-builder-toolbar-height, var(--coar-page-builder-header-height, 38px));
   box-sizing: border-box;
   border-bottom: 1px solid var(--coar-border-neutral, #e2e2e6);
   background: var(--coar-background-neutral-secondary, #f7f7f9);

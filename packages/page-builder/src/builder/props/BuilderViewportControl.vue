@@ -63,13 +63,14 @@ function title(option: PagePreviewViewport) {
 <style scoped>
 .pb-viewport {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1px;
   padding: 1px;
   border: 1px solid var(--coar-border-neutral, #e2e2e6);
   border-radius: var(--coar-page-builder-medium-control-radius, var(--coar-page-builder-control-radius, 5px));
   background: var(--coar-background-neutral-primary, #fff);
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .pb-viewport__btn {
