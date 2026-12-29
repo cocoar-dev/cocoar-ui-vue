@@ -252,8 +252,18 @@ Map stable action ids to trusted application handlers for operations such as:
 - navigation back to login;
 - external provider selection.
 
-On errors, keep the renderer mounted and pass field/form errors back to its
-feedback model. Do not discard entered values on HTTP 500, timeout or disconnect.
+The page shows what the handler reports, so a handler:
+
+- rejects with a readable `Error` when the operation fails; the page shows its
+  message in the form-error zone. An error it only keeps in host state stays
+  invisible unless the document binds that state;
+- stays pending until the user leaves the page. The button is locked only as long
+  as the handler runs: await the navigation, and after `location.assign()` return
+  a promise that does not resolve;
+- bounds its own requests with a timeout.
+
+Keep the renderer mounted on errors. Do not discard entered values on HTTP 500,
+timeout or disconnect.
 
 ## 7. Localization
 

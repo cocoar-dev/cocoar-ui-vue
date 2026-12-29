@@ -178,8 +178,8 @@ importers:
         specifier: ^0.55.1
         version: 0.55.1
       ses:
-        specifier: 2.2.0
-        version: 2.2.0
+        specifier: 2.4.1
+        version: 2.4.1
       vue:
         specifier: ^3.5.33
         version: 3.5.33(typescript@5.9.3)
@@ -300,8 +300,8 @@ importers:
         specifier: ^5.7.0
         version: 5.7.284
       ses:
-        specifier: 2.2.0
-        version: 2.2.0
+        specifier: 2.4.1
+        version: 2.4.1
       vue:
         specifier: ^3.5.32
         version: 3.5.33(typescript@5.9.3)
@@ -642,8 +642,8 @@ importers:
         specifier: ^0.5.1
         version: 0.5.1
       ses:
-        specifier: 2.2.0
-        version: 2.2.0
+        specifier: 2.4.1
+        version: 2.4.1
     devDependencies:
       '@cocoar/vue-localization':
         specifier: workspace:*
@@ -899,8 +899,8 @@ packages:
   '@endo/env-options@1.1.11':
     resolution: {integrity: sha512-p9OnAPsdqoX4YJsE98e3NBVhIr2iW9gNZxHhAI2/Ul5TdRfoOViItzHzTqrgUVopw6XxA1u1uS6CykLMDUxarA==}
 
-  '@endo/immutable-arraybuffer@1.1.2':
-    resolution: {integrity: sha512-u+NaYB2aqEugQ3u7w3c5QNkPogf8q/xGgsPaqdY6pUiGWtYiTiFspKFcha6+oeZhWXWQ23rf0KrUq0kfuzqYyQ==}
+  '@endo/immutable-arraybuffer@2.0.1':
+    resolution: {integrity: sha512-ocltySiYlxLHggOJl//spjS604xuy1D9zvtH8PSK7h37kzn+8JmPOVrMRaGnKHs7RaXbAyVNUTqaPnny6sfc6Q==}
 
   '@esbuild/aix-ppc64@0.21.5':
     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==}
@@ -3872,8 +3872,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  ses@2.2.0:
-    resolution: {integrity: sha512-mXZfO9O2bhE9E3INX5Dbqq+eo1Dj6Yeo+r7jas7GYTXRS6fzcZFYf0UbSHcXO7xJuPbhztBskSuSqJLMMoYMVQ==}
+  ses@2.4.1:
+    resolution: {integrity: sha512-GEVWpqSeS8FBrJCxzLLhyO9A+XbOtqllBi55DCv0EwKvWd4agw2IQm9MPwIO1BqTvwTeqwkC34IScCkVqguN6g==}
 
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
@@ -4616,7 +4616,7 @@ snapshots:
 
   '@endo/env-options@1.1.11': {}
 
-  '@endo/immutable-arraybuffer@1.1.2': {}
+  '@endo/immutable-arraybuffer@2.0.1': {}
 
   '@esbuild/aix-ppc64@0.21.5':
     optional: true
@@ -7974,11 +7974,11 @@ snapshots:
 
   semver@7.7.4: {}
 
-  ses@2.2.0:
+  ses@2.4.1:
     dependencies:
       '@endo/cache-map': 1.1.0
       '@endo/env-options': 1.1.11
-      '@endo/immutable-arraybuffer': 1.1.2
+      '@endo/immutable-arraybuffer': 2.0.1
 
   shebang-command@2.0.0:
     dependencies:
