@@ -8,7 +8,7 @@ export const noteElement = definePageElement<NoteNode['props']>({
   builder: {
     label: { key: 'coar.pageBuilder.type.note', fallback: 'Note' },
     icon: 'info',
-    defaults: () => ({ text: 'Note text.', variant: 'info' }),
+    defaults: (t) => ({ text: t('coar.pageBuilder.default.note', undefined, 'Note text.'), variant: 'info' }),
     preview: NotePreview,
   },
 });

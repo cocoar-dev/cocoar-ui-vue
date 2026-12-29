@@ -5,7 +5,9 @@ import { COAR_LOCALIZATION_KEY, CoarLocalizationService } from '@cocoar/vue-loca
 import CoarPageBuilder from '../CoarPageBuilder.vue';
 import BuilderElementCodeDialog from './BuilderElementCodeDialog.vue';
 import BuilderPageRootCodeDialog from './BuilderPageRootCodeDialog.vue';
+import { BUILTIN_ELEMENTS } from '../elements/builtins';
 import { QUICK_PROPERTY_PRESETS } from '../elements/registry';
+import { usePageBuilder } from './usePageBuilder';
 import type { PageCompositionRepository } from '../compositions';
 import type { PageNode } from '../schema';
 
@@ -116,6 +118,20 @@ describe('texts of the Builder', () => {
   ])('has a translation key for everything the code editor of %s shows', (_case, dialog, props) => {
     wrapper = mountTranslated(dialog, { schema: DOCUMENT, close: () => {}, ...props });
     expect(fixedTexts(wrapper.element, KNOWN)).toEqual([]);
+  });
+
+  it('starts a new element with texts in the language of the Builder', () => {
+    const builder = usePageBuilder({ t: (key) => `[${key}]` });
+    const english = usePageBuilder();
+    for (const type of Object.keys(BUILTIN_ELEMENTS)) {
+      builder.addChild([], type);
+      english.addChild([], type);
+    }
+    const texts = (root: PageNode) => (root as unknown as { children: { type: string; props: Record<string, unknown> }[] }).children
+      .flatMap(({ props }) => [props.label, props.text, ...((props.options as { label: string }[] | undefined) ?? []).map(({ label }) => label)])
+      .filter((text) => !!text);
+    expect(texts(builder.schema.value).filter((text) => !/^\[coar\.pageBuilder\.default\.\w+\]$/.test(String(text)))).toEqual([]);
+    expect(texts(english.schema.value)).toContain('Note text.');
   });
 
   it('gives a choice another key than the property with the same English name', () => {

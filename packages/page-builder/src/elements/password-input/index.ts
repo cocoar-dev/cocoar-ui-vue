@@ -11,7 +11,7 @@ export const passwordInputElement = definePageElement<PasswordInputNode['props']
     label: { key: 'coar.pageBuilder.type.passwordInput', fallback: 'Password' },
     icon: 'lock',
     group: 'element',
-    defaults: () => ({ label: 'Password' }),
+    defaults: (t) => ({ label: t('coar.pageBuilder.default.password', undefined, 'Password') }),
     quickProperties: [quick.label, quick.placeholder, quick.disabled, quick.required, quick.width],
     preview: PasswordInputPreview,
   },

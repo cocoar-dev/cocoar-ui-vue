@@ -118,6 +118,29 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.type.textInput` | `Text Input` |
 | `coar.pageBuilder.type.visualMarkup` | `Visual markup` |
 
+## Texts of a new element
+
+| Key | English |
+|---|---|
+| `coar.pageBuilder.default.button` | `Button` |
+| `coar.pageBuilder.default.checkbox` | `Checkbox` |
+| `coar.pageBuilder.default.date` | `Date` |
+| `coar.pageBuilder.default.dateTime` | `Date & time` |
+| `coar.pageBuilder.default.heading` | `Heading` |
+| `coar.pageBuilder.default.link` | `Link` |
+| `coar.pageBuilder.default.multiSelect` | `Multi select` |
+| `coar.pageBuilder.default.note` | `Note text.` |
+| `coar.pageBuilder.default.number` | `Number` |
+| `coar.pageBuilder.default.optionA` | `Option A` |
+| `coar.pageBuilder.default.optionB` | `Option B` |
+| `coar.pageBuilder.default.otp` | `Code` |
+| `coar.pageBuilder.default.paragraph` | `Paragraph text.` |
+| `coar.pageBuilder.default.password` | `Password` |
+| `coar.pageBuilder.default.radioGroup` | `Choose one` |
+| `coar.pageBuilder.default.select` | `Select` |
+| `coar.pageBuilder.default.switch` | `Switch` |
+| `coar.pageBuilder.default.textInput` | `Label` |
+
 ## Properties panel
 
 | Key | English |

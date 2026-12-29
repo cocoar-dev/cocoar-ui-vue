@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from '@cocoar/vue-localization';
 import type { HeadingNode } from '../../schema';
 import { headingTag } from '../../renderSafety';
 
@@ -6,11 +7,13 @@ const props = defineProps<{
   node: HeadingNode;
   resolveAsset?: (id: string) => string;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
   <component :is="headingTag(props.node.props?.level)" class="canvas-node__heading">
-    {{ props.node.props?.text || 'Heading' }}
+    {{ props.node.props?.text || t('coar.pageBuilder.default.heading', undefined, 'Heading') }}
   </component>
 </template>
 

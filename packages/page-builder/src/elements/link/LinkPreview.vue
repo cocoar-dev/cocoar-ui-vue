@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from '@cocoar/vue-localization';
 import { computed } from 'vue';
 import type { LinkNode } from '../../schema';
 import { leafSizeStyle } from '../previewUtils';
@@ -9,11 +10,13 @@ const props = defineProps<{
 }>();
 
 const sizeStyle = computed(() => leafSizeStyle(props.node.style));
+
+const { t } = useI18n();
 </script>
 
 <template>
   <button class="canvas-node__link" type="button" :style="sizeStyle">
-    {{ props.node.props?.label || 'Link' }}
+    {{ props.node.props?.label || t('coar.pageBuilder.default.link', undefined, 'Link') }}
   </button>
 </template>
 
