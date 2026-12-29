@@ -192,24 +192,50 @@ function quickPropertyMetadata(path: string, value: unknown): string {
  * `page` for page root code. Both expose the same `style` draft.
  */
 function quickPropertyLine(path: string, value: unknown, receiver: 'element' | 'page' = 'element'): string {
+  return `    ${quickAssignment(path, value, receiver, JSON.stringify)} // @locked ${quickPropertyMetadata(path, value)}`
+}
+
+/** `literal` writes a JSON-safe value as JavaScript. */
+function quickAssignment(
+  path: string,
+  value: unknown,
+  receiver: 'element' | 'page',
+  literal: (value: unknown) => string,
+): string {
   const match = QUICK_PROPERTY_PATH.exec(path)
   if (!match) throw new TypeError(`Unsupported Quick Property path "${path}".`)
   const [, root, property] = match
-  const serialized = JSON.stringify(value)
-  if (serialized === undefined) throw new TypeError(`Quick Property "${path}" must be JSON-safe.`)
+  if (JSON.stringify(value) === undefined) throw new TypeError(`Quick Property "${path}" must be JSON-safe.`)
   const candidate = value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : undefined
   const expression = candidate?.source === 'translation' && typeof candidate.key === 'string'
-    ? `i18n.text(${JSON.stringify(candidate.key)}, ${candidate.params === undefined ? 'undefined' : JSON.stringify(candidate.params)}, ${candidate.fallback === undefined ? 'undefined' : JSON.stringify(candidate.fallback)})`
-    : serialized
+    ? `i18n.text(${literal(candidate.key)}, ${candidate.params === undefined ? 'undefined' : literal(candidate.params)}, ${candidate.fallback === undefined ? 'undefined' : literal(candidate.fallback)})`
+    : literal(value)
   if (receiver === 'page' && root !== 'style') {
     throw new TypeError(`Page Root Quick Properties support style.* only, got "${path}".`)
   }
-  const assignment = root === 'validation'
+  return root === 'validation'
     ? `element.validation = { ...(element.validation || {}), ${property}: ${expression} };`
     : `${receiver}.${root}.${property} = ${expression};`
-  return `    ${assignment} // @locked ${quickPropertyMetadata(path, value)}`
+}
+
+/**
+ * The sandbox refuses source in which `import` or `eval` might be called or an
+ * HTML comment might start, without telling code from text. A text set in the
+ * panel ("Start the import.") is data, so spell these sequences as escapes.
+ */
+const sandboxLiteral = (value: unknown): string => JSON.stringify(value).replace(
+  /import|eval|<!--|-->/g,
+  (match) => `\\u${match.charCodeAt(0).toString(16).padStart(4, '0')}${match.slice(1)}`,
+)
+
+/** Authored code as the sandbox gets it: the panel's lines rebuilt from their data, without comments. */
+function sandboxSource(source: string, receiver: 'element' | 'page'): string {
+  return source.replace(/\r\n/g, '\n').split('\n').map((line) => {
+    const entry = Object.entries(readElementQuickProperties(line))[0]
+    return entry ? `    ${quickAssignment(entry[0], entry[1], receiver, sandboxLiteral)}` : line
+  }).join('\n')
 }
 
 function quickPropertyLines(source: string): string[] {
@@ -631,7 +657,7 @@ export function elementComputeRuntimeSource(
     text: (key, params, fallback) => ({ source: 'translation', key, ...(params ? { params } : {}), ...(fallback === undefined ? {} : { fallback }) }),
   });
   const defineElement = (definition) => definition;
-  const definition = (${source || DEFAULT_ELEMENT_CODE}\n);
+  const definition = (${sandboxSource(source || DEFAULT_ELEMENT_CODE, 'element')}\n);
   if (!definition || typeof definition !== 'object') throw new TypeError('Element Code must call defineElement({...}).');
   const self = clone(scope.elements[${JSON.stringify(elementName)}]);
   if (!self) throw new Error('Element ${elementName.replaceAll("'", "\\'")} is not available.');
@@ -678,7 +704,7 @@ export function pageRootComputeRuntimeSource(source: string): string {
     return result;
   };
   const definePageRoot = (definition) => definition;
-  const definition = (${source || DEFAULT_PAGE_ROOT_CODE}\n);
+  const definition = (${sandboxSource(source || DEFAULT_PAGE_ROOT_CODE, 'page')}\n);
   if (!definition || typeof definition !== 'object') throw new TypeError('Page Root Code must call definePageRoot({...}).');
   const current = clone(scope.elements.page);
   if (!current) throw new Error('Page root is not available.');
@@ -728,7 +754,7 @@ export function elementActionRuntimeSource(source: string, elementName: string):
     text: (key, params, fallback) => ({ source: 'translation', key, ...(params ? { params } : {}), ...(fallback === undefined ? {} : { fallback }) }),
   });
   const defineElement = (definition) => definition;
-  const definition = (${source || DEFAULT_ELEMENT_CODE}\n);
+  const definition = (${sandboxSource(source || DEFAULT_ELEMENT_CODE, 'element')}\n);
   const action = definition && definition.actions && definition.actions[input.actionName];
   if (typeof action !== 'function') throw new Error('Unknown element action "' + input.actionName + '".');
   const self = clone(input.elements[${JSON.stringify(elementName)}]);

@@ -195,6 +195,26 @@ describe('usePageCodeRuntime', () => {
     })))
   })
 
+  it.each(['Start the import.', 'import (CSV)', 'eval(x)', '<!-- note -->', 'back\\\\slash import.'])(
+    'treats a panel text as text, whatever it says: %s', async (text) => {
+      const elementCode = setElementQuickProperty(
+        setElementQuickProperty(code('element.props.text = element.props.text + "!"'), 'props.text', text),
+        'props.level', 3,
+      )
+      const { wrapper, runtime } = await render(pageOf([{ id: 'h', type: 'heading', name: 'h', props: { text: '' }, elementCode }]))
+      expect(runtime.pageCodeErrors.value).toEqual([])
+      expect(wrapper.get('h3').text()).toBe(`${text}!`)
+    })
+
+  it('says what is wrong when custom code contains a refused word', async () => {
+    const { runtime } = await render(pageOf([
+      { id: 'h', type: 'heading', name: 'h', props: { text: '' }, elementCode: code('element.props.text = "Start the import."') },
+    ]))
+    expect(runtime.pageCodeErrors.value).toEqual([
+      { nodeId: 'h', code: 'element', phase: 'compile', message: expect.stringContaining('"im" + "port"') },
+    ])
+  })
+
   it('clears an error once the code runs again', async () => {
     const { wrapper, runtime, context } = await render(pageOf([
       { id: 'h', type: 'heading', name: 'h', props: { text: 'fallback' }, elementCode: code('element.props.text = page.context.user.name') },

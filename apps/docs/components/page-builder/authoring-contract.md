@@ -54,6 +54,9 @@ Custom code has to run. The renderer never evaluates it: the host runs
 data-only result as `pageCodeValues`. It replaces the values read from the code
 once it arrives, and it is the same for everything custom code does not change.
 
+The sandbox refuses code in which `import` is followed by `.` or `(`, or `eval`
+by `(`, even inside a text or a comment. Texts set in the panel are not affected.
+
 Leaving the runtime out does **not** produce an error. The page shows its Quick
 Properties, but nothing custom code computes, and buttons with a click action do
 nothing.

@@ -72,6 +72,12 @@ function post(message: RuntimeToMainMessage) {
 }
 
 function errorMessage(error: unknown): string {
+  // SES names neither the word nor a way out, and its line number counts generated code.
+  const refused = /\(SES_(IMPORT|EVAL)_REJECTED\)/.exec(String(error))?.[1]?.toLowerCase();
+  if (refused) {
+    return `"${refused}" followed by "(" or "." is not allowed, not even in a text or a comment. ` +
+      `In a text, write "${refused.slice(0, 2)}" + "${refused.slice(2)}".`;
+  }
   if (error instanceof Error && error.message) return error.message;
   return String(error || 'Unknown script runtime error.');
 }
