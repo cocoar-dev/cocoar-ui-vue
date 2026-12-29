@@ -84,6 +84,7 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.canvas.notAllowed` | `Not in allowedElements — skipped at runtime` |
 | `coar.pageBuilder.canvas.unknownType` | `Unknown type "{type}" — skipped at runtime` |
 | `coar.pageBuilder.canvas.visibleWhen` | `Shown conditionally — depends on "{field}"` |
+| `coar.pageBuilder.canvas.zoomFit` | `Fit to width` |
 | `coar.pageBuilder.canvas.zoomIn` | `Zoom in` |
 | `coar.pageBuilder.canvas.zoomLevel` | `Zoom level in percent` |
 | `coar.pageBuilder.canvas.zoomOut` | `Zoom out` |

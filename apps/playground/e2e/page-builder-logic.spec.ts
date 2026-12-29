@@ -35,8 +35,9 @@ test.describe('PageBuilder element code authoring', () => {
     await preview.getByRole('textbox', { name: 'Password' }).fill('secret123')
     await expect(submit).toBeEnabled()
 
+    // The size in the page; on screen the preview is scaled to fit.
     const passwordWidth = await preview.getByRole('textbox', { name: 'Password' }).evaluate((element) =>
-      element.closest('.coar-form-field')?.getBoundingClientRect().width,
+      element.closest<HTMLElement>('.coar-form-field')?.offsetWidth,
     )
     expect(passwordWidth).toBe(240)
   })
