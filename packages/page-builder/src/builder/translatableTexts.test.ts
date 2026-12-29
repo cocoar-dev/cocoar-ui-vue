@@ -1,18 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { nextTick, type Component } from 'vue';
 import { COAR_LOCALIZATION_KEY, CoarLocalizationService } from '@cocoar/vue-localization';
 import CoarPageBuilder from '../CoarPageBuilder.vue';
+import BuilderElementCodeDialog from './BuilderElementCodeDialog.vue';
+import BuilderPageRootCodeDialog from './BuilderPageRootCodeDialog.vue';
 import { QUICK_PROPERTY_PRESETS } from '../elements/registry';
 import type { PageCompositionRepository } from '../compositions';
 import type { PageNode } from '../schema';
 
+// Monaco has texts of its own and loads long after a test is over.
+vi.mock('@cocoar/vue-script-editor', () => ({
+  CoarScriptEditor: { template: '<div class="coar-script-editor" />' },
+}));
+
 /** Every text the Builder translates shows as its key in brackets, so all other words are fixed in the code. */
-function mountTranslated(schema: PageNode, props: Record<string, unknown> = {}) {
+function mountTranslated(component: Component, props: Record<string, unknown>) {
   const service = new CoarLocalizationService();
   vi.spyOn(service, 't').mockImplementation((key) => `[${key}]`);
-  return mount(CoarPageBuilder, {
-    props: { modelValue: schema, ...props },
+  return mount(component, {
+    props,
     global: { provide: { [COAR_LOCALIZATION_KEY as symbol]: service } },
     attachTo: document.body,
   });
@@ -61,7 +68,7 @@ describe('texts of the Builder', () => {
   afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); });
 
   it('has a translation key for everything the editor and the panel show', async () => {
-    wrapper = mountTranslated(DOCUMENT);
+    wrapper = mountTranslated(CoarPageBuilder, { modelValue: DOCUMENT });
     await nextTick();
     const found = new Set(fixedTexts(wrapper.element, KNOWN));
     await wrapper.get('button[title="[coar.pageBuilder.chrome.insertElements]"]').trigger('click');
@@ -84,18 +91,31 @@ describe('texts of the Builder', () => {
 
   it('has a translation key for everything the other tabs show', async () => {
     const compositionRepository = { list: async () => [], get: async () => undefined } as unknown as PageCompositionRepository;
-    wrapper = mountTranslated(DOCUMENT, { compositionRepository, config: { contextFields: [{ path: 'zpath', type: 'array' }] } });
+    wrapper = mountTranslated(CoarPageBuilder, {
+      modelValue: DOCUMENT,
+      compositionRepository,
+      config: { contextFields: [{ path: 'zpath', type: 'array' }] },
+    });
     await nextTick();
     const found = new Set<string>();
     const tabs = wrapper.findAll('[role="tab"]');
-    expect(tabs).toHaveLength(6);
-    for (const tab of tabs) {
+    const panes = ['.pb-builder__bar-control, .pb-viewport', '.pb-builder__preview-pane', '.pb-page-code', '.pb-translations', '.pb-compositions', '.pb-builder__json-pane'];
+    expect(tabs).toHaveLength(panes.length);
+    for (const [index, tab] of tabs.entries()) {
       await tab.trigger('click');
-      await nextTick();
+      await vi.waitFor(() => expect(wrapper!.find(panes[index]).exists()).toBe(true));
       await nextTick();
       for (const text of fixedTexts(wrapper.element, KNOWN)) found.add(text);
     }
     expect([...found]).toEqual([]);
+  });
+
+  it.each([
+    ['an element', BuilderElementCodeDialog, { node: (DOCUMENT as unknown as { children: unknown[] }).children[1] }],
+    ['the page', BuilderPageRootCodeDialog, {}],
+  ])('has a translation key for everything the code editor of %s shows', (_case, dialog, props) => {
+    wrapper = mountTranslated(dialog, { schema: DOCUMENT, close: () => {}, ...props });
+    expect(fixedTexts(wrapper.element, KNOWN)).toEqual([]);
   });
 
   it('gives a choice another key than the property with the same English name', () => {
