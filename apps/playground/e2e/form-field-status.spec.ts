@@ -506,6 +506,10 @@ test('inside a dialog: the icon toggles its popover, the dialog stays', async ({
     };
   });
   expect(clip).toEqual({ outline: 'solid', shadow: 'none', inside: true });
+  // Measured once the dialog has finished opening, which scales it.
+  await dialog.evaluate((element) => Promise.all(
+    document.getAnimations().filter(({ effect }) => (effect as KeyframeEffect).target?.contains(element)).map(({ finished }) => finished),
+  ));
   const save = await page.locator('[data-dialog-save]').boundingBox();
   const button = dialog.getByRole('button', { name: 'Show details for Menge' });
   const unnamedDialogs = () =>
