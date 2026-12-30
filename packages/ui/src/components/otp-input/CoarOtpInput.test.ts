@@ -113,6 +113,16 @@ describe('CoarOtpInput', () => {
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['1']);
   });
 
+  it('Backspace on filled cell clears it wherever the caret is', async () => {
+    const w = mountOtp({ modelValue: '123' });
+    await nextTick();
+    const cell = w.findAll('input')[1];
+    (cell.element as HTMLInputElement).setSelectionRange(0, 0);
+    await cell.trigger('keydown', { key: 'Backspace' });
+    await nextTick();
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['13']);
+  });
+
   it('Delete on filled cell clears it without jumping', async () => {
     const w = mountOtp({ modelValue: '123' });
     await nextTick();
@@ -121,6 +131,27 @@ describe('CoarOtpInput', () => {
     await nextTick();
     // Cell 1 was '2'; deleting it leaves '1' '' '3'.
     expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['13']);
+  });
+
+  // ─── Overwriting a filled cell ─────────────────────────────────
+
+  it.each(['focus', 'mouseup'])('%s selects the content of a filled cell', async (event) => {
+    const w = mountOtp({ modelValue: '123' });
+    const cell = w.findAll('input')[1];
+    const el = cell.element as HTMLInputElement;
+    el.setSelectionRange(1, 1);
+    await cell.trigger(event);
+    expect([el.selectionStart, el.selectionEnd]).toEqual([0, 1]);
+  });
+
+  it('keeps the content selected after a refused character', async () => {
+    const w = mountOtp({ modelValue: '123' });
+    const cell = w.findAll('input')[1];
+    const el = cell.element as HTMLInputElement;
+    el.value = 'x';
+    await cell.trigger('input');
+    expect(el.value).toBe('2');
+    expect([el.selectionStart, el.selectionEnd]).toEqual([0, 1]);
   });
 
   // ─── Paste spread ─────────────────────────────────────────────
