@@ -24,6 +24,7 @@ import { CoarNote } from '@cocoar/vue-ui';
 import { compilePagePattern, isValidEmail, isUnsafeFieldName } from './renderSafety';
 import PageNode_ from './PageNode.vue';
 import { resolveNodeStyle } from './responsive';
+import { useWithheldAutofill } from './useWithheldAutofill';
 import { evaluateCondition } from './conditions';
 import { readAllowedContext, resolveExpressionStyle, resolveNodeRuntime, resolveRuntimeBinding, safeReadPath } from './runtimeBindings';
 import { validatePageDocument } from './documentValidation';
@@ -716,6 +717,8 @@ function onEnterKey(e: KeyboardEvent) {
   }
 }
 
+const autofill = useWithheldAutofill(rootEl);
+
 const ctx: PageRendererContext = {
   get actions() { return props.actions; },
   // The builder passes one shared config to both components; the explicit
@@ -809,6 +812,10 @@ const ctx: PageRendererContext = {
   triggerAction(id, validates = false, actionValues) {
     void runTrigger(id, validates, actionValues);
   },
+  isDisabledTooEarly: (node) => autofill.isPending.value && (
+    props.pageCodeValues?.nodes[node.id]?.props?.disabled === true
+    || (node as ElementNode).bindings?.disabled !== undefined
+  ),
   triggerElementAction(actionProps, validates = false) {
     if (!actionProps.action) return;
     void runTrigger(actionProps.action, validates, actionValuesFromProps(actionProps));
@@ -834,7 +841,13 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootEl" class="coar-page-renderer" @keydown.enter="onEnterKey">
+  <div
+    ref="rootEl"
+    class="coar-page-renderer"
+    @keydown.enter="onEnterKey"
+    @animationstart.capture="autofill.onAnimationStart"
+    @input.capture="autofill.onInput"
+  >
     <!-- Form-level error channel (`_form` / action rejection). The default
          banner sits above the page; the slot replaces the presentation, and a
          consumer element can render it in-page via usePageElement().formError. -->
@@ -866,5 +879,18 @@ defineExpose({
 
 .pb-form-error {
   margin-bottom: var(--coar-spacing-m);
+}
+</style>
+
+<style>
+/* Tells useWithheldAutofill that the browser filled a field in; it paints nothing.
+   Not scoped, which would rename the animation. */
+@keyframes coar-page-autofill {
+  from { outline-offset: 0; }
+  to { outline-offset: 0; }
+}
+
+.coar-page-renderer input:autofill {
+  animation: coar-page-autofill 1ms;
 }
 </style>
