@@ -79,6 +79,11 @@ export interface PageRendererContext {
   /** Mark a field as touched (called on blur). */
   markTouched: (name: string) => void
   triggerAction: (id: string, validates?: boolean, actionValues?: ActionValues) => void
+  /**
+   * Whether page code or a binding disables this element while the browser still
+   * withholds the values of filled-in fields: the answer is about empty fields.
+   */
+  isDisabledTooEarly: (node: PageNode) => boolean
   /** Shared path for every registry element that declares the ActionProps contract. */
   triggerElementAction: (props: ActionProps, validates?: boolean) => void
 }
