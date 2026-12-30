@@ -172,8 +172,14 @@ async function settled(page: Page): Promise<Buffer> {
 // A page of many fields has a few such pixels at every rounded corner (100 on the page
 // builder's inspector), each off by one level; a 1280x900 capture has 1,152,000 pixels.
 const NOISE = { pixels: 400, levels: 2 };
+// A few pixels at a rounded corner or an icon can differ by more: 8 by 7 levels in the tree of
+// the data grid, 4 by 32 in the date fields, depending on the machine. A difference of style
+// has more pixels: the thinnest line of a component is longer than that.
+const SPECKS = { pixels: 12, levels: 40 };
+const isNoise = ({ pixels, levels }: { pixels: number; levels: number }) =>
+  [NOISE, SPECKS].some((limit) => pixels <= limit.pixels && levels <= limit.levels);
 
-/** How two captures differ: identical, or at most a few pixels by at most two levels. */
+/** How two captures differ, and whether only the rasterizer made the difference. */
 async function rasterNoise(browser: Browser, first: Buffer, second: Buffer) {
   if (first.equals(second)) return { pixels: 0, levels: 0, withinNoise: true };
   const page = await browser.newPage();
@@ -201,7 +207,7 @@ async function rasterNoise(browser: Browser, first: Buffer, second: Buffer) {
       }
       return { pixels: count, levels };
     }, [first, second].map((image) => `data:image/png;base64,${image.toString('base64')}`));
-    return { ...result, withinNoise: result.pixels <= NOISE.pixels && result.levels <= NOISE.levels };
+    return { ...result, withinNoise: isNoise(result) };
   } finally {
     await page.close();
   }
@@ -248,9 +254,8 @@ test.describe('Compact as a theme class, without .coar-compact', () => {
       };
       // Two loads of the very same page can differ in the anti-aliasing of rounded
       // corners (the browser rasterises them per load, outside Docker with the host's
-      // GPU): a few pixels, one or two levels of a channel. A difference of style is
-      // never that small, so only this noise is tolerated, and a pair is repeated
-      // before it counts as different.
+      // GPU): see NOISE and SPECKS. A pair beyond that is repeated before it counts
+      // as different.
       let [byClass, byTheme] = await pair();
       let noise = await rasterNoise(browser, byClass, byTheme);
       for (let attempt = 1; attempt < 3 && !noise.withinNoise; attempt += 1) {
