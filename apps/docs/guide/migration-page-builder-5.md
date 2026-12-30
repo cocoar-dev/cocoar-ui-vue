@@ -46,11 +46,10 @@ The panel shows the important properties of an element. What it no longer offers
 | Condition | `element.visibleWhen = { field: 'country', equals: 'at' }` |
 | Default value | `element.defaultValue = 'at'` |
 | Validation rules | `element.validation = { ...element.validation, minLength: 8 }` |
-| Validate before the action, default button | `element.props.validates = true`, `element.props.default = true` |
 | Action values | `element.props.actionValues = { language: 'de' }` |
 | Binding | `element.bindings = { text: { source: 'item', path: 'label' } }` |
 | Style per breakpoint | `element.responsive = { tablet: { width: '50%' } }` |
-| Enter submits the page | `page.enterSubmits = true` in Page Code |
+| Enter submits the page | **Triggered by Enter** on the button sets it, or `page.enterSubmits = true` in Page Code |
 
 A chip in the panel marks a value that comes from a binding or a breakpoint override of the document. Editing it
 replaces the binding, and changes the override in place.

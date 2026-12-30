@@ -10,7 +10,7 @@ import {
   CoarButton,
   type CoarSelectOption,
 } from '@cocoar/vue-ui';
-import type { LocalizedValue, PageBreakpoint, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
+import type { ButtonNode, LocalizedValue, PageBreakpoint, PageNode, NodeStyle, ElementNode, FieldValidation, PageRootNode, PageTranslations, PropertyBinding, TranslationBinding } from '../schema';
 import { BUILDER_API, BUILDER_BREAKPOINT, BUILDER_COMPOSITIONS, BUILDER_CONFIG, BUILDER_LOCALE, BUILDER_LOGIC, BUILDER_FINDINGS } from './builderContext';
 import type { NodePath } from './operations';
 import { useMergedElements } from '../elements/useMergedElements';
@@ -19,7 +19,7 @@ import { isElementAllowed } from '../schema';
 import { resolveNodeStyle } from '../responsive';
 import { isExpressionBinding, isExpressionBindingEnabled } from '../runtimeBindings';
 import { collectElementNames, elementNameBase, uniqueElementName } from './nodeDefaults';
-import { elementCodeHasClickAction, hasCustomCode, readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
+import { applyPageCodeValues, elementCodeHasClickAction, hasCustomCode, readElementQuickProperties, setElementQuickProperty, setPageRootQuickProperty } from '../pageCode';
 import {
   PAGE_ROOT_QUICK_PROPERTIES,
   isQuickCompound,
@@ -406,6 +406,36 @@ function setVisible(breakpoint: PageBreakpoint, visible: boolean) {
   } as Partial<PageNode>);
 }
 
+// ─── Enter ───────────────────────────────────────────────────────────────────
+
+function buttonsOf(root: PageNode): ButtonNode[] {
+  const own = root.type === 'button' ? [root as ButtonNode] : [];
+  return 'children' in root && Array.isArray(root.children) ? [...own, ...root.children.flatMap(buttonsOf)] : own;
+}
+
+/** Enter triggers a marked button only on a page that listens to Enter at all. */
+const isEnterButton = computed(() =>
+  !!(builder.schema.value as PageRootNode).enterSubmits
+  && (quickPropertyValues.value['props.default'] ?? elementNode.value?.props.default) === true);
+
+/**
+ * Marks the button for Enter and lets the page listen to it, in one step. Other
+ * marked buttons stay: a page of several steps has one in each, and the first
+ * visible one counts. The page stops listening when no button is left for Enter.
+ */
+function setEnterButton(marked: boolean) {
+  const current = elementNode.value;
+  if (!current) return;
+  const root = builder.schema.value as PageRootNode;
+  const isUsedByOthers = buttonsOf(applyPageCodeValues(root)).some(({ id, props }) =>
+    id !== current.id && (props.default || props.validates));
+  const inDocument = current.props.default === true;
+  builder.patchAll([
+    [path.value as NodePath, assignmentCode('props.default', marked === inDocument ? undefined : marked)],
+    [[], { enterSubmits: marked || (isUsedByOthers && root.enterSubmits) || undefined } as Partial<PageNode>],
+  ]);
+}
+
 // ─── Hints ───────────────────────────────────────────────────────────────────
 
 /** The locked lines matter to an author only beside code of their own. */
@@ -748,6 +778,14 @@ v-if="elementNode"
               :label="quickPropertyLabel(property)"
               @update:model-value="(v) => updateQuickProperty(property, v)"
             />
+            <CoarCheckbox
+              v-else-if="property.control === 'enter'"
+              size="xs"
+              :model-value="isEnterButton"
+              :label="quickPropertyLabel(property)"
+              :title="t('coar.pageBuilder.quick.enterHint', undefined, 'Enter in a text field triggers the first visible button with this mark. Without one it is the first that checks the fields.')"
+              @update:model-value="setEnterButton"
+            />
             <OptionsEditor
               v-else-if="property.control === 'options'"
               size="xs"
@@ -823,7 +861,7 @@ v-if="elementNode"
             </button>
           </div>
           <button
-            v-if="isAssigned(property.path)"
+            v-if="property.control !== 'enter' && isAssigned(property.path)"
             type="button"
             class="pb-props__quick-reset"
             :title="t('coar.pageBuilder.quick.removeAssignment', { label: quickPropertyLabel(property) }, 'Remove the {label} assignment')"

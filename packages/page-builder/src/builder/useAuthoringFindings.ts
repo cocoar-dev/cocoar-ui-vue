@@ -52,7 +52,6 @@ export function useAuthoringFindings(
     const namedElements: Array<{ node: PageNode; name: string }> = [];
     const namedFields: Array<{ node: PageNode; name: string }> = [];
     const conditionalNodes: Array<{ node: PageNode; vw: unknown }> = [];
-    const defaultButtons: PageNode[] = [];
     const registry = elements.value;
     const knownActions = new Set(config.value?.availableActions?.map((a) => a.id) ?? []);
     const hasAvailableActions = (config.value?.availableActions?.length ?? 0) > 0;
@@ -163,9 +162,6 @@ export function useAuthoringFindings(
       }
 
       // ── Registry-declared action elements: shared wiring + payload ──────
-      if (n.type === 'button' && !codeDriven && (n as ButtonNode).props.default) {
-        defaultButtons.push(n);
-      }
       if (def?.action && !codeDriven) {
         const actionProps = (n as ElementNode<string, ActionProps>).props;
         const action = actionProps.action;
@@ -467,7 +463,14 @@ export function useAuthoringFindings(
       });
     }
 
-    // ── Enter-to-submit: only ONE default button can win ──────────────────
+    // ── Enter-to-submit: only ONE default button can win. A page of several
+    //    steps has one in each, so buttons that show conditionally do not count ──
+    const alwaysShownDefaults = (n: PageNode): PageNode[] => {
+      if ((n as ElementNode).visibleWhen !== undefined) return [];
+      if (n.type === 'button') return (n as ButtonNode).props.default ? [n] : [];
+      return 'children' in n && Array.isArray(n.children) ? n.children.flatMap(alwaysShownDefaults) : [];
+    };
+    const defaultButtons = codeDriven ? [] : alwaysShownDefaults(page);
     if (defaultButtons.length > 1) {
       for (const n of defaultButtons) {
         out.push({

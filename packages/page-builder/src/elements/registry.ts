@@ -111,7 +111,7 @@ export interface PageElementQuickProperty {
    * - `action`: `config.availableActions`, else the action id as text
    * - `context-array`: the array fields of `config.contextFields`, else the path as text
    */
-  control: 'text' | 'boolean' | 'select' | 'options' | 'asset' | 'action' | 'context-array' | 'visibility';
+  control: 'text' | 'boolean' | 'select' | 'options' | 'asset' | 'action' | 'context-array' | 'visibility' | 'enter';
   /** Explicit authoring contract; never inferred from the current value. */
   valueKind?: 'literal' | 'localized-text';
   options?: readonly PageElementQuickPropertyOption[];
@@ -181,6 +181,9 @@ export const QUICK_PROPERTY_PRESETS = {
   asset: { path: 'props.assetId', label: quickLabel('Image'), control: 'asset' },
   alt: { path: 'props.alt', label: quickLabel('Alt text'), control: 'text', valueKind: 'localized-text' },
   action: { path: 'props.action', label: quickLabel('Action'), control: 'action' },
+  // Together with the page's `enterSubmits`, which the panel switches on with it.
+  enter: { path: 'props.default', label: quickLabel('Triggered by Enter'), control: 'enter' },
+  validates: { path: 'props.validates', label: quickLabel('Check fields first'), control: 'boolean' },
   contextArray: { path: 'props.contextPath', label: quickLabel('Data source'), control: 'context-array' },
   width: { path: 'style.width', label: quickLabel('Width'), control: 'text' },
   hidden: { path: 'style.hidden', label: quickLabel('Visible on'), control: 'visibility' },

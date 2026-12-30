@@ -160,7 +160,7 @@ Built-in rules:
 | `visibleWhen` references a field that is not on the page | warning |
 | `visibleWhen` chain is circular (incl. self-reference and loops through ancestor containers) — fields can lock each other hidden | warning |
 | `visibleWhen.equals` targets a multi-value (`string[]`) field — the condition can never match | warning |
-| Multiple buttons claim `default` — Enter fires only the first in tree order | warning |
+| Multiple buttons that always show claim `default` — Enter fires only the first in tree order | warning |
 | Field name is reserved (`__proto__`, `constructor`, `prototype`) — excluded from the value model | error |
 | `optionsSourceId` is set but `config.optionsSource` is not configured | warning |
 

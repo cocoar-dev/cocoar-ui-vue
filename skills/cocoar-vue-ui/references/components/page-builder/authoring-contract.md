@@ -125,7 +125,7 @@ would invite authors to bypass.
 
 | Field | Surface |
 |---|---|
-| `enterSubmits` | Page Root Code (`page.enterSubmits`) |
+| `enterSubmits` | **Triggered by Enter** on a button switches it on; Page Root Code (`page.enterSubmits`) overrides it |
 | `style`, `responsive` | Page Root Code, Quick Properties |
 | `pageCode`, `rootCode`, `stateCode` | Their own editors |
 | `translations` | Translations tab |

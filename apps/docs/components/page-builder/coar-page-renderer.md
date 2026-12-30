@@ -500,10 +500,10 @@ The default banner renders above the page (a `CoarNote` with `role="alert"`). Tw
 
 Enter-to-submit is double opt-in — the page and the element under the caret both agree:
 
-1. The **page root** sets `enterSubmits: true` (a checkbox in the builder's Page section; default off).
+1. The **page root** sets `enterSubmits: true` (off by default; **Triggered by Enter** on a button in the Builder switches it on).
 2. The **element** declares Enter-eligibility in its definition (`value.submitOnEnter`). Built-ins: single-line `text-input` (`rows <= 1`), `password-input`, `number-input`. A multiline textarea, `select`s, `otp-input`, the date inputs (their picker panel uses Enter) and consumer elements that don't declare the flag never submit on Enter.
 
-A plain Enter (no modifiers) inside an eligible input fires the page's **default button**: the first button with `default: true` (set in Element Code; the lint warns when several buttons claim it), else the first `validates: true` button in tree order — with the full submit pipeline (validation, `onValidate`, busy state). Before triggering, the input is blurred so commit-on-blur controls (number input) flush the value the user sees. An Enter the element already consumed (`preventDefault`, e.g. inside a picker popover) and an IME composition-commit Enter never submit.
+A plain Enter (no modifiers) inside an eligible input fires the page's **default button**: the first button with `default: true` (**Triggered by Enter** in the Builder; the lint warns when several buttons that always show claim it), else the first `validates: true` button in tree order — with the full submit pipeline (validation, `onValidate`, busy state). Before triggering, the input is blurred so commit-on-blur controls (number input) flush the value the user sees. An Enter the element already consumed (`preventDefault`, e.g. inside a picker popover) and an IME composition-commit Enter never submit.
 
 ## Conditional visibility (`visibleWhen`)
 
