@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ref } from 'vue';
+import { effectScope, ref } from 'vue';
 import { useCanvasZoom, CANVAS_ZOOM_STEPS } from './useCanvasZoom';
 
 const MIN = CANVAS_ZOOM_STEPS[0];
@@ -56,6 +56,38 @@ describe('useCanvasZoom', () => {
     setZoom(MIN);
     step(-1);
     expect(zoom.value).toBe(MIN);
+  });
+
+  describe('fitting', () => {
+    /** Elements with a layout; happy-dom has none and no ResizeObserver callback of its own. */
+    function fitted(pane: number, page: number) {
+      const width = (value: number) => Object.defineProperties(document.createElement('div'), {
+        clientWidth: { value }, offsetWidth: { value }, offsetHeight: { value: 500 },
+      });
+      return effectScope().run(() => useCanvasZoom(ref(width(pane)), ref(width(page))))!;
+    }
+
+    it('starts with the whole width in view, in whole percent', () => {
+      const { zoom, isFitted, frameStyle } = fitted(633, 1328);
+      expect(isFitted.value).toBe(true);
+      expect(zoom.value).toBe(0.47);
+      expect(Number.parseFloat(frameStyle.value.width!)).toBeLessThanOrEqual(633);
+    });
+
+    it('never enlarges a page narrower than its pane', () => {
+      expect(fitted(900, 390).zoom.value).toBe(1);
+    });
+
+    it('keeps the level the author picked until asked to fit again', () => {
+      const { zoom, isFitted, step, reset, fit } = fitted(640, 1280);
+      expect(zoom.value).toBe(0.5);
+      step(1);
+      expect([zoom.value, isFitted.value]).toEqual([0.75, false]);
+      reset();
+      expect([zoom.value, isFitted.value]).toEqual([1, false]);
+      fit();
+      expect([zoom.value, isFitted.value]).toEqual([0.5, true]);
+    });
   });
 
   it('reset returns to 100%', () => {

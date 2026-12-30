@@ -377,7 +377,9 @@ watch(activeMonth, (month) => {
 });
 
 function onScroll(): void {
-  if (isScrollingProgrammatically) return;
+  // Until the opening position is reached the list stands at its first month. A scroll event
+  // then (its scrollbars and fonts still settle) is no choice of the user's.
+  if (isScrollingProgrammatically || !isScrollPositioned.value) return;
 
   const container = scrollContainerRef.value;
   if (!container) return;

@@ -137,6 +137,6 @@ describe('texts of the Builder', () => {
   it('gives a choice another key than the property with the same English name', () => {
     const hidden = QUICK_PROPERTY_PRESETS.overflow.options.find((option) => option.value === 'hidden');
     expect(hidden?.label.key).toBe('coar.pageBuilder.option.overflow.hidden');
-    expect(QUICK_PROPERTY_PRESETS.hidden.label.key).toBe('coar.pageBuilder.quick.hidden');
+    expect(QUICK_PROPERTY_PRESETS.overflow.label.key).toBe('coar.pageBuilder.quick.overflow');
   });
 });

@@ -53,15 +53,6 @@ export function usePageCompositions({ builder, repository, management, open }: U
     return found
   })
 
-  const insertTarget = computed<{ path: NodePath; index?: number } | null>(() => {
-    const selected = builder.selectedPath.value
-    if (!selected) return null
-    const location = getNodeAt(builder.schema.value, selected)
-    if (!location) return null
-    if ('children' in location.node && Array.isArray(location.node.children)) return { path: selected }
-    if (selected.length === 0) return null
-    return { path: selected.slice(0, -1), index: selected[selected.length - 1] + 1 }
-  })
   const selectedSummary = computed(() => {
     const id = selectedLink.value?.reference.id
     return id ? summaries.value.find((entry) => entry.id === id) : undefined
@@ -150,8 +141,7 @@ export function usePageCompositions({ builder, repository, management, open }: U
   }
 
   async function insert(id: string, version?: string): Promise<boolean> {
-    const target = insertTarget.value
-    if (!target) return false
+    const target = builder.insertTarget.value
     return insertAt(id, version, target.path, target.index)
   }
 
@@ -228,7 +218,6 @@ export function usePageCompositions({ builder, repository, management, open }: U
     selectedLink,
     selectedSummary,
     selectedIsLatest,
-    insertTarget,
     reload,
     createFromSelection,
     insertAt,

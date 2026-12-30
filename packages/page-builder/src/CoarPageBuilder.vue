@@ -12,7 +12,6 @@ import {
 import { useI18n, useLocalization } from '@cocoar/vue-localization';
 import { CURRENT_PAGE_SCHEMA_VERSION, type ElementNode, type PageBreakpoint, type PageNode, type PageRootNode, type PageConfig, type RuntimeExpressionValues, type PageCompositionReference } from './schema';
 import type { CoarScriptEditorExtraLib } from '@cocoar/vue-script-editor';
-import type { PageCodeRuntimeValues } from './pageCode';
 import { usePageCodeRuntime, type PageCodeError } from './runtime/usePageCodeRuntime';
 import type { PageRuntimeHost } from './runtime/PageRuntimeHost';
 import { PAGE_BREAKPOINT_WIDTHS, breakpointForWidth } from './responsive';
@@ -110,10 +109,6 @@ const props = defineProps<{
   previewFallbackSchema?: PageNode
   /** Sandbox results used by the embedded preview; source code is never evaluated by the builder itself. */
   previewExpressionValues?: RuntimeExpressionValues
-  /** @deprecated The Builder now owns its preview runtime. */
-  previewPageCodeValues?: PageCodeRuntimeValues
-  /** @deprecated Used only as a fallback for actions unknown to the Builder runtime. */
-  previewOnAction?: (id: string, values: ActionValues) => void | Promise<unknown>
   /** Application-owned capability host reused by the Builder's isolated preview session. */
   previewRuntimeHost?: PageRuntimeHost
   previewRuntimePageId?: string
@@ -334,9 +329,11 @@ const previewViewportRef = ref<HTMLElement | null>(null);
 const previewFrameRef = ref<HTMLElement | null>(null);
 const {
   zoom: previewZoom,
+  isFitted: previewIsFitted,
   step: previewZoomStep,
   setZoom: previewZoomSet,
   reset: previewZoomReset,
+  fit: previewZoomFit,
   contentStyle: previewScaleContentStyle,
   frameStyle: previewScaleFrameStyle,
 } = useCanvasZoom(previewViewportRef, previewFrameRef, {
@@ -405,8 +402,7 @@ const builderRuntime = computed(() => ({
 provide(BUILDER_RUNTIME, builderRuntime);
 
 async function runPreviewAction(id: string, values: ActionValues) {
-  if (await previewRuntime.runPageAction(id, values)) return;
-  await props.previewOnAction?.(id, values);
+  await previewRuntime.runPageAction(id, values);
 }
 
 function onPreviewRuntimeChange(scope: {
@@ -755,11 +751,13 @@ function applyJson() {
                 </label>
                 <BuilderZoomControl
                   :zoom="previewZoom"
+                  :fitted="previewIsFitted"
                   :min="CANVAS_ZOOM_STEPS[0]"
                   :max="CANVAS_ZOOM_STEPS[CANVAS_ZOOM_STEPS.length - 1]"
                   @step="previewZoomStep"
                   @set="previewZoomSet"
                   @reset="previewZoomReset"
+                  @fit="previewZoomFit"
                 />
               </div>
               <div ref="previewViewportRef" class="pb-builder__preview">
@@ -1220,6 +1218,7 @@ function applyJson() {
 .pb-builder__preview {
   padding: 20px 24px;
   overflow: auto;
+  scrollbar-gutter: stable;
   flex: 1;
   min-height: 0;
   box-sizing: border-box;

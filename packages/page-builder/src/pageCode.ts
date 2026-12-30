@@ -307,6 +307,14 @@ function setQuickProperty(
   return lines.join('\n')
 }
 
+/** Whether the code holds more than the frame and the values of the panel. */
+export function hasCustomCode(source: string | undefined, receiver: 'element' | 'page' = 'element'): boolean {
+  if (!source?.trim()) return false
+  const constrained = receiver === 'page' ? constrainPageRootCode(source) : constrainElementCode(source)
+  const own = constrained.replace(/\r\n/g, '\n').split('\n').filter((line) => !parseQuickLine(line)).join('\n')
+  return own !== (receiver === 'page' ? DEFAULT_PAGE_ROOT_CODE : DEFAULT_ELEMENT_CODE)
+}
+
 /** Adds, replaces, or removes one machine-owned assignment without parsing custom code. */
 export function setElementQuickProperty(source: string | undefined, path: string, value: unknown): string {
   return setQuickProperty(constrainElementCode(source), path, value, 'element', 'Element Code')

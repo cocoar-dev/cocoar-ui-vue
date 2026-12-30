@@ -402,11 +402,10 @@ describe('CoarScrollableCalendar', () => {
       expect(log).toEqual(['sleep true', `scrollTop ${3 * MONTH_HEIGHT} on viewport`, 'sleep false']);
     });
 
-    it('positions the list only once the web fonts that are loading have arrived', async () => {
-      // Arriving after the opening, they change the months' height: the browser's scroll
-      // anchoring would move the list, which OverlayScrollbars takes for a user's scroll.
-      let fontsArrive!: () => void;
-      const ready = new Promise<void>((resolve) => { fontsArrive = resolve; });
+    /** Web fonts that are still loading; the returned function lets them arrive. */
+    function loadingFonts(): () => void {
+      let resolveReady!: () => void;
+      const ready = new Promise<void>((resolve) => { resolveReady = resolve; });
       const fonts = { status: 'loading', ready };
       const original = Object.getOwnPropertyDescriptor(document, 'fonts');
       Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
@@ -414,6 +413,32 @@ describe('CoarScrollableCalendar', () => {
         if (original) Object.defineProperty(document, 'fonts', original);
         else delete (document as { fonts?: unknown }).fonts;
       });
+      return () => {
+        fonts.status = 'loaded';
+        resolveReady();
+      };
+    }
+
+    it('takes no scroll event before the opening for a choice of the user', async () => {
+      const fontsArrive = loadingFonts();
+      const log: string[] = [];
+      fakeLayout({ log });
+      const wrapper = mountCalendar({ activeMonth: Temporal.PlainYearMonth.from('2026-03') });
+      await settle();
+
+      // The list still stands at its first month, three before the active one.
+      wrapper.find('[data-overlayscrollbars-viewport]').element.dispatchEvent(new Event('scroll'));
+      fontsArrive();
+      await settle();
+
+      expect(wrapper.emitted('update:activeMonth')).toBeUndefined();
+      expect(log).toEqual([`scrollTop ${3 * MONTH_HEIGHT} on viewport`]);
+    });
+
+    it('positions the list only once the web fonts that are loading have arrived', async () => {
+      // Arriving after the opening, they change the months' height: the browser's scroll
+      // anchoring would move the list, which OverlayScrollbars takes for a user's scroll.
+      const fontsArrive = loadingFonts();
       const log: string[] = [];
       fakeLayout({ log });
       const wrapper = mountCalendar({ activeMonth: Temporal.PlainYearMonth.from('2026-03') });
@@ -422,7 +447,6 @@ describe('CoarScrollableCalendar', () => {
       expect(log).toEqual([]);
       expect(isRevealed(wrapper)).toBe(false);
 
-      fonts.status = 'loaded';
       fontsArrive();
       await settle();
       expect(log).toEqual([`scrollTop ${3 * MONTH_HEIGHT} on viewport`]);

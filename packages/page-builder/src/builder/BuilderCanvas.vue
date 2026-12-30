@@ -20,8 +20,8 @@ const builder = inject(BUILDER_API)!;
 
 /*
  * No max-width: a viewport wider than the pane has to scroll, or the simulated
- * width would silently become the pane width and stop being a simulation. Zoom
- * is the way to see all of it at once.
+ * width would silently become the pane width and stop being a simulation. The
+ * zoom fits it into the pane instead.
  */
 const frameWidthStyle = computed(() => (props.viewportWidth
   ? { width: `${props.viewportWidth}px` }
@@ -32,7 +32,7 @@ const viewportRef = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
 // The canvas has no width of its own: pin the content to the simulated device
 // width when one is chosen, otherwise to the pane.
-const { zoom, step, setZoom, reset, contentStyle, frameStyle } = useCanvasZoom(
+const { zoom, isFitted, step, setZoom, reset, fit, contentStyle, frameStyle } = useCanvasZoom(
   viewportRef,
   contentRef,
   { pinToViewportWidth: true, pinnedWidth: computed(() => props.viewportWidth) },
@@ -61,11 +61,13 @@ function onWheel(event: WheelEvent) {
       <slot name="toolbar" />
       <BuilderZoomControl
         :zoom="zoom"
+        :fitted="isFitted"
         :min="CANVAS_ZOOM_STEPS[0]"
         :max="CANVAS_ZOOM_STEPS[CANVAS_ZOOM_STEPS.length - 1]"
         @step="step"
         @set="setZoom"
         @reset="reset"
+        @fit="fit"
       />
     </div>
     <div
@@ -116,6 +118,7 @@ function onWheel(event: WheelEvent) {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: 28px 24px 24px;
   background: var(--coar-background-neutral-secondary, #f7f8f9);
 }

@@ -389,5 +389,6 @@ createApp({
   if (developmentProcess) await stopProcess(developmentProcess);
   if (previewProcess) await stopProcess(previewProcess);
   assertTemporaryDirectory(temporaryDirectory);
-  await rm(temporaryDirectory, { recursive: true, force: true });
+  // Windows keeps the folder locked for a moment after the server and the browser are gone.
+  await rm(temporaryDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

@@ -11,8 +11,8 @@ import { useI18n } from '@cocoar/vue-localization';
  * The percentage is editable — the steps are a convenience, not the range, so
  * any value between min and max can be typed.
  */
-const props = defineProps<{ zoom: number; min: number; max: number }>();
-const emit = defineEmits<{ step: [direction: 1 | -1]; set: [zoom: number]; reset: [] }>();
+const props = defineProps<{ zoom: number; min: number; max: number; fitted: boolean }>();
+const emit = defineEmits<{ step: [direction: 1 | -1]; set: [zoom: number]; reset: []; fit: [] }>();
 
 const { t } = useI18n();
 
@@ -100,6 +100,17 @@ function cancel(event: Event) {
     >
       <CoarIcon name="plus" size="xs" />
     </button>
+
+    <button
+      type="button"
+      class="pb-zoom__btn"
+      :class="{ 'pb-zoom__btn--active': fitted }"
+      :aria-pressed="fitted"
+      :title="t('coar.pageBuilder.canvas.zoomFit', undefined, 'Fit to width')"
+      @click="emit('fit')"
+    >
+      <CoarIcon name="move-horizontal" size="xs" />
+    </button>
   </div>
 </template>
 
@@ -128,6 +139,10 @@ function cancel(event: Event) {
 .pb-zoom__btn:hover:not(:disabled) {
   background: var(--coar-background-neutral-tertiary, #eeeef1);
   color: var(--coar-text-neutral-primary, #202124);
+}
+
+.pb-zoom__btn--active {
+  color: var(--coar-text-accent-primary, #315f91);
 }
 
 .pb-zoom__btn:disabled {

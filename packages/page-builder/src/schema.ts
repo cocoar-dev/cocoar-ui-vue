@@ -140,6 +140,8 @@ export interface PageContextItemField {
 /** One explicitly exposed host-context path. Paths not listed here are unreadable. */
 export interface PageContextField {
   path: string
+  /** Name the author sees where the Builder offers the field; its path without one. */
+  label?: string
   type: PageContextValueType
   itemFields?: PageContextItemField[]
   /**
@@ -381,7 +383,6 @@ export type NoteNode = ElementNode<'note', {
 export type FeedbackNode = ElementNode<'feedback', {
   kind?: 'form-error' | 'error' | 'success' | 'info' | 'loading'
   text?: string
-  emptyText?: string
 }>
 
 export type TextInputNode = ElementNode<'text-input', {
