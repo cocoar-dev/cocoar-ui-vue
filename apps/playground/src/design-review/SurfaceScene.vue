@@ -64,16 +64,25 @@ const gap = computed(() => (props.separated ? 'var(--coar-spacing-' + props.gap 
 const indent = computed(() => (props.inset ? 'var(--coar-spacing-' + props.pad + ')' : '0px'));
 const customItems = computed(() => props.separated || props.inset);
 let frame = 0;
+let restoreFrame = 0;
 let anchor = 1;
 let width = 0;
 let ready = false;
 let restoring = false;
+
+function contentWidth(element: HTMLElement) {
+  const { paddingLeft, paddingRight } = getComputedStyle(element);
+  return element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+}
 
 function measure() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
     if (!root.value || !ready) return;
     if (restoring) return;
+    // Resized, but the observer has not reported it yet: its restore needs the
+    // record that was visible before.
+    if (width && contentWidth(root.value) !== width) return;
     const result = measureSurface(table.value ?? root.value);
     if (result.anchor) anchor = result.anchor;
     emit('measured', result);
@@ -81,15 +90,17 @@ function measure() {
 }
 
 // Keep the visible record, not a pixel offset, when grid columns or gaps change.
+// A change during a restore starts it again: it moves the record once more.
 function restore() {
-  if (!list.value || restoring) return;
+  if (!list.value) return;
+  cancelAnimationFrame(restoreFrame);
   restoring = true;
   // The virtualizer resolves column count first, then measures wrapped rows.
   const align = () =>
     list.value?.scrollToKey(anchor, data.value.selected.includes(anchor) ? 'center' : 'start');
-  requestAnimationFrame(() => {
+  restoreFrame = requestAnimationFrame(() => {
     align();
-    requestAnimationFrame(() => {
+    restoreFrame = requestAnimationFrame(() => {
       align();
       restoring = false;
       measure();
@@ -139,9 +150,10 @@ watch(data, () => {
   list.value?.focusKey(anchor);
   restore();
 });
-const observer = new ResizeObserver(([entry]) => {
-  if (width && entry.contentRect.width !== width) restore();
-  width = entry.contentRect.width;
+const observer = new ResizeObserver(() => {
+  const next = contentWidth(root.value!);
+  if (width && next !== width) restore();
+  width = next;
   measure();
 });
 onMounted(async () => {
@@ -154,6 +166,7 @@ onUpdated(measure);
 onBeforeUnmount(() => {
   observer.disconnect();
   cancelAnimationFrame(frame);
+  cancelAnimationFrame(restoreFrame);
 });
 </script>
 
