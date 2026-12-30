@@ -329,6 +329,18 @@ describe('useAuthoringFindings', () => {
     expect(defaults.every((i) => i.severity === 'warning')).toBe(true);
   });
 
+  it('accepts a default button in each step of a page', () => {
+    const step = (id: string, value: string) => ({
+      id, type: 'stack', props: {}, visibleWhen: { field: 'step', equals: value }, children: [
+        { id: `${id}-send`, type: 'button', props: { label: 'Next', action: 'x', default: true } },
+      ],
+    });
+    const issues = validate(page([
+      { id: 'step', type: 'text-input', name: 'step', props: { label: 'Step' } }, step('one', '1'), step('two', '2'),
+    ] as unknown as PageNode[]));
+    expect(issues).toEqual([]);
+  });
+
   it('errors on reserved field names', () => {
     const issues = validate(page([
       { id: 't', type: 'text-input', props: {}, name: '__proto__' },

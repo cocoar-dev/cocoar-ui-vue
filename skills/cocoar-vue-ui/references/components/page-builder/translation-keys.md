@@ -189,9 +189,11 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.quick.bottom` | `Bottom` |
 | `coar.pageBuilder.quick.bound` | `Bound` |
 | `coar.pageBuilder.quick.boundHint` | `The document binds this property to data. Editing replaces the binding.` |
+| `coar.pageBuilder.quick.checkfieldsfirst` | `Check fields first` |
 | `coar.pageBuilder.quick.datasource` | `Data source` |
 | `coar.pageBuilder.quick.direction` | `Direction` |
 | `coar.pageBuilder.quick.disabled` | `Disabled` |
+| `coar.pageBuilder.quick.enterHint` | `Enter in a text field triggers the first visible button with this mark. Without one it is the first that checks the fields.` |
 | `coar.pageBuilder.quick.gap` | `Gap` |
 | `coar.pageBuilder.quick.height` | `Height` |
 | `coar.pageBuilder.quick.hideDetails` | `Hide {label} details` |
@@ -220,6 +222,7 @@ Some messages for developers stay English: errors of the sandbox, of the JSON ta
 | `coar.pageBuilder.quick.sizesHint` | `Layout values apply to all screen sizes, unless a size is named beside them.` |
 | `coar.pageBuilder.quick.text` | `Text` |
 | `coar.pageBuilder.quick.top` | `Top` |
+| `coar.pageBuilder.quick.triggeredbyenter` | `Triggered by Enter` |
 | `coar.pageBuilder.quick.unsplittable` | `This value cannot be split into sides — edit it above as a whole.` |
 | `coar.pageBuilder.quick.variant` | `Variant` |
 | `coar.pageBuilder.quick.visibleon` | `Visible on` |

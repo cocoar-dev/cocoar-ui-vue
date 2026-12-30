@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { defineComponent, nextTick, ref } from 'vue';
 import { CoarSelect } from '@cocoar/vue-ui';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import CoarPageBuilder from '../CoarPageBuilder.vue';
-import type { ElementNode, PageConfig, PageNode } from '../schema';
+import CoarPageRenderer from '../CoarPageRenderer.vue';
+import { CURRENT_PAGE_SCHEMA_VERSION, type ElementNode, type PageConfig, type PageNode } from '../schema';
 import { DEFAULT_ELEMENT_CODE, constrainElementCode, readElementQuickProperties, setElementQuickProperty } from '../pageCode';
 
 /**
@@ -211,6 +212,86 @@ describe('Quick Properties — visible on', () => {
       await set(size, shown);
       expect(JSON.parse(JSON.stringify(nodeOf(wrapper)))).toEqual(JSON.parse(before));
     }
+  });
+});
+
+describe('Quick Properties — Enter', () => {
+  const login = (props: Record<string, unknown> = {}, page: Record<string, unknown> = {}, before: unknown[] = []): PageNode => ({
+    id: 'r', type: 'page', schemaVersion: CURRENT_PAGE_SCHEMA_VERSION, ...page, children: [
+      ...before,
+      { id: 'p', type: 'password-input', name: 'password', props: { label: 'Password' } },
+      { id: 'b', type: 'button', name: 'send', props: { label: 'Sign in', action: 'auth:login', ...props } },
+    ],
+  }) as unknown as PageNode;
+  const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+  async function open(page: PageNode) {
+    const wrapper = mountBuilder(page);
+    await nextTick();
+    await selectLastNode(wrapper);
+    const box = () => quickRow(wrapper, 'Triggered by Enter')!.get('input[type="checkbox"]');
+    return {
+      wrapper,
+      isMarked: () => (box().element as HTMLInputElement).checked,
+      mark: async (value: boolean) => { await box().setValue(value); await nextTick(); },
+      page: () => plain(wrapper.vm.model) as PageNode,
+    };
+  }
+
+  /** What Enter in the password field of the finished page calls. */
+  async function enter(schema: PageNode) {
+    const action = vi.fn();
+    const page = mount(CoarPageRenderer, { props: { schema, actions: { 'auth:login': action, other: action } }, attachTo: document.body });
+    await page.get('input').trigger('keydown', { key: 'Enter' });
+    await flushPromises();
+    page.unmount();
+    return action.mock.calls.length;
+  }
+
+  it('makes Enter work on a page built from scratch with one click, and undoes it in one step', async () => {
+    const { wrapper, isMarked, mark, page } = await open(login());
+    expect(await enter(page())).toBe(0);
+
+    await mark(true);
+    expect(isMarked()).toBe(true);
+    expect(await enter(page())).toBe(1);
+
+    await wrapper.get('button[title^="Undo"]').trigger('click');
+    await nextTick();
+    expect(page()).toEqual(plain(login()));
+  });
+
+  it.each([
+    ['a new button', login()],
+    ['a marked button', login({ default: true, validates: true }, { enterSubmits: true })],
+    ['a button on a page with another one for Enter', login({}, { enterSubmits: true }, [
+      { id: 'x', type: 'button', name: 'other', props: { label: 'Other', action: 'other', validates: true } },
+    ])],
+  ])('gives the document back when it is switched and switched back: %s', async (_case, original) => {
+    const { isMarked, mark, page } = await open(original);
+    const marked = isMarked();
+    await mark(!marked);
+    expect(isMarked()).toBe(!marked);
+    await mark(marked);
+    expect(page()).toEqual(plain(original));
+  });
+
+  it('leaves the marked button of another step alone', async () => {
+    const step = {
+      id: 'x', type: 'button', name: 'other', visibleWhen: { field: 'password', equals: 'step' },
+      props: { label: 'Other', action: 'other', default: true },
+    };
+    const { mark, page } = await open(login({}, { enterSubmits: true }, [step]));
+    await mark(true);
+    expect((page() as unknown as { children: unknown[] }).children[0]).toEqual(step);
+    expect(await enter(page())).toBe(1);
+  });
+
+  it('shows a mark the page does not listen to as off, and one click makes it work', async () => {
+    const { isMarked, mark, page } = await open(login({ default: true }));
+    expect(isMarked()).toBe(false);
+    await mark(true);
+    expect(await enter(page())).toBe(1);
   });
 });
 

@@ -334,6 +334,15 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
     pushHistory(before, { kind: 'patch', path });
   }
 
+  /** Several nodes that change together, as one step of the history. */
+  function patchAll(updates: readonly (readonly [path: NodePath, update: Partial<PageNode>])[]) {
+    const before = schema.value;
+    const next = updates.reduce((tree, [path, update]) => patchNode(tree, path, update), before);
+    if (before === next) return;
+    schema.value = next;
+    pushHistory(before, { kind: 'structural' });
+  }
+
   function replaceSchema(next: PageNode) {
     const before = schema.value;
     schema.value = next;
@@ -361,6 +370,7 @@ export function usePageBuilder(options: UsePageBuilderOptions = {}) {
     move,
     moveTo,
     patch,
+    patchAll,
     replaceSchema,
     undo,
     redo,
