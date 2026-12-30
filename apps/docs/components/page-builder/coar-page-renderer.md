@@ -505,6 +505,10 @@ Enter-to-submit is double opt-in — the page and the element under the caret bo
 
 A plain Enter (no modifiers) inside an eligible input fires the page's **default button**: the first button with `default: true` (**Triggered by Enter** in the Builder; the lint warns when several buttons that always show claim it), else the first `validates: true` button in tree order — with the full submit pipeline (validation, `onValidate`, busy state). Before triggering, the input is blurred so commit-on-blur controls (number input) flush the value the user sees. An Enter the element already consumed (`preventDefault`, e.g. inside a picker popover) and an IME composition-commit Enter never submit.
 
+## Saved credentials
+
+Chrome shows a saved user name and password as soon as the page loads, but gives their values to the page only with the first click or key. Page code that disables the sign-in button for empty fields would disable it exactly then. While the browser withholds values, the renderer therefore keeps a button usable that page code or a binding disables. A click on it waits for the page code to answer with the real values: if the button is enabled then, the action runs once, otherwise nothing happens. Page code needs nothing for this.
+
 ## Conditional visibility (`visibleWhen`)
 
 Any node can declare a visibility condition against the **live value model** (host vocabulary — works on every element, containers and consumer elements included):

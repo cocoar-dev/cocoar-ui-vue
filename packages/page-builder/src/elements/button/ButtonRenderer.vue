@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject, onBeforeUnmount, watch } from 'vue';
 import { CoarButton } from '@cocoar/vue-ui';
 import type { ButtonNode } from '../../schema';
+import { PAGE_RENDERER_KEY } from '../../context';
 import { usePageElement } from '../usePageElement';
 
 const props = defineProps<{ node: ButtonNode }>();
@@ -14,12 +15,46 @@ const isPending = computed(
 );
 /** Another trigger is in flight — every action button disables while it runs. */
 const busy = computed(() => ctx.isValidating.value || ctx.isSubmitting.value);
-const disabled = computed(() => !!props.node.props.disabled || (busy.value && !isPending.value));
+const isLocked = computed(() => !!props.node.props.disabled);
+const renderer = inject(PAGE_RENDERER_KEY)!;
+const disabled = computed(() =>
+  (isLocked.value && !renderer.isDisabledTooEarly(props.node)) || (busy.value && !isPending.value));
 
-function callAction(id?: string, validates?: boolean) {
-  if (!id) return;
-  ctx.triggerElementAction(props.node.props, validates);
+function callAction() {
+  if (!props.node.props.action) return;
+  if (isLocked.value) holdClick();
+  else ctx.triggerElementAction(props.node.props, props.node.props.validates);
 }
+
+// ─── A click with filled-in fields ───────────────────────────────────────────
+
+/** How long a click waits for the page code to answer with the fresh values. */
+const HOLD_MS = 2000;
+let dropClick: (() => void) | undefined;
+
+/**
+ * The click that made the browser hand over the values: the page still disables
+ * this button because it saw empty fields. The click counts if the page enables
+ * the button now. It is dropped if the page does not, or if somebody edits a
+ * field first, which would make it a click on other values.
+ */
+function holdClick() {
+  if (dropClick) return;
+  const stopWatching = watch(isLocked, () => {
+    dropClick?.();
+    callAction();
+  }, { flush: 'post' });
+  const drop = () => {
+    dropClick = undefined;
+    stopWatching();
+    clearTimeout(timer);
+    document.removeEventListener('input', drop, true);
+  };
+  const timer = setTimeout(drop, HOLD_MS);
+  document.addEventListener('input', drop, true);
+  dropClick = drop;
+}
+onBeforeUnmount(() => dropClick?.());
 </script>
 
 <template>
@@ -33,7 +68,7 @@ function callAction(id?: string, validates?: boolean) {
     :icon-left="node.props.icon"
     :loading="isPending && busy"
     :disabled="disabled"
-    @click="callAction(props.node.props.action, props.node.props.validates)"
+    @click="callAction"
   >
     {{ node.props.label }}
   </CoarButton>
