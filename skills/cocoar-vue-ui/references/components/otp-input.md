@@ -275,7 +275,8 @@ const l = ref('');
 | Delete on a filled cell | Clears the cell (stays put). |
 | Arrow Left / Right | Moves focus between cells. |
 | Home / End | First / last cell. |
-| Type into a filled cell | Replaces its content (selection ensures overwrite). |
+| Click or tap a filled cell | Selects its content, so a wrong digit can be typed over. |
+| Type into a filled cell | Replaces its content, focus advances. With all cells filled, `@complete` fires for each replaced character. |
 | Paste `"123456"` in cell 0 | Spreads across cells 0–5. Strips chars that don't match `type`. |
 | Paste a 6-char code in cell 2 | Spreads from cell 2 onward, stopping at the last cell. |
 | All cells filled | Fires `@complete` with the assembled string. |

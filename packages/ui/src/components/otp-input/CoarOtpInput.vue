@@ -8,6 +8,8 @@
  *   - Typing in cell `i` auto-advances focus to cell `i + 1`.
  *   - Backspace on an empty cell clears + jumps to cell `i − 1`;
  *     Backspace on a filled cell clears its own value (stays put).
+ *   - A focused or clicked cell has its content selected, so typing
+ *     into a filled cell replaces it.
  *   - Arrow Left/Right navigate between cells; Home / End jump
  *     to the first / last cell.
  *   - Paste of a multi-char string spreads across cells starting
@@ -228,21 +230,30 @@ function sanitizeInput(raw: string, maxLength: number): string {
 }
 
 // ─── Focus management ─────────────────────────────────────────────
+//
+// The content of the focused cell stays selected: a filled cell then
+// takes the next char as a replacement. With only a caret in it,
+// maxlength would refuse the char.
 
 function focusCell(index: number): void {
   const clamped = Math.max(0, Math.min(props.length - 1, index));
   const el = cellRefs.value?.[clamped];
   if (el) {
     el.focus();
-    // Select the cell content so a typed char REPLACES the existing
-    // one (the user expects typing in a filled cell to overwrite,
-    // not to be rejected by maxlength).
     el.select();
   }
 }
 
+// A press puts the caret where the pointer is, and WebKit drops the selection
+// after the click when the press was on selected text: hence `preventDefault`.
+function onMouseup(event: MouseEvent): void {
+  event.preventDefault();
+  (event.target as HTMLInputElement).select();
+}
+
 function onFocus(event: FocusEvent, index: number): void {
   focusedIndex.value = index;
+  (event.target as HTMLInputElement).select();
   emit('focused', event);
 }
 
@@ -273,6 +284,7 @@ function onInput(event: Event, index: number): void {
   if (transformed === '' || !isAcceptedChar(transformed)) {
     // Reject — reset the cell to its prior value.
     el.value = cells.value[index];
+    el.select();
     return;
   }
   cells.value[index] = transformed;
@@ -296,7 +308,10 @@ function handleMultiCharInput(raw: string, startIndex: number): void {
   if (sanitized.length === 0) {
     // No accepted chars — reset cell to prior value.
     const el = cellRefs.value?.[startIndex];
-    if (el) el.value = cells.value[startIndex];
+    if (el) {
+      el.value = cells.value[startIndex];
+      el.select();
+    }
     return;
   }
   for (let i = 0; i < sanitized.length; i++) {
@@ -315,17 +330,17 @@ function onKeydown(event: KeyboardEvent, index: number): void {
   if (props.disabled || props.readonly) return;
   switch (event.key) {
     case 'Backspace':
-      if (cells.value[index] === '') {
+      if (cells.value[index] !== '') {
+        // Not left to the browser: it deletes only what is before the caret.
+        event.preventDefault();
+        cells.value[index] = '';
+        syncCellsToModel();
+      } else if (index > 0) {
         // Empty cell: jump back + clear previous.
-        if (index > 0) {
-          event.preventDefault();
-          cells.value[index - 1] = '';
-          syncCellsToModel();
-          focusCell(index - 1);
-        }
-      } else {
-        // Filled cell: native backspace clears it (handled by browser
-        // via maxlength=1 + the @input handler), no extra work.
+        event.preventDefault();
+        cells.value[index - 1] = '';
+        syncCellsToModel();
+        focusCell(index - 1);
       }
       break;
     case 'Delete':
@@ -435,6 +450,7 @@ const pattern = computed(() =>
       @keydown="onKeydown($event, i)"
       @paste="onPaste($event, i)"
       @focus="onFocus($event, i)"
+      @mouseup="onMouseup"
       @blur="onBlur($event, i)"
     />
   </div>
