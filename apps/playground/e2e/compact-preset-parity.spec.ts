@@ -172,8 +172,14 @@ async function settled(page: Page): Promise<Buffer> {
 // A page of many fields has a few such pixels at every rounded corner (100 on the page
 // builder's inspector), each off by one level; a 1280x900 capture has 1,152,000 pixels.
 const NOISE = { pixels: 400, levels: 2 };
+// In the tree of the data grid eight pixels can differ by seven levels between two loads,
+// measured on CI and on a developer's machine. A difference of style that small
+// does not exist: the thinnest line of a component has more pixels.
+const SPECKS = { pixels: 12, levels: 8 };
+const isNoise = ({ pixels, levels }: { pixels: number; levels: number }) =>
+  [NOISE, SPECKS].some((limit) => pixels <= limit.pixels && levels <= limit.levels);
 
-/** How two captures differ: identical, or at most a few pixels by at most two levels. */
+/** How two captures differ, and whether only the rasterizer made the difference. */
 async function rasterNoise(browser: Browser, first: Buffer, second: Buffer) {
   if (first.equals(second)) return { pixels: 0, levels: 0, withinNoise: true };
   const page = await browser.newPage();
@@ -201,7 +207,7 @@ async function rasterNoise(browser: Browser, first: Buffer, second: Buffer) {
       }
       return { pixels: count, levels };
     }, [first, second].map((image) => `data:image/png;base64,${image.toString('base64')}`));
-    return { ...result, withinNoise: result.pixels <= NOISE.pixels && result.levels <= NOISE.levels };
+    return { ...result, withinNoise: isNoise(result) };
   } finally {
     await page.close();
   }
